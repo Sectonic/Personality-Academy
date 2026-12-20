@@ -13,7 +13,7 @@ const SWAP = 'truncate transition-[opacity,translate] duration-200 ease-strong s
 export function Activity({ steps, busy }: { steps: string[]; busy: boolean }) {
   if (!steps.length && !busy) return null
   const latest = steps[steps.length - 1] ?? 'Thinking'
-  const label = busy || steps.length === 1 ? latest : `${steps.length} steps`
+  const label = busy ? latest : steps.length === 1 ? '1 step' : `${steps.length} steps`
   const line = (
     <>
       {busy && <i className="size-1.5 shrink-0 animate-pulse rounded-full bg-sky" />}
@@ -24,12 +24,8 @@ export function Activity({ steps, busy }: { steps: string[]; busy: boolean }) {
   )
   return (
     <div className="grid min-w-0 justify-items-start">
-      {/* Always here while the reply works, so each new step is read out. The line below is for the eye. */}
-      <span role="status" className="sr-only">
-        {busy ? latest : ''}
-      </span>
-      {steps.length < 2 ? (
-        <p aria-hidden={busy} className={`${LINE} h-7`}>
+      {busy && steps.length < 2 ? (
+        <p aria-hidden="true" className={`${LINE} h-7`}>
           {line}
         </p>
       ) : (

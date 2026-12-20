@@ -1,3 +1,4 @@
+import { lessonTitle } from '../lessons'
 import { entryContext, type EntryContext } from '../entry'
 import { z } from 'zod'
 import type { BotMessage, Message, Thread } from '../threads'
@@ -35,7 +36,7 @@ export async function editThread(visitor: string, change: ThreadEdit) {
 
 export async function beginTurn(visitor: string, thread: string, question: string, run?: string, entry?: EntryContext) {
   const sql = db()
-  const title = question.length > 34 ? question.slice(0, 33).trim() + '…' : question
+  const title = entry?.kind === 'lesson' ? lessonTitle(entry.id, question) : question.length > 34 ? question.slice(0, 33).trim() + '…' : question
   // Keep saving replies even if the application rolls out before the recall migration.
   const { id: turn, tracks_recall } = await sql.begin(async (tx) => {
     const [created] = await tx`insert into chat_thread (visitor,id,title) values (${visitor},${thread},${title})
@@ -102,6 +103,7 @@ export async function chats(visitor: string, recent?: string, selected?: string)
       )
     )
     order by last_turn desc`
+  for (const t of extra) if (t.lessonId) t.title = lessonTitle(t.lessonId, t.title, t.renamed)
   const include = selected && extra.some((t) => t.id === selected)
   return {
     threads: [...extra.filter((t) => t.pinned), ...threads, ...extra.filter((t) => !t.pinned && !threads.some((r) => r.id === t.id))],

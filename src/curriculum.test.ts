@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { chapters, lessonPrompt } from './curriculum'
 import { parseType } from './codec'
+import { lint } from './notation'
 import { ORDERS } from './ops'
 
 const lessons = chapters.flatMap((c) => c.lessons)
@@ -69,8 +70,22 @@ test('the prompt numbers objectives from zero, marks taught ones and points at t
 
 test('each chapter suggests a visual, and text-only lessons omit drawing instructions', () => {
   for (const lesson of lessons) {
+    const examples = lessonPrompt(lesson.id, []).match(/::?\w+\[[^\]]+\]/g) ?? []
+    expect(lint(examples.join('\n\n'))).toEqual([])
     expect(lessonPrompt(lesson.id, [])).toContain('demonstrate one visual')
     expect(lessonPrompt(lesson.id, [])).not.toContain('undefined')
     expect(lessonPrompt(lesson.id, [], false)).not.toMatch(/::?\w+\[/)
+  }
+})
+
+test('the first lesson explains a concrete choice before a chart and never restarts on resume', () => {
+  const opening = lessonPrompt('claims', [])
+  expect(opening).toContain('Welcome the learner')
+  expect(opening.indexOf('256 of 512')).toBeGreaterThan(0)
+  expect(opening.indexOf('::checklist[blank]')).toBeGreaterThan(opening.indexOf('256 of 512'))
+  for (const lesson of lessons) {
+    const resumed = lessonPrompt(lesson.id, [], true, false)
+    expect(resumed).not.toContain('Suggested opening move')
+    expect(resumed).toContain('Continue from the latest message')
   }
 })
