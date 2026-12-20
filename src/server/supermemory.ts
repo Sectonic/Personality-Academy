@@ -4,7 +4,9 @@ export const endpoint = 'https://api.supermemory.ai/ns/' + namespace
 // Never expose a generic HTTP client to the agent. Both the resource and the
 // namespace are fixed here. The server credential has only "read" access.
 import { z } from 'zod'
+const collection = 'ops-curated-v1'
 const metadata = z.object({
+  collection: z.literal(collection),
   sourceId: z.string(),
   kind: z.enum(['ebook', 'glossary', 'library']),
   title: z.string(),
@@ -30,7 +32,8 @@ export async function recallOps(query: string, signal?: AbortSignal, kind?: z.in
       body: JSON.stringify({
         query: query.slice(0, 300),
         limit: 10,
-        // The extraction pilot produced incorrect type codes. Ground chat in primary sources.
+        // Retrieve the curated claims themselves, excluding pilot documents and inferred memories.
+        filter: { field: 'collection', operator: 'eq', value: collection },
         searchMode: 'chunks',
         include: { documents: true },
         rerank: 'order',
@@ -48,7 +51,7 @@ export async function recallOps(query: string, signal?: AbortSignal, kind?: z.in
       const excerpt = hit.chunk
       if (!source || (kind && source.kind !== kind) || !excerpt || seen.has(source.sourceId)) continue
       seen.add(source.sourceId)
-      hits.push({ ...source, excerpt: excerpt.slice(0, 1400), form: 'passage' })
+      hits.push({ ...source, excerpt: excerpt.slice(0, 1400), form: 'paraphrase' })
       if (hits.length >= 4) break
     }
     return hits

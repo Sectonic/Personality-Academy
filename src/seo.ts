@@ -1,4 +1,4 @@
-export const site = 'https://personality-academy.com'
+export const site = 'https://personality.academy'
 export const unlisted = 'noindex, nofollow, noarchive, nosnippet'
 export const privateHeaders = {
   'X-Robots-Tag': unlisted,

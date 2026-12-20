@@ -1,166 +1,112 @@
-import { useState } from 'react'
-import { Button } from '@ui-sdk/react/button'
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
+import { site } from './seo'
+import { useRef, useState } from 'react'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 
 import { MessageView } from './chat'
 import type { Snapshot } from './sharing'
-import { Brand, Icon, SheetHandle, button, sheet, sheetNow } from './ui'
+import { Brand, Icon, button } from './ui'
 
 // One link to a copy of a chat. The newest comes first.
 type SharedLink = { id: string; title: string; createdAt: string }
 
-const address = (id: string) => `${window.location.origin}/share/${id}`
+const address = (id: string) => `${import.meta.env.DEV ? window.location.origin : site}/share/${id}`
 
-// 'busy' is the server saying there is nothing finished to share yet: no turns, or a reply still arriving.
-async function ask(threadId: string, action: 'create' | 'list' | 'revoke'): Promise<SharedLink[] | 'busy'> {
-  const response = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ threadId, action }) })
+// The newest link to the chat as it stands now. The server hands back the one it has when nothing has
+// changed. 'busy' is the server saying there is nothing finished to share yet: no turns, or a reply still arriving.
+async function link(threadId: string): Promise<SharedLink | 'busy'> {
+  const response = await fetch('/api/share', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ threadId, action: 'create' }),
+  })
   if (response.status === 409) return 'busy'
   if (!response.ok) throw new Error(`share ${response.status}`)
   const body = (await response.json()) as { links?: SharedLink[] }
-  if (!Array.isArray(body.links)) throw new Error('share: unexpected reply')
-  return body.links
+  if (!body.links?.[0]?.id) throw new Error('share: unexpected reply')
+  return body.links[0]
 }
 
-const PANEL = `${sheet} grid gap-4 bg-raised p-[26px] text-ice shadow-[0_40px_100px_rgb(0_0_0/0.6)] inset-ring inset-ring-sky/30 backdrop:bg-scrim card:fixed card:inset-0 card:m-auto card:h-fit card:max-h-[calc(100dvh-24px)] card:w-[min(460px,calc(100%-40px))] card:overflow-y-auto card:rounded-[28px] card:transition-[opacity,scale] card:duration-240 card:ease-strong card:data-ending-style:scale-95 card:data-ending-style:opacity-0 card:data-starting-style:scale-95 card:data-starting-style:opacity-0 sheet:overflow-y-auto sheet:pt-3 sheet:pb-[max(26px,env(safe-area-inset-bottom))]`
+// The thread menu's look, from chat.tsx, which this file cannot import a constant from without a cycle at load.
+const MENU =
+  'z-50 min-w-[190px] origin-(--transform-origin) rounded-[18px] bg-popover p-1.5 shadow-[0_24px_60px_rgb(0_0_0/0.55)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
+const MENU_ITEM =
+  'flex min-h-11 w-full cursor-default items-center gap-3 rounded-xl px-3 text-[15px]/5 font-medium outline-none data-highlighted:bg-sky/15 data-disabled:opacity-50'
 
-// The Share control in a chat's header, and what it opens: a small card on a wide screen, a sheet
-// rising from the foot on a phone. A chat is private until a link is made here. A link shows the chat
-// as it stood, to anyone who has it, to read and nothing more. There is very little to read in the
-// dialog itself: one line before a link exists, and then only the things to do with it.
+// The Share control in a chat's header, and the small menu it opens, the same on a phone and a desktop.
+// A chat is private until this is opened: opening it makes a link to the chat as it stands, and the
+// menu holds only what to do with it. A link shows the chat to anyone who has it, to read and nothing more.
 export function ShareButton({ threadId }: { threadId: string }) {
-  const [view, setView] = useState({ open: false, sheet: false })
-  // null while the links are being read.
-  const [links, setLinks] = useState<SharedLink[] | null>(null)
-  const [problem, setProblem] = useState<'' | 'busy' | 'failed'>('')
-  const [note, setNote] = useState('')
-  const [revoking, setRevoking] = useState(false)
+  // null while the link is being made. It is made again at every opening, so an old one is never handed out.
+  const [made, setMade] = useState<SharedLink | 'busy' | 'failed' | null>(null)
+  const [copied, setCopied] = useState(false)
+  // Which opening is current. A reply to an earlier one is dropped.
+  const turn = useRef(0)
 
-  const run = async (action: 'create' | 'list' | 'revoke') => {
-    setProblem('')
-    setNote('')
+  const onOpenChange = (open: boolean) => {
+    const mine = ++turn.current
+    if (!open) return
+    setMade(null)
+    setCopied(false)
+    link(threadId).then(
+      (next) => mine === turn.current && setMade(next),
+      () => mine === turn.current && setMade('failed'),
+    )
+  }
+  const ready = made !== null && typeof made === 'object' ? made : null
+  const copy = async () => {
+    if (!ready) return
     try {
-      const next = await ask(threadId, action)
-      if (next === 'busy') {
-        setProblem('busy')
-        setLinks((had) => had ?? [])
-        return null
-      }
-      setLinks(next)
-      return next
-    } catch {
-      setProblem('failed')
-      setLinks((had) => had ?? [])
-      return null
-    }
-  }
-  const open = () => {
-    setView({ open: true, sheet: sheetNow() })
-    setLinks(null)
-    setRevoking(false)
-    void run('list')
-  }
-  const create = async () => {
-    const before = links?.[0]?.id
-    const next = await run('create')
-    if (next?.[0]) setNote(next[0].id === before ? 'Already up to date.' : 'New link ready.')
-  }
-  const revoke = async () => {
-    const next = await run('revoke')
-    setRevoking(false)
-    if (next) setNote('Revoked.')
-  }
-  const copy = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(address(id))
-      setNote('Copied.')
+      await navigator.clipboard.writeText(address(ready.id))
+      setCopied(true)
     } catch {
       // Only when the browser will not copy for us: show the link somewhere it can be copied by hand.
-      window.prompt('Copy this link', address(id))
+      window.prompt('Copy this link', address(ready.id))
     }
   }
-  const latest = links?.[0]
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-  const said = problem === 'busy' ? 'Nothing to share yet. Wait for the reply to finish.' : problem === 'failed' ? 'That did not work. Try again.' : note
 
   return (
-    <>
-      <Button aria-label="Share this chat" onClick={open} className={`${button.bare} md:w-auto md:gap-2 md:px-3.5`}>
+    <Menu onOpenChange={onOpenChange}>
+      <MenuTrigger aria-label="Share this chat" className={`${button.bare} md:w-auto md:gap-2 md:px-3.5`}>
         <Icon name="share" />
         <span className="max-md:hidden">Share</span>
-      </Button>
-      <Dialog presentation={view.sheet ? 'sheet' : 'dialog'} open={view.open} onOpenChange={(next) => !next && setView((v) => ({ ...v, open: false }))}>
-        <DialogContent className={PANEL}>
-          <SheetHandle />
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <DialogTitle className="text-lg/6 font-semibold">Share</DialogTitle>
-            <DialogClose aria-label="Close" className={`${button.bare} -mr-2.5`}>
-              <Icon name="close" />
-            </DialogClose>
-          </div>
-
-          {links === null ? (
-            <span role="status" aria-label="Loading" className="flex h-11 items-center gap-1.5">
-              {[0, 150, 300].map((delay) => (
-                <i key={delay} style={{ animationDelay: `${delay}ms` }} className="size-2 animate-think rounded-full bg-sky" />
-              ))}
-            </span>
-          ) : latest ? (
-            <div className="grid gap-2">
-              <div className="grid grid-cols-2 gap-2">
-                <Button onClick={() => copy(latest.id)} className={`${button.primary} ${canShare ? '' : 'col-span-2'}`}>
-                  <Icon name="copy" />
-                  Copy link
-                </Button>
-                {canShare && (
-                  <Button onClick={() => void navigator.share({ title: latest.title, url: address(latest.id) }).catch(() => {})} className={button.ghost}>
-                    <Icon name="share" />
-                    Share
-                  </Button>
-                )}
-              </div>
-              {revoking ? (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={() => setRevoking(false)} className={button.ghost}>
-                    Cancel
-                  </Button>
-                  <Button onClick={revoke} pendingAnnouncement="Revoking" className={`${button.danger} data-pending:opacity-60`}>
-                    Revoke
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={create} pendingAnnouncement="Making a new link" className={`${button.ghost} data-pending:opacity-60`}>
-                    New link
-                  </Button>
-                  <Button onClick={() => setRevoking(true)} className={`${button.ghost} !text-coral`}>
-                    {links.length === 1 ? 'Revoke link' : 'Revoke links'}
-                  </Button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid gap-3">
-              <p className="text-[15px]/[1.5] text-mist">Anyone with the link can read this chat snapshot.</p>
-              {problem !== 'busy' && (
-                <Button onClick={create} pendingAnnouncement="Creating link" className={`${button.primary} data-pending:opacity-60`}>
-                  <Icon name="share" />
-                  Create link
-                </Button>
-              )}
-            </div>
-          )}
-
-          {/* What just happened, in a word or two. Its room is held, so the buttons do not move. */}
-          <p role="status" className="type-small min-h-5 text-mist">
-            {said}
-          </p>
-        </DialogContent>
-      </Dialog>
-    </>
+      </MenuTrigger>
+      <MenuContent align="end" sideOffset={6} aria-busy={made === null} className={MENU}>
+        {/* Stays open on Copy, so the word can change to say it worked. */}
+        <MenuItem value="copy" disabled={!ready} closeOnSelect={false} onSelect={copy} className={MENU_ITEM}>
+          <Icon name={copied ? 'check' : 'copy'} className="size-5 text-mist" />
+          {copied ? 'Copied' : 'Copy link'}
+        </MenuItem>
+        {canShare && (
+          <MenuItem
+            value="share"
+            disabled={!ready}
+            onSelect={() =>
+              void (ready && navigator.share({ title: ready.title, url: address(ready.id) }).catch(() => {}))
+            }
+            className={MENU_ITEM}
+          >
+            <Icon name="share" className="size-5 text-mist" />
+            Share
+          </MenuItem>
+        )}
+        {/* Why there is no link, when there is none. Empty and out of sight otherwise. */}
+        <p role="status" className="type-small max-w-[240px] px-3 py-2 text-mist empty:hidden">
+          {made === 'busy' ? (
+            'Nothing to share yet. Wait for the reply to finish.'
+          ) : made === 'failed' ? (
+            'That did not work. Close this and try again.'
+          ) : copied ? (
+            <span className="sr-only">Link copied.</span>
+          ) : null}
+        </p>
+      </MenuContent>
+    </Menu>
   )
 }
 
-const PAGE = 'flex min-h-dvh flex-col bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-ice'
+const PAGE =
+  'flex min-h-dvh flex-col bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-ice'
 
 function Top() {
   return (
@@ -184,7 +130,12 @@ export function SharedConversation({ snapshot }: { snapshot: Snapshot }) {
     <div className={PAGE}>
       <Top />
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col px-5 pt-6 pb-16">
-        <p className="type-small text-haze">Shared on <time dateTime={snapshot.createdAt}>{new Date(snapshot.createdAt).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time></p>
+        <p className="type-small text-haze">
+          Shared on{' '}
+          <time dateTime={snapshot.createdAt}>
+            {new Date(snapshot.createdAt).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}
+          </time>
+        </p>
         <h1 className="type-h2 mt-1.5 [overflow-wrap:anywhere]">{snapshot.title || 'A shared chat'}</h1>
         <div className="mt-8 grid gap-[22px]">
           {snapshot.messages.map((message) => (

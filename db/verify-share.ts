@@ -25,10 +25,16 @@ try {
   await (await beginTurn(visitor, threadId, 'Compare them'))({ title, text: 'Snapshot answer', visuals: [{kind: 'type', of: 'will-smith'}], status: 'done' })
   assert.equal((await share('create', randomUUID())).status, 404)
   const { links: [link] } = await (await share('create')).json()
+  const reopened = await (await share('create')).json()
+  assert.deepEqual(reopened.links.map((item: { id: string }) => item.id), [link.id])
   const path = '/share/' + link.id
   const image = '/og/' + link.id + '.png'
   await (await beginTurn(visitor, threadId, 'Private follow-up'))({ text: 'Private reply', status: 'done' })
   const html = await (await get(path)).text()
+  const origin = 'https://personality.academy'
+  assert.ok(html.includes('property="og:image" content="' + origin + image + '"'))
+  assert.ok(html.includes('name="twitter:image" content="' + origin + image + '"'))
+  assert.ok(html.includes('property="og:url" content="' + origin + path + '"'))
   for (const hidden of [threadId, visitor, 'Private follow-up', 'Private reply']) assert.ok(!html.includes(hidden))
   for (const shown of ['Snapshot answer', 'Will Smith', 'og:title', 'Play &amp; Blast', image, 'noindex']) assert.ok(html.includes(shown), shown)
   for (const url of [image, '/og/home.png']) {
@@ -43,7 +49,12 @@ try {
   const home = await (await get('/')).text()
   assert.ok(home.includes('application/ld+json') && home.includes('og/home.png') && !home.includes('noindex'))
   const sitemap = await (await get('/sitemap.xml')).text()
-  assert.deepEqual(sitemap.match(/<loc>.*?<\/loc>/g), ['<loc>https://personality-academy.com/</loc>'])
+  assert.deepEqual(sitemap.match(/<loc>.*?<\/loc>/g), ['<loc>https://personality.academy/</loc>'])
+  const updated = await (await share('create')).json()
+  assert.equal(updated.links.length, 2)
+  assert.notEqual(updated.links[0].id, link.id)
+  assert.ok(!(await (await get(path)).text()).includes('Private reply'))
+  assert.ok((await (await get('/share/' + updated.links[0].id)).text()).includes('Private reply'))
   assert.equal((await share('revoke', randomUUID())).status, 404)
   await get(path)
   assert.equal((await share('revoke')).status, 200)

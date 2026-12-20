@@ -13,4 +13,4 @@ User-agent: *
 Disallow: /api/
 Disallow: /_serverFn/
 
-Sitemap: https://personality-academy.com/sitemap.xml
+Sitemap: https://personality.academy/sitemap.xml
