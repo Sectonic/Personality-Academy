@@ -150,7 +150,7 @@ export function AccountMenu({ email, children }: { email: string; children: Reac
       <Reveal open={open}>
         {children}
         <button
-          className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
+          className="mx-1.5 flex min-h-11 w-[calc(100%-12px)] items-center gap-2 rounded-[10px] px-1.5 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
           onClick={() =>
             post('sign-out')
               .then(() => changeSession('/app'))
