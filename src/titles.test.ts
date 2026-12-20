@@ -2,20 +2,20 @@ import { expect, test } from 'bun:test'
 import { costMeter } from './server/guards'
 import { decideTitle } from './server/titles'
 
-test('Decisions gates replacement titles and leaves ambiguous or failed checks alone', async () => {
+test('follow the decision even on the first follow-up and preserve the title on failure', async () => {
   const original = globalThis.fetch
   const key = process.env.GEMINI_API_KEY
   const calls: string[] = []
-  let probability = 0.84
+  let choice = 'keep'
   try {
     process.env.GEMINI_API_KEY = 'fixture'
     globalThis.fetch = (async (url, init) => {
       if (String(url) === 'https://generativelanguage.googleapis.com/v1beta/decisions') {
         const body = JSON.parse(String(init?.body))
         calls.push(body.model)
-        if (probability < 0) return new Response(null, { status: 503 })
+        if (choice === 'failure') return new Response(null, { status: 503 })
         return Response.json({
-          answers: { drift: { type: 'noul', noul: probability } },
+          answers: { drift: { type: 'choice', choice, confidence: 0.51 } },
           usage: { total_input_tokens: 501 },
         })
       }
@@ -42,14 +42,12 @@ test('Decisions gates replacement titles and leaves ambiguous or failed checks a
     meter.local()
     expect(await decideTitle(context, signal, meter)).toBeUndefined()
     expect(meter.charge(true)).toBe(51)
-    probability = 0.98
-    expect(await decideTitle({ ...context, recent: recent.slice(0, 2) }, signal)).toBeUndefined()
-    expect(await decideTitle(context, signal)).toBe('Social Type Distribution')
-    probability = -1
+    choice = 'rename'
+    expect(await decideTitle({ ...context, recent: recent.slice(0, 2) }, signal)).toBe('Social Type Distribution')
+    choice = 'failure'
     expect(await decideTitle(context, signal)).toBeUndefined()
     await decideTitle({ ...context, recent: recent.slice(0, 1) }, signal)
     expect(calls).toEqual([
-      'gemini-decision-2',
       'gemini-decision-2',
       'gemini-decision-2',
       'gemini-3.1-flash-lite',
