@@ -1,0 +1,139 @@
+import { z } from 'zod'
+import type { BotMessage, Message, Thread } from '../threads'
+import type { Visual } from '../script'
+import { restoreSpectrum } from './spectra'
+import { db } from './db'
+
+export const edit = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('stop'), id: z.uuid(), run: z.uuid() }),
+  z.object({ action: z.literal('remove'), id: z.uuid() }),
+  z.object({ action: z.literal('rename'), id: z.uuid(), title: z.string().trim().min(1).max(60) }),
+  z.object({ action: z.literal('pin'), id: z.uuid(), pinned: z.boolean() }),
+])
+
+export type ThreadEdit = z.infer<typeof edit>
+
+export async function editThread(visitor: string, change: ThreadEdit) {
+  const sql = db()
+  const id = change.id
+  switch (change.action) {
+    case 'stop':
+      await sql`update chat_turn set running_until=null
+        where visitor=${visitor} and thread=${id} and run_id=${change.run} and running_until is not null`
+      break
+    case 'remove':
+      await sql`delete from chat_thread where visitor=${visitor} and id=${id}`
+      break
+    case 'rename':
+      await sql`update chat_thread set title=${change.title}, renamed=true where visitor=${visitor} and id=${id}`
+      break
+    case 'pin':
+      await sql`update chat_thread set pinned=${change.pinned} where visitor=${visitor} and id=${id}`
+  }
+}
+
+export async function beginTurn(visitor: string, thread: string, question: string, run?: string) {
+  const sql = db()
+  const title = question.length > 34 ? question.slice(0, 33).trim() + '…' : question
+  const turn = await sql.begin(async (tx) => {
+    await tx`insert into chat_thread (visitor,id,title) values (${visitor},${thread},${title}) on conflict do nothing`
+    const [row] = await tx`insert into chat_turn (visitor,thread,question,run_id,running_until)
+      values (${visitor},${thread},${question},${run ?? null},case when ${!!run} then now() + interval '4 minutes' end) returning id`
+    await tx`update chat_thread set last_turn=greatest(last_turn,${row.id}::bigint) where visitor=${visitor} and id=${thread}`
+    return row.id
+  })
+  // An explicit Stop clears the lease. A late worker cannot overwrite it.
+  return async (reply: { text: string; visual?: Visual; visuals?: Visual[]; title?: string; status: 'done' | 'error' | 'stopped' }) => {
+    const payload = reply.visuals?.length ? reply.visuals : reply.visual
+    return sql.begin(async (tx) => {
+      const saved = await tx`update chat_turn set answer=${reply.text}, visual=${payload ? sql.json(payload) : null},
+        status=${reply.status}, running_until=null where visitor=${visitor} and id=${turn}
+        and (${!run} or running_until > now()) returning id`
+      if (!saved.length || !reply.title || reply.status !== 'done') return
+      const [changed] = await tx`update chat_thread set title=${reply.title}
+        where visitor=${visitor} and id=${thread} and last_turn=${turn} and not renamed
+        returning title`
+      return changed?.title as string | undefined
+
+    })
+  }
+}
+
+const cursor = z.string().regex(/^[1-9]\d{0,18}$/).refine((s) => BigInt(s) <= 9223372036854775807n)
+export const historyQuery = z.union([
+  z.object({ thread: z.uuid(), before: cursor.optional() }).strict(),
+  z.object({ selected: z.uuid().optional() }).strict(),
+  z.object({ recent: cursor }).strict(),
+])
+
+const recentSize = 25
+const turnSize = 20
+type Summary = Pick<Thread, 'id' | 'title' | 'pinned' | 'renamed'> & { activity: string }
+export type RecentPage = { threads: Summary[]; next?: string; selected?: TurnPage }
+export type TurnPage = { messages: Message[]; before?: string }
+
+export async function chats(visitor: string, recent?: string, selected?: string): Promise<RecentPage> {
+  const sql = db()
+  const rows = await sql<Summary[]>`
+    select id,title,pinned,renamed,last_turn::text as activity from chat_thread
+    where visitor=${visitor} and not pinned and last_turn is not null
+    ${recent ? sql`and last_turn < ${recent}` : sql``}
+    order by last_turn desc limit ${recentSize + 1}`
+  const threads = rows.slice(0, recentSize)
+  const next = rows.length > recentSize ? threads.at(-1)?.activity : undefined
+  if (recent) return { threads, next }
+  const extra = await sql<Summary[]>`
+    select id,title,pinned,renamed,last_turn::text as activity from chat_thread
+    where visitor=${visitor} and last_turn is not null and (pinned or id=${selected ?? null}::uuid)
+    order by last_turn desc`
+  const include = selected && extra.some((t) => t.id === selected)
+  return {
+    threads: [...extra.filter((t) => t.pinned), ...threads, ...extra.filter((t) => !t.pinned && !threads.some((r) => r.id === t.id))],
+    next,
+    selected: include ? await turns(visitor, selected) : undefined,
+  }
+}
+
+type Row = { id: string; run: string | null; question: string; answer: string; visual: Visual | Visual[] | null; status: BotMessage['status'] }
+
+export function botRow(row: Row): BotMessage {
+  const visuals = Array.isArray(row.visual) ? row.visual : row.visual ? [row.visual] : []
+  for (const visual of visuals) {
+    if (visual.kind === 'spectra') visual.rows = visual.rows.map(restoreSpectrum)
+  }
+  return {
+    id: 'r' + row.id, seq: 0, role: 'bot', text: row.answer, status: row.status,
+    ...(row.run && { run: row.run }),
+    ...(Array.isArray(row.visual) ? { visuals } : { visual: row.visual ?? undefined }),
+  }
+}
+
+function turnFields() {
+  return db()`m.id::text as id,m.question,m.answer,m.visual,m.run_id as run,
+    case when m.running_until>now() then 'thinking' else m.status end as status`
+}
+
+export async function readRun(visitor: string, run: string) {
+  const sql = db()
+  const [row] = await sql<(Row & { title: string })[]>`
+    select ${turnFields()},t.title from chat_turn m join chat_thread t on t.visitor=m.visitor and t.id=m.thread
+    where m.visitor=${visitor} and m.run_id=${run}`
+  return row ? { message: botRow(row), title: row.title } : null
+}
+
+export async function turns(visitor: string, thread: string, before?: string): Promise<TurnPage> {
+  const sql = db()
+  const rows = await sql<Row[]>`
+    select ${turnFields()} from chat_turn m
+    where visitor=${visitor} and thread=${thread}
+    ${before ? sql`and m.id < ${before}` : sql``}
+    order by m.id desc limit ${turnSize + 1}`
+  const messages: Message[] = []
+  for (const row of rows.slice(0, turnSize).reverse()) {
+    messages.push(
+      { id: 'q' + row.id, seq: 0, role: 'user', text: row.question, queued: false },
+      botRow(row),
+    )
+  }
+  return { messages, before: rows.length > turnSize ? rows[turnSize - 1].id : undefined }
+}

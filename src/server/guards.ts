@@ -1,0 +1,141 @@
+import type { TransactionSql } from 'postgres'
+import { db } from './db'
+
+const individual = { chat: 10, people: 40, analytics: 20 } as const
+const networkOnly = { share: 20, history: 120, polling: 360 } as const
+
+// One statement for both counters, sharing a fixed minute across all instances.
+// Check the network first so a blocked network cannot keep creating visitor rows.
+export async function rate(
+  network: string,
+  ...args: [lane: keyof typeof individual, visitor: string] | [lane: keyof typeof networkOnly]
+) {
+  const sql = db()
+  const [lane, visitor] = args
+  const personalMax = args.length === 1 ? undefined : individual[args[0]]
+  const networkMax = args.length === 1 ? networkOnly[args[0]] : individual[args[0]] * 2.5
+  const [row] = await sql`
+    with shared as (
+      insert into request_rate as r (scope,fingerprint,minute,hits)
+        values (${lane},${network},date_trunc('minute',now()),1)
+      on conflict (scope,fingerprint) do update set
+        minute=excluded.minute, hits=case when r.minute=excluded.minute then r.hits+1 else 1 end
+      returning minute,hits
+    ), personal as (
+      insert into request_rate as r (scope,fingerprint,minute,hits)
+        select ${'visitor:' + lane},${visitor ?? null},minute,1 from shared
+        where ${visitor !== undefined} and hits <= ${networkMax}
+      on conflict (scope,fingerprint) do update set
+        minute=excluded.minute, hits=case when r.minute=excluded.minute then r.hits+1 else 1 end
+      returning hits
+    )
+    select shared.hits as network_hits, personal.hits,
+      ceil(extract(epoch from shared.minute + interval '1 minute' - now()))::int as seconds
+    from shared left join personal on true`
+  return {
+    allowed: row.network_hits <= networkMax && (personalMax === undefined || (row.hits !== null && row.hits <= personalMax)),
+    seconds: Number(row.seconds),
+  }
+}
+
+export function slowDown(seconds: number) {
+  return Response.json(
+    { error: 'Too many requests. Please try again in a minute.' },
+    { status: 429, headers: { 'Retry-After': String(seconds), 'Cache-Control': 'no-store' } },
+  )
+}
+
+export class AdmissionError extends Error {
+  constructor(public kind: 'busy' | 'budget') {
+    super(kind)
+  }
+}
+
+// One reservation per full agent run including title, tools and search. Integer millionths of USD.
+export const dailyMessages = 3000
+export const reserve = 1_500_000
+export function dailyBudget(raw = process.env.PA_DAILY_BUDGET_USD ?? '100') {
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(raw)) throw Error('Invalid PA_DAILY_BUDGET_USD')
+  return Math.min(100_000_000, Math.round(Number(raw) * 1_000_000))
+}
+
+export async function admit(tx: TransactionSql, run: string, visitor: string, network: string, day: string) {
+  // Serialize just admission across instances. No network calls or generation under the lock.
+  await tx`select pg_advisory_xact_lock(72872061)`
+  await tx`delete from request_rate where minute < now() - interval '1 day'`
+  await tx`delete from ai_spend where day < current_date - 7`
+  const [row] = await tx`select
+    coalesce(sum(micro_usd) filter (where day=${day}),0) as spent,
+    count(*) filter (where day=${day}) as requests,
+    count(*) filter (where active_until>now() and visitor=${visitor}) as personal,
+    count(*) filter (where active_until>now() and fingerprint=${network}) as shared
+    from ai_spend where day=${day} or active_until>now()`
+  if (Number(row.personal) >= 2 || Number(row.shared) >= 4) throw new AdmissionError('busy')
+  if (Number(row.spent) + reserve > dailyBudget() || Number(row.requests) >= dailyMessages) throw new AdmissionError('budget')
+  await tx`insert into ai_spend(run,day,visitor,fingerprint,active_until,micro_usd)
+    values(${run},${day},${visitor},${network},now()+interval '4 minutes',${reserve})`
+}
+
+type Tokens = { inputTokens?: number; outputTokens?: number }
+// Paid text rates, counting cached input at full price and ignoring free search allowances.
+export function costMeter() {
+  let total = 0
+  let steps = 0
+  let unknown = false
+  return {
+    title(usage: Tokens) {
+      total += Math.ceil((usage.inputTokens ?? 4000) * 0.25 + (usage.outputTokens ?? 100) * 1.5)
+    },
+    // A local directory response has no inference cost beyond the title job.
+    local() {
+      steps++
+    },
+    inkling(usage: Tokens) {
+      steps++
+      if (usage.inputTokens == null || usage.outputTokens == null) unknown = true
+      total += Math.ceil((usage.inputTokens ?? 0) * 0.3 + (usage.outputTokens ?? 0))
+    },
+    step(usage: Tokens, grounding: unknown) {
+      steps++
+      const queries = (grounding as { webSearchQueries?: unknown } | undefined)?.webSearchQueries
+      if (usage.inputTokens == null || usage.outputTokens == null) unknown = true
+      total +=
+        Math.ceil((usage.inputTokens ?? 0) * 1.5 + (usage.outputTokens ?? 0) * 9) +
+        (Array.isArray(queries) ? queries.length : grounding ? 1 : 0) * 14_000
+    },
+    charge(complete: boolean) {
+      return complete && steps && !unknown ? Math.max(total, 1) : Math.max(total, reserve)
+    },
+  }
+}
+export type Meter = ReturnType<typeof costMeter>
+
+export async function settle(run: string, amount: number) {
+  const sql = db()
+  await sql`update ai_spend set micro_usd=${amount},active_until=null where run=${run} and active_until is not null`
+}
+
+// Bound both fixed-length and streamed JSON bodies before parsing them.
+export async function readJson(request: Request, max = 16_384): Promise<unknown> {
+  if (Number(request.headers.get('content-length')) > max || !request.body) return null
+  const reader = request.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  let length = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return JSON.parse(text + decoder.decode())
+      length += value.byteLength
+      if (length > max) {
+        await reader.cancel()
+        return null
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+  } catch {
+    return null
+  } finally {
+    reader.releaseLock()
+  }
+}

@@ -1,0 +1,132 @@
+import { expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import { MessageView, followTo } from './chat'
+import type { UserMessage } from './threads'
+import type { BotMessage } from './threads'
+
+const order = (o: 'SCBP' | 'PBCS' | 'BPSC'): NonNullable<BotMessage['visual']> => ({ kind: 'types', subjects: [{ kind: 'animals', order: o }] })
+const reply = (over: Partial<BotMessage>): BotMessage => ({ id: 'm7', seq: 0, role: 'bot', text: '', status: 'done', ...over })
+const html = (message: BotMessage, busy = false) => renderToStaticMarkup(<MessageView message={message} fresh={false} busy={busy} />)
+// Where each thing first appears, so their order on the page can be read off.
+const sequence = (out: string, things: string[]) => things.map((thing) => [thing, out.indexOf(thing)] as const).sort((a, b) => a[1] - b[1]).map(([thing, at]) => (at < 0 ? `missing ${thing}` : thing))
+
+test('a reply places each card where its words say, in order, and cards with no place follow the last words', () => {
+  const out = html(reply({ text: 'First.\n\n<!--visual-->\n\nSecond.\n\n<!--visual-->\n\nThird.', visuals: [order('SCBP'), order('PBCS'), order('BPSC')] }))
+  expect(sequence(out, ['First.', 'SC/B(P)', 'Second.', 'PB/C(S)', 'Third.', 'BP/S(C)'])).toEqual(['First.', 'SC/B(P)', 'Second.', 'PB/C(S)', 'Third.', 'BP/S(C)'])
+  expect(out).not.toContain('visual--')
+})
+
+test('a reply saved with one card and no place for it reads as before: its words, then the card', () => {
+  const out = html(reply({ text: 'Only words.', visual: order('SCBP') }))
+  expect(sequence(out, ['Only words.', 'SC/B(P)'])).toEqual(['Only words.', 'SC/B(P)'])
+  // The newer list wins when a reply carries both.
+  const both = html(reply({ text: 'Words.', visual: order('SCBP'), visuals: [order('PBCS')] }))
+  expect(both).toContain('PB/C(S)')
+  expect(both).not.toContain('SC/B(P)')
+})
+
+test('while a reply is arriving a place whose card is not here yet is simply empty, and a half-written place never shows', () => {
+  const waiting = html(reply({ status: 'streaming', text: 'First.\n\n<!--visual-->\n\nSecond so far', visuals: [] }))
+  expect(sequence(waiting, ['First.', 'Second so far'])).toEqual(['First.', 'Second so far'])
+  const partial = html(reply({ status: 'streaming', text: 'First.\n\n<!--vis' }))
+  expect(partial).toContain('First.')
+  expect(partial).not.toMatch(/&lt;!--|<!--vis/)
+  // Before any word there are the three dots, and nothing else.
+  expect(html(reply({ status: 'thinking' }))).toContain('aria-label="Thinking"')
+})
+
+test('a stopped reply keeps its words and shows no card', () => {
+  const out = html(reply({ status: 'stopped', text: 'Half an answer.\n\n<!--visual-->', visuals: [order('SCBP')] }))
+  expect(out).toContain('Half an answer.')
+  expect(out).toContain('Stopped')
+  expect(out).not.toContain('SC/B(P)')
+})
+
+test('a reply that failed can be asked for again, but not while another reply is running', () => {
+  const failed = html(reply({ status: 'error', text: 'The model is busy right now.' }))
+  expect(failed).toContain('The model is busy right now.')
+  expect(failed).toMatch(/<button[^>]*>Retry<\/button>/)
+  expect(failed).not.toMatch(/<button[^>]*disabled=""[^>]*>Retry/)
+  expect(html(reply({ status: 'error', text: 'The model is busy right now.' }), true)).toMatch(/<button[^>]*disabled=""[^>]*>Retry<\/button>/)
+  // Running out of messages is not something trying again fixes.
+  expect(html(reply({ status: 'limit', text: 'You’ve used all 30 messages for today.' }))).not.toContain('Retry')
+  // A finished reply needs no second try.
+  expect(html(reply({ text: 'All here.' }))).not.toContain('Retry')
+})
+
+test('a stopped reply offers the same second try beside the word Stopped', () => {
+  const out = html(reply({ status: 'stopped', text: 'Half an answer.' }))
+  expect(out).toMatch(/Stopped<button[^>]*>Retry<\/button>/)
+  expect(html(reply({ status: 'stopped', text: 'Half an answer.' }), true)).toMatch(/<button[^>]*disabled=""[^>]*>Retry/)
+})
+
+test('a note about something being tried again is said while the reply is arriving, and gone once it has', () => {
+  const note = { notice: 'A chart couldn’t load. Trying again…' } as Partial<BotMessage>
+  for (const status of ['thinking', 'streaming'] as const) expect(html(reply({ status, text: status === 'streaming' ? 'So far.' : '', ...note }))).toMatch(/<p role="status"[^>]*>A chart couldn’t load\. Trying again…<\/p>/)
+  for (const status of ['done', 'stopped', 'error'] as const) expect(html(reply({ status, text: 'Words.', ...note }))).not.toContain('Trying again')
+})
+
+test('a reply that is arriving only ever takes the thread forwards', () => {
+  // Just sent: follow the reply down until its question is at the top, then stop, so a long answer is read from its start.
+  expect(followTo('asked', 0, 300, 900)).toBe(300)
+  expect(followTo('asked', 300, 1400, 900)).toBe(900)
+  expect(followTo('asked', 900, 2600, 900)).toBeNull()
+  // The reader went to the very end while it was still arriving: stay at the end as more comes. It is
+  // never taken back up to the question, which is what used to happen.
+  expect(followTo('end', 2600, 2900, 900)).toBe(2900)
+  expect(followTo('asked', 2600, 2900, 900)).toBeNull()
+  // The reader is reading higher up: nothing moves, however much arrives.
+  expect(followTo(null, 400, 5000, 900)).toBeNull()
+  // Already there, or content that got shorter: never backwards.
+  expect(followTo('end', 2900, 2900, 900)).toBeNull()
+  expect(followTo('end', 2900, 2500, 900)).toBeNull()
+})
+
+test('a long question is folded with a control to open it, and every word of it is still in the page', () => {
+  const asked = (text: string, queued = false): UserMessage => ({ id: 'm1', seq: 0, role: 'user', text, queued })
+  const view = (message: UserMessage) => renderToStaticMarkup(<MessageView message={message} fresh={false} />)
+  const long = Array.from({ length: 40 }, (_, i) => `Sentence number ${i + 1} of a long question.`).join(' ')
+  const out = view(asked(long))
+  expect(out).toContain(long)
+  expect(out).toContain('line-clamp-6')
+  const control = /<button[^>]*>/.exec(out)![0]
+  expect(control).toContain('aria-expanded="false"')
+  expect(control).toMatch(/aria-controls="[^"]+"/)
+  expect(out).toMatch(/<p[^>]*id="[^"]+"/)
+  expect(out).toContain('Show more')
+  // A short question has nothing to open, and keeps its line breaks.
+  const short = view(asked('Two lines\nof question.'))
+  expect(short).not.toContain('<button')
+  expect(short).toContain('whitespace-pre-wrap')
+  // Many short lines are long too. A queued question folds the same way and still says it is queued.
+  expect(view(asked(Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n')))).toContain('Show more')
+  const queued = view(asked(long, true))
+  expect(queued).toContain('Show more')
+  expect(queued).toContain('Queued')
+  expect(queued).not.toContain('data-asked')
+})
+
+test('a chat someone else is reading offers nothing that asks, retries or writes', () => {
+  const view = (message: BotMessage) => renderToStaticMarkup(<MessageView message={message} fresh={false} readOnly />)
+  expect(view(reply({ status: 'error', text: 'The model is busy right now.' }))).not.toContain('Retry')
+  expect(view(reply({ status: 'stopped', text: 'Half an answer.' }))).not.toContain('Retry')
+  // An older reply's follow-up prompts are the owner's to press, not a reader's.
+  const legacy = view(reply({ text: 'Here it is.', visual: { kind: 'type', of: 'example' } }))
+  expect(legacy).toContain('OPS type chart')
+  expect(legacy).not.toMatch(/Compare with another|Explain a part/)
+  expect(html(reply({ text: 'Here it is.', visual: { kind: 'type', of: 'example' } }))).toContain('Compare with another')
+  // The words and the cards are all still there.
+  const full = view(reply({ text: 'First.\n\n<!--visual-->\n\nSecond.', visuals: [order('SCBP')] }))
+  expect(sequence(full, ['First.', 'SC/B(P)', 'Second.'])).toEqual(['First.', 'SC/B(P)', 'Second.'])
+})
+
+test('daily and network limits offer a direct Discord invite without retry or email', () => {
+  for (const text of ['You’ve used all 30 messages for today.', 'This network has reached its daily message limit.']) {
+    const notice = html(reply({ status: 'limit', text }))
+    expect(notice).toContain(text)
+    expect(notice).toContain('href="https://discord.com/invite/s4v5yQdnE9"')
+    expect(notice.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')).toContain('Keep the conversation going with our community')
+    expect(notice).not.toMatch(/mailto:|Retry/)
+  }
+})

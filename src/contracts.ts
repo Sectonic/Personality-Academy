@@ -1,0 +1,63 @@
+import type { Fn, Modality, SpectrumOrder } from './ops'
+
+export type Profile = {
+  id: number
+  name: string
+  cardPhoto?: string
+  thumbPhoto?: string
+  photo: string | null
+  links: { name: string; url: string }[]
+  source: string
+  code: string
+  type: ParsedType | null
+}
+export type ParsedType = {
+  mod: Modality
+  saviors: readonly [Fn, Fn]
+  order: SpectrumOrder
+  social: 1 | 2 | 3 | 4 | null
+}
+export type Search = {
+  name?: string
+  first?: Fn
+  second?: Fn
+  mod?: Modality
+  family?: 'NF' | 'NT' | 'SF' | 'ST'
+  coins?: ('N'|'S'|'T'|'F'|'Oi'|'Oe'|'Di'|'De'|'Observer'|'Decider')[]
+  savior?: Fn
+  lastAnimal?: 'P' | 'B' | 'C' | 'S'
+  animals?: string
+  social?: number
+}
+export type Page = { query: Search; total: number; people: Profile[]; next: number | null }
+export type AnalyticsChart = {
+  title: string
+  dimension: string
+  labels: string[]
+  series: { label: string; total: number; counts: number[] }[]
+  ranked: boolean
+  cutoffTie?: { count: number; categories: number }
+}
+export type AgentVisual =
+  | { kind: 'webSources'; links: { title: string; url: string }[]; suggestions: string[] }
+  | { kind: 'analytics'; chart: AnalyticsChart }
+  | { kind: 'types'; subjects: Subject[] }
+  | { kind: 'spectra'; rows: SpectrumRow[] }
+  | { kind: 'practice'; exercise: Exercise }
+  | { kind: 'results'; page: Page }
+
+export type Usage = { networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: 'inkling' | 'gemini' | 'local' }
+
+export type Subject = { kind: 'person'; person: Profile } | { kind: 'type'; type: ParsedType } | { kind: 'animals'; order: SpectrumOrder }
+
+export type TraitPole = { low: number; high: number; best: number; worst: number; total: number; bins: number[] }
+export type SpectrumRow = {
+  left: string
+  right: string
+  points: { label: string; low: number; high: number; leftPole?: TraitPole; rightPole?: TraitPole }[]
+}
+export type Exercise = {
+  clues: readonly { text: string; prompted?: boolean }[]
+  steps: readonly { clue: number; question: string; options: readonly string[]; answer: string; why: string }[]
+  read: string
+}

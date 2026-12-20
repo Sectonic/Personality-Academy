@@ -1,0 +1,123 @@
+import { createContext, useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+import { matchesSheet } from '@ui-sdk/core'
+
+const btn =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-[15px]/5 font-semibold whitespace-nowrap transition-[background-color,box-shadow,scale,color] duration-150 ease-strong active:scale-96'
+
+export const button = {
+  primary: `${btn} bg-linear-to-b from-white to-[#cfe3ff] px-5 text-abyss shadow-[0_8px_26px_-8px_rgb(163_206_255/0.75),inset_0_1px_0_#fff] hover:shadow-[0_10px_34px_-6px_rgb(163_206_255/0.95),inset_0_1px_0_#fff]`,
+  ghost: `${btn} bg-sky/8 px-5 text-ice inset-ring inset-ring-sky/30 hover:bg-sky/15`,
+  danger: `${btn} bg-coral px-5 text-[#2a0600]`,
+  bare: `${btn} w-11 text-mist hover:bg-sky/15 hover:text-ice`,
+  link: 'inline-flex min-h-11 items-center gap-1.5 text-[15px]/5 font-semibold text-sky transition-colors duration-150 hover:text-ice [&_svg]:transition-transform [&_svg]:duration-240 [&_svg]:ease-strong hover:[&_svg]:translate-x-1',
+  pill: 'relative min-h-[38px] rounded-full bg-sky/8 px-4 text-sm/5 font-medium whitespace-nowrap text-mist inset-ring inset-ring-sky/14 transition-[background-color,color,scale,box-shadow] duration-150 ease-strong after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/15 hover:text-ice hover:inset-ring-sky/30 active:scale-96',
+} as const
+
+export const round = 'w-11 !px-0'
+
+// Whether a dialog opened now should be a bottom sheet: on a phone-width screen, or wherever the
+// SDK itself would choose one. Read it at the moment of opening. Always false on the server.
+export const sheetNow = () => typeof window !== 'undefined' && (matchesSheet() || window.matchMedia('(max-width: 699.98px)').matches)
+
+// Whether the reader has asked for less motion. Read it at the moment of moving. False on the server.
+export const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Only one visual in a thread is open in full at a time. The thread owns which one: a visual claims
+// the place when the reader opens it, and gives it up with null. Any other visual that was open sees
+// it is no longer the owner and closes itself. Outside a thread there is no owner and nothing to ask.
+export type Expansion = { owner: string | null; claim: (id: string | null) => void }
+export const Expanded = createContext<Expansion | null>(null)
+
+// Content whose height changes. The change becomes a movement: this box eases to the new height, so
+// whatever sits below slides to its place instead of jumping. `height` holds the box at a given
+// content height while something inside is on its way out. The 8px bleed keeps focus rings whole.
+export function Smooth({ height, children }: { height?: number | null; children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = outer.current!
+    const content = inner.current!
+    let width = content.offsetWidth
+    const fit = () => {
+      // A new width means the window changed, not the content. Follow that at once.
+      box.style.transitionDuration = content.offsetWidth === width ? '' : '0s'
+      width = content.offsetWidth
+      box.style.height = `${height == null ? content.offsetHeight : height + 16}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [height])
+  return (
+    <div ref={outer} className="-m-2 overflow-clip transition-[height] duration-420 ease-strong">
+      <div ref={inner} className="p-2">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+// What a dialog adds when it presents as a sheet: full width, rounded at the top only, as tall as
+// it needs up to 12 below the top of the screen or its notch, the page dimmed behind it, and room for
+// the home indicator.
+// The dialog itself places and moves the sheet, so none of the centred-card positioning may apply.
+export const sheet = 'group/dialog sheet:w-full sheet:max-h-[calc(100dvh-12px-env(safe-area-inset-top))] sheet:rounded-t-[28px] sheet:pb-[env(safe-area-inset-bottom)] sheet:[--sheet-backdrop:var(--color-scrim)]'
+
+// The grab handle. It shows only on a sheet, where a swipe down closes it. It centres itself, whether
+// the sheet lays its content out as a grid or as a column.
+export function SheetHandle({ className = '' }: { className?: string }) {
+  return <span aria-hidden="true" className={`mx-auto hidden h-[5px] w-10 shrink-0 self-center justify-self-center rounded-full bg-ice/40 group-data-[presentation=sheet]/dialog:block ${className}`} />
+}
+
+const ICONS = {
+  send: <path d="M10 16V4M5 9l5-5 5 5" />,
+  stop: <rect x="5.5" y="5.5" width="9" height="9" rx="2" fill="currentColor" />,
+  share: <path d="M10 12.5V3.5M6.5 6.5L10 3l3.5 3.5M4.5 10.5v5.5h11v-5.5" />,
+  copy: <path d="M7.5 7.5h8.5V16H7.5zM4 12.5V4h8.5" />,
+  queue: <path d="M3.5 5.5h10M3.5 10h6M3.5 14.5h6M14.5 9.5v6M11.5 12.5h6" />,
+  plus: <path d="M10 4v12M4 10h12" />,
+  more: <path d="M4.5 10h.01M10 10h.01M15.5 10h.01" strokeWidth="2.4" />,
+  menu: <path d="M3.5 6.5h13M3.5 13.5h9" />,
+  pin: <path d="M7.5 3.5h5l-.8 5 2.3 2.5H6l2.3-2.5zM10 11v5.5" />,
+  unpin: <path d="M7.5 3.5h5l-.8 5 2.3 2.5H6l2.3-2.5zM10 11v5.5M3.5 3.5l13 13" />,
+  edit: <path d="M4 16l.6-3.2L13.2 4.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L7.2 15.4zM12 5.5l2.5 2.5" />,
+  trash: <path d="M4 6h12M8 6V4h4v2M5.5 6l.7 10h7.6l.7-10M8.5 9v4.5M11.5 9v4.5" />,
+  search: (
+    <>
+      <circle cx="9" cy="9" r="5" />
+      <path d="M13 13l3.5 3.5" />
+    </>
+  ),
+  chevron: <path d="M5.5 8l4.5 4.5L14.5 8" />,
+  arrow: <path d="M4 10h12M11.5 5.5L16 10l-4.5 4.5" />,
+  close: <path d="M5 5l10 10M15 5L5 15" />,
+  check: <path d="M4.5 10.5l3.5 3.5 7.5-8" />,
+  external: <path d="M8 4.5H4.5v11h11V12M11 4.5h4.5V9M15.5 4.5l-7 7" />,
+  play: <path d="M7 4.8v10.4L15.2 10z" fill="currentColor" />,
+  prev: <path d="M12 5l-5 5 5 5" />,
+  next: <path d="M8 5l5 5-5 5" />,
+  swap: <path d="M4.5 7.5h11M12.5 4.5l3 3-3 3M15.5 12.5h-11M7.5 9.5l-3 3 3 3" />,
+} as const
+
+export function Icon({ name, className = 'size-5' }: { name: keyof typeof ICONS; className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className={`shrink-0 fill-none stroke-current ${className}`} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      {ICONS[name]}
+    </svg>
+  )
+}
+
+// The brand mark is the type chart reduced to four sized circles on two crossing axes.
+// `compact` drops the wordmark below 520px and leaves the mark, for places that run short of room.
+export function Brand({ className = '', compact = false }: { className?: string; compact?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-2.5 font-bold tracking-[-0.03em] text-ice ${className}`}>
+      {/* The mark is one file, public/logo.svg, also used as the tab icon. Its size is fixed here, so
+          nothing moves while it loads. It says nothing to a screen reader: the name beside it does. */}
+      <img src="/logo.svg" alt="" width="30" height="30" decoding="async" className="size-[30px] shrink-0" />
+      <span className={compact ? 'max-[519px]:hidden' : undefined}>Personality Academy</span>
+    </span>
+  )
+}

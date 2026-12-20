@@ -1,0 +1,114 @@
+create extension if not exists unaccent;
+create table if not exists ops_type (
+  code text primary key,
+  modality text not null check (modality in ('FF','FM','MF','MM')),
+  lead text not null,
+  support text not null,
+  animals text not null,
+  unique (modality,lead,support,animals)
+);
+create table if not exists person (
+  id integer generated always as identity primary key,
+  archive_id uuid unique not null,
+  name text not null,
+  type_code text not null references ops_type(code),
+  social smallint check (social between 1 and 4),
+  image text,
+  links jsonb not null default '[]',
+  archive_page int not null,
+  listed boolean not null default true
+);
+create index if not exists person_type on person(type_code);
+create table if not exists daily_usage (
+  visitor uuid primary key,
+  day date not null,
+  used smallint not null check (used between 1 and 30)
+);
+create index if not exists usage_day on daily_usage(day);
+
+create table if not exists network_usage (
+  fingerprint text primary key,
+  day date not null,
+  used smallint not null check (used between 1 and 75)
+);
+create table if not exists chat_thread (
+  visitor uuid not null,
+  id uuid not null,
+  created_at timestamptz not null default now(),
+  title text not null,
+  pinned boolean not null default false,
+  renamed boolean not null default false,
+  primary key(visitor,id)
+);
+create table if not exists chat_turn (
+  id bigint generated always as identity primary key,
+  visitor uuid not null,
+  thread uuid not null,
+  question text not null,
+  answer text not null default '',
+  visual jsonb,
+  status text not null default 'stopped' check (status in ('stopped','done','error')),
+  foreign key (visitor,thread) references chat_thread(visitor,id) on delete cascade
+);
+create index if not exists chat_turn_by_thread on chat_turn(visitor,thread,id);
+
+-- A unique monotonic turn id is also a stable cursor for recent activity.
+alter table chat_thread add column if not exists last_turn bigint;
+update chat_thread t set last_turn=(
+  select max(m.id) from chat_turn m where m.visitor=t.visitor and m.thread=t.id
+) where last_turn is null;
+create index if not exists chat_thread_recent on chat_thread(visitor,pinned,last_turn desc);
+
+-- A running turn keeps a bounded lease. If its worker disappears, it reverts to stopped.
+alter table chat_turn add column if not exists run_id uuid;
+alter table chat_turn add column if not exists running_until timestamptz;
+create unique index if not exists chat_run on chat_turn(visitor, run_id) where run_id is not null;
+
+-- An unlisted link owns a frozen copy. Deleting its source revokes every link.
+create table if not exists chat_share (
+  id uuid primary key default gen_random_uuid(),
+  visitor uuid not null,
+  thread uuid not null,
+  created_at timestamptz not null default clock_timestamp(),
+  title text not null,
+  turns jsonb not null,
+  foreign key (visitor,thread) references chat_thread(visitor,id) on delete cascade
+);
+create index if not exists chat_share_owner on chat_share(visitor,thread,created_at desc);
+
+-- Ephemeral safeguards, deliberately independent of the user's chat history.
+create table if not exists request_rate (
+  scope text not null,
+  fingerprint text not null,
+  minute timestamptz not null,
+  hits integer not null,
+  primary key (scope, fingerprint)
+);
+create index if not exists request_rate_expiry on request_rate(minute);
+
+create table if not exists ai_spend (
+  run uuid primary key,
+  day date not null,
+  visitor uuid not null,
+  fingerprint text not null,
+  active_until timestamptz,
+  micro_usd bigint not null check (micro_usd >= 0)
+);
+create index if not exists ai_spend_day on ai_spend(day);
+create index if not exists ai_spend_active on ai_spend(active_until) where active_until is not null;
+
+-- Server-only training-scope primary sources. No public route serves raw passages.
+create table if not exists ops_source (
+  id text primary key, kind text not null check (kind in ('ebook','glossary','library')),
+  title text not null, body text[] not null
+);
+create table if not exists ops_chunk (
+  source_id text references ops_source on delete cascade,
+  first_line integer not null, terms tsvector not null,
+  primary key (source_id,first_line)
+);
+create index if not exists ops_chunk_terms on ops_chunk using gin (terms);
+
+-- Keep the archive filename as a fallback. A changed source invalidates its previous upload.
+alter table person add column if not exists portrait_key text;
+alter table person add column if not exists portrait_source text;

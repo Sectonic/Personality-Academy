@@ -1,0 +1,110 @@
+# Personality Academy
+
+An anonymous guide to Objective Personality built with TanStack Start, React, Tailwind CSS 4 and Vercel UI SDK.
+
+## Run locally
+
+Use Bun and Docker. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in the ignored local environment file. Use the local database for all development and verification.
+
+```sh
+bun install
+bun run db:up
+bun run db:migrate
+# Only for an initial scan or refresh, using your signed-in Aside account
+bun run db:scan u2
+bun run db:import
+bun run dev
+```
+
+Open [the landing page](http://localhost:3210/) or [the chat](http://localhost:3210/chat). Use the port Vite prints if 3210 is occupied.
+
+## Live chat and directory
+
+- TanStack Start streams Gemini or Inkling through the Vercel AI SDK. When the provider is unset the app defaults to Inkling via Tinker Serving. It selects voice-recovery-292 unless `TINKER_MODEL` specifies a different full serving ID. Gemini 3.1 Flash-Lite names new chats and checks for sustained topic changes in parallel with each answer. It considers the current title, opening question and up to eight recent exchanges. Manual renames disable automatic titles. Each request includes up to 15 recent messages. The assistant can search older messages in that same conversation in pages of five excerpts. The server scopes each search to the visitor, thread and turns before the current request.
+- The assistant can ask Gemini 3.5 Flash for Google-grounded passages. The server resolves citation keys against the returned URLs. Local development shows source links only. Production also renders the sandboxed Google suggestions.
+- Markdown images load directly from public HTTPS hosts. The host sees the browser request and full image URL, with no page referrer. A YouTube link in its own paragraph embeds a privacy-enhanced player. Links inside prose stay clickable.
+- Postgres saves accepted questions, replies, inline visuals, titles and pins. An anonymous HttpOnly cookie is the only key to a visitor’s history. The URL `/chat/<threadId>` selects the open conversation, while `/chat` starts a new one. The ID alone does not grant access. Clearing the cookie loses access to saved threads. Deleting a chat removes its turns. Unsent queued messages do not survive a reload.
+- Accepted generations run on the server. Run `bun run db:migrate` before upgrading for the run ID and lease columns. Refresh reconnects to saved progress without a second model request. Explicit Stop clears the lease. Retry sends the original question as a new message and uses one allowance. Automatic tool corrections stay within the current message.
+- The worker uses Vercel waitUntil and a three-minute generation deadline. Configure the host to allow that duration. An interrupted server process cannot resume inference. Its unfinished turn becomes stopped after the four-minute lease expires.
+- Recent loads 25 summaries at a time by last activity. The first page also includes pinned titles and the selected chat, even when it is older. Opening a saved chat loads its last 20 turns. Scrolling up fetches earlier turns by ID. Run `bun run db:migrate` when upgrading an existing database to backfill the activity index without reimporting the directory.
+- At midnight UTC both daily allowances reset. Each accepted send counts against 30 per browser cookie and 75 per shared IP. Only a keyed digest of the IP is stored. On Vercel the server uses the platform’s client address header. For local runs without a client address all requests share the loopback bucket. Clearing cookies does not reset the network counter.
+- The Aside scan reads the OPS Celebrity Archive into `.review.local/ops.json`. Keep this file local. Import validates the codes against 512 types and upserts people. Missing Social Types stay unknown. Portraits load from Wix. The archive cards provide no individual profile URLs.
+- The agent selects directory filters. Search shows four people initially. Show more opens numbered pages of up to twelve matches from `/api/people`. Show less restores the original four. Paging does not spend a message.
+
+## Abuse and spending controls
+
+Run `bun run db:migrate` before starting the updated server. The Postgres database is the shared ledger for all instances. Chat history has no automatic expiry.
+
+- Admission stops at 3,000 accepted messages or a $100 estimated budget each UTC day, whichever comes first. Set `PA_DAILY_BUDGET_USD` to lower the budget, including zero to disable paid requests. Each new reply must have $1.50 available. Reservations, 30/75 counters and concurrency checks commit together. Two simultaneous replies per visitor and four per network are allowed.
+- Completed replies release unused funds based on estimated Inkling, Flash and Flash-Lite token costs and reported Google Search queries. Failure or interruption retains at least the reservation. A lost worker releases its concurrency slot after four minutes. The app cannot guarantee the provider invoice. Prices, delayed billing, unreported usage and other clients sharing the key can differ. Review [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and set a separate [provider spend cap](https://ai.google.dev/gemini-api/docs/billing#project-spend-caps) where available.
+- Each fixed minute allows 10 chat requests, 40 directory searches or pages and 20 analytics queries per browser cookie. Shared network limits are 25, 100 and 50 respectively. Network-only limits are 20 sharing requests, 120 history or usage requests and 360 reconnect polls. Request counts include rejected attempts. Only temporary accounting rows are pruned.
+- Chat silently checks same-origin JSON requests and a signed, short-lived HttpOnly session cookie from the usage endpoint. The browser renews it once if needed. This checks session continuity, not human identity. No CAPTCHA or third-party verification script runs.
+
+## Check changes
+
+```sh
+bun run typecheck
+bun test
+bun run db:verify
+bun db/verify-guards.ts
+bun run build
+```
+
+Use [DESIGN.md](./DESIGN.md) for visual rules. Make website changes in [src](./src/).
+
+## Deploying the web root
+
+Use the repository root with Bun and Node 22. Provision Postgres with the schema and listed directory first. The build reads aggregate counts from that database and generates the logo from the same vector source as the social preview. No migration or import runs during build. On a fresh checkout run `bun db/prepare.ts` before standalone typechecks or tests. The normal build and dev scripts already do this.
+
+- Run `bun run build` and `PORT=3287 bun run preview` with server environment variables available. Verify with `node db/verify-build.mjs`.
+- Run `bun run build:vercel` and `node db/verify-build.mjs --vercel` to exercise the production function locally. Both checks require a local database. Use Node's --env-file option if needed.
+- Configure DATABASE_URL, PA_NETWORK_SECRET and the selected chat provider credentials in the deployment environment. Enable PA_SUPERMEMORY_READ_KEY for retrieval. The separate import credential stays off the web server.
+
+## Portrait staging and cutover
+
+The featured examples use the same directory images as search. Run `bun run portraits:stage` against local Postgres. The excluded staging directory holds originals and three WebP sizes. Reruns skip completed files. The staging tool never contacts R2.
+
+Run `bun run portraits:sync --dry-run` to decode and verify every listed variant locally. Only `--apply` uploads. The upload machine needs R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_PUBLIC_BASE_URL. Set R2_PUBLIC_BASE_URL on the web server as well. The sync checks every public object byte for byte before switching the database in one transaction. Changing a source filename or unsetting the public base restores the original Wix URL. Keep the original filename intact on reimport.
+
+## Agent visuals
+
+Assistant messages are stored as Markdown. A standalone `<!--visual-->` line places the saved visual between blocks. Only the server can supply the typed visual payload. The marker cannot run a query or load arbitrary components. Markers consume the ordered list of visuals one at a time. Any remaining visuals follow the text. Legacy replies containing a single visual still load.
+
+The agent can choose a visual from the question and previous results. A follow-up can switch from a chart to profiles or from a comparison to a spectrum.
+
+- `analytics` counts listed profiles using the same filters as search. Each group has its own denominator, including when only the top results are shown. Use `match` with `anyOf` for overlapping groups counted once. NF and SF refer to the two Savior letters in either order. Missing Social Types appear as Unrecorded. Use `top` for most common or `bottom` for least common (1–12 examples). Rankings skip unrepresented categories unless `includeZero` is set with `bottom`. If a tie extends beyond the rows shown, the tool reports the full tie size.
+
+- `searchPeople` looks up directory records. A single match opens the same type view as a named person.
+- `showTypes` presents one to six subjects in the same view. A subject can be a name, full OPS code or Animal order. Missing information stays unknown.
+- `spectrum` takes one to four subjects and one to five trait axes. The server resolves named people, full codes and groups of possible types. Each pole uses PA-old’s percentages and ranks. A partial code highlights only bands containing legal completions. A single Animal means all types leading with it. Positions describe Academy rankings, not measurements or population percentiles.
+- `practice` creates a short exercise from the current conversation. Each step has an observation, question, options, answer and explanation. The original homepage example remains fixed.
+
+The legacy TypeChart scoring rules in `src/server/rank.ts` calculate all five ranks for each of the 512 types, including ties.
+
+Each histogram uses 16 equal bands. Each listed person contributes once to each pole. Bar heights are normalized to the busiest band across all ten poles. The directory import refreshes the aggregate counts in `src/trait-counts.json`. Run `bun db/trait-counts.ts` to refresh them separately before building. The displayed rank uses all possible codes, independent of how many people are listed.
+
+## Sharing
+
+After migrating, open a saved chat and select Share. Creating a link publishes a read-only snapshot of the title and completed exchanges across all history pages. Follow-ups and renames stay private until the owner creates a fresh snapshot. Earlier links still work until the owner revokes all links or deletes the chat. Anyone with a link can copy its contents. Revocation cannot erase copies or previews already cached elsewhere.
+
+The production origin for canonical links, cards and the sitemap is `https://personality-academy.com`. Only the homepage is listed. Chats and snapshots send `noindex`. The public share ID is distinct from the private thread ID. Keep request logs private as they may contain share links.
+
+Run `bun db/verify-share.ts 3271` against a local server on that port using the same database to check sharing, metadata, PNG sizing and revocation with disposable test data.
+
+## OPS catalog
+
+Run `bun run db:migrate` and then `bun db/catalog.ts <stage-1-root> <absolute-path-to-ops.sqlite>` to provision a fresh database. The importer uses that checkout’s Python environment and read-only training reader. It replaces the local search corpus transactionally. Run `bun db/verify-catalog.ts` to check the import. Keep the source material in the private server database. Runtime queries need only Postgres.
+
+The model has one read-only OPS reference tool, `searchKnowledge`. It returns passages directly. PostgreSQL handles glossary aliases, source-specific verification and fallback when semantic retrieval has no results. The import excludes held-out recordings and teaching answers. 
+
+## Supermemory
+
+The server uses a read-only key scoped to `sujal-personality-academy-v2` in `PA_SUPERMEMORY_READ_KEY`. Automatic retrieval searches original passages using topic terms. Generated memories remain isolated from chat during the extraction pilot. The model can also call `searchKnowledge` for a semantic query. These calls never save chat messages. The Postgres catalog remains available for exact lookups and source verification. Profile counts and type codes still come from Postgres.
+
+Run the following from the web package to provision a new import or resume the existing one.
+
+1. After the local catalog is ready, run `bun db/sm-plan.ts <handbook/ebook.jsonl> <ops_library/catalog.json>` once. It creates an ignored manifest of local source IDs in chapter order, glossary title order, then numbered class and Q&A order. Unnumbered supplemental series follow. Only locally approved source records are eligible.
+2. Set namespace supportingContext to the exact text block in [the extraction guide](docs/ops-memory.md). The importer checks it before uploading. Run `bun db/sm-import.ts --pilot` and `bun db/sm-status.ts --pilot` for the 18-source sample. Inspect the resulting memories before running `bun db/sm-import.ts` for the full library. The separate import credential requires Supermemory's write permission for this namespace and lives in the owner's private configuration directory outside the project. Never put it in the app environment. An optional numeric argument limits the import to the first N documents. The importer checks document IDs and content fingerprints before adding content, waits for indexing between phases, and stops on ambiguous writes.
+3. Run `bun db/sm-status.ts` to verify the remote inventory. Indexing and memory extraction finish separately. Re-run the importer after resolving an interruption. If a stale lock remains, verify the recorded process has exited before removing it.
+
+The shared namespace contains primary sources only. Provisioning a different database or organization requires a separate import. Do not run simultaneous importers.

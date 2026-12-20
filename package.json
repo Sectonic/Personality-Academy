@@ -1,0 +1,63 @@
+{
+  "name": "personality-academy",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "bun db/prepare.ts && vite dev --port 3210",
+    "build": "bun db/prepare.ts && vite build",
+    "preview": "node .output/server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "db:up": "docker compose --env-file .env.local up -d --wait",
+    "db:migrate": "bun db/migrate.ts",
+    "db:scan": "bun db/scan.ts",
+    "db:import": "bun db/import.ts .review.local/ops.json",
+    "db:verify": "bun db/verify.ts",
+    "build:vercel": "NITRO_PRESET=vercel bun run build",
+    "portraits:stage": "bun db/portraits.ts",
+    "portraits:sync": "bun db/r2.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.146",
+    "@ai-sdk/openai-compatible": "^3.0.109",
+    "@expo-google-fonts/manrope": "^0.4.3",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "@ui-sdk/core": "^0.1.0-beta.26",
+    "@ui-sdk/react": "^0.1.0-beta.26",
+    "@vercel/functions": "^4.0.5",
+    "ai": "^7.1.15",
+    "nitro": "^3.0.261211-rc",
+    "postgres": "^4.3.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.1.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@types/bun": "latest",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "lightningcss"
+    ]
+  }
+}

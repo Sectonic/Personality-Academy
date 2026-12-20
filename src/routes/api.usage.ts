@@ -1,0 +1,21 @@
+import { rate, slowDown } from '../server/guards'
+import { issueSession, networkKey } from '../server/network'
+import { createFileRoute } from '@tanstack/react-router'
+import { usage, visitor } from '../server/quota'
+
+export const Route = createFileRoute('/api/usage')({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const network = networkKey(request)
+        const burst = await rate(network, 'history')
+        if (!burst.allowed) return slowDown(burst.seconds)
+        const headers = new Headers()
+        const id = visitor(request, headers)
+        const result = await usage(id, network)
+        issueSession(id, headers, new URL(request.url).protocol === 'https:')
+        return Response.json(result.usage, { headers })
+      },
+    },
+  },
+})

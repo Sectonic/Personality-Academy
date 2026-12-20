@@ -1,0 +1,16 @@
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+Disallow: /share/
+Disallow: /chat
+Disallow: /og/
+Disallow: /api/
+Disallow: /_serverFn/
+
+# Search engines need to read the noindex directive on chat and snapshot pages.
+User-agent: *
+Disallow: /api/
+Disallow: /_serverFn/
+
+Sitemap: https://personality-academy.com/sitemap.xml

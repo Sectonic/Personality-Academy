@@ -1,0 +1,72 @@
+import { waitUntil } from '@vercel/functions'
+import type { Visual } from '../script'
+import { respond, type ChatEvent, type Conversation } from './agent'
+import { beginTurn } from './chats'
+import { costMeter, settle } from './guards'
+import { db } from './db'
+
+// Only the response subscriber belongs to the HTTP connection. The worker keeps
+// reading Inkling until it finishes, the lease expires, or the user presses Stop.
+export async function startRun(visitor: string, run: string, body: Conversation, network: string, reservation: string) {
+  const save = await beginTurn(visitor, body.threadId, body.messages.at(-1)!.content, run)
+  const stop = new AbortController()
+  const sql = db()
+  const visuals: Visual[] = []
+  let text = ''
+  let dirty = false
+  let checking = false
+  async function checkpoint() {
+    if (checking) return
+    checking = true
+    const write = dirty
+    dirty = false
+    try {
+      const rows = write
+        ? await sql`update chat_turn set answer=${text},visual=${sql.json(visuals)}
+            where visitor=${visitor} and run_id=${run} and running_until>now() returning id`
+        : await sql`select id from chat_turn where visitor=${visitor} and run_id=${run} and running_until>now()`
+      if (!rows.length) stop.abort()
+    } catch {
+      dirty = true // retry the snapshot on the next tick
+    } finally {
+      checking = false
+    }
+  }
+
+  let detached = false
+  return new ReadableStream<Uint8Array>({
+    cancel() { detached = true },
+    start(controller) {
+      const interval = setInterval(checkpoint, 1200)
+      const meter = costMeter()
+      let complete = false
+      const reader = respond(body, stop.signal, save, { visitor, run, network, meter }).getReader()
+      const decoder = new TextDecoder()
+      async function pump() {
+        try {
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            // respond enqueues exactly one complete event per chunk.
+            const event: ChatEvent = JSON.parse(decoder.decode(value))
+            if ('done' in event) complete = true
+            if ('text' in event) { text += event.text; dirty = true }
+            if ('visual' in event) { visuals.push(event.visual); dirty = true }
+            if (!detached) controller.enqueue(value)
+          }
+          if (!detached) controller.close()
+        } catch (error) {
+          if (!detached) controller.error(error)
+          await save({ text: 'The connection was interrupted. Please try again.', status: 'error' })
+        } finally {
+          clearInterval(interval)
+          reader.releaseLock()
+          // Detached clients still pay for work. On accounting failure retain the reservation.
+          await settle(reservation, meter.charge(complete && !stop.signal.aborted))
+            .catch(() => console.warn('[chat] reservation retained'))
+        }
+      }
+      waitUntil(pump())
+    },
+  })
+}
