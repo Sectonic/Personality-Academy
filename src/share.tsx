@@ -75,7 +75,7 @@ export function ShareButton({ threadId }: { threadId: string }) {
         {/* Stays open on Copy, so the word can change to say it worked. */}
         <MenuItem value="copy" disabled={!ready} closeOnSelect={false} onSelect={copy} className={MENU_ITEM}>
           <Icon name={copied ? 'check' : 'copy'} className="size-5 text-mist" />
-          {copied ? 'Copied' : 'Copy link'}
+          <span aria-live="polite" aria-atomic="true">{copied ? 'Copied' : 'Copy link'}</span>
         </MenuItem>
         {canShare && (
           <MenuItem
@@ -90,14 +90,13 @@ export function ShareButton({ threadId }: { threadId: string }) {
             Share
           </MenuItem>
         )}
-        <span className="sr-only" role="status">{copied ? 'Link copied.' : null}</span>
-        <p role="status" className="type-small max-w-[240px] px-3 py-2 text-mist empty:hidden">
-          {made === 'busy' ? (
-            'Nothing to share yet. Wait for the reply to finish.'
-          ) : made === 'failed' ? (
-            'That did not work. Close this and try again.'
-          ) : null}
-        </p>
+        {(made === 'busy' || made === 'failed') && (
+          <p role="status" className="type-small max-w-[240px] px-3 py-2 text-mist">
+            {made === 'busy'
+              ? 'Nothing to share yet. Wait for the reply to finish.'
+              : 'That did not work. Close this and try again.'}
+          </p>
+        )}
       </MenuContent>
     </Menu>
   )
