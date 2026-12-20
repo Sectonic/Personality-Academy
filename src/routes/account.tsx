@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { privateHeaders, unlisted } from '../seo'
 import { changeSession, post, returnPath } from '../account'
 import { Aurora } from '../Aurora'
-import { Brand, Icon, button } from '../ui'
+import { Icon, button } from '../ui'
 
 export const Route = createFileRoute('/account')({
   validateSearch: (s) => ({ back: returnPath(s.back), mode: String(s.mode ?? '') }),
@@ -113,17 +113,18 @@ function Account() {
     }
   }
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center overflow-clip bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] px-4 py-20 text-ice">
+    <main className="relative isolate grid min-h-dvh place-items-center overflow-clip bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] px-4 py-6 text-ice">
       <Aurora />
-      <a
-        href={back}
-        aria-label="Back to app"
-        className="absolute top-3 left-3 flex min-h-11 items-center gap-2 rounded-full px-2 text-mist transition-colors hover:text-ice sm:top-5 sm:left-6"
-      >
-        <Icon name="arrow" className="size-5 rotate-180" />
-        <Brand className="text-base" />
-      </a>
-      <section className="surface-glass relative grid w-full max-w-[416px] animate-rise gap-4 rounded-[30px] px-6 pt-8 pb-5 sm:px-9 sm:pt-9 sm:pb-6">
+      <section className="surface-glass relative grid w-full max-w-[416px] animate-rise gap-4 rounded-[30px] px-6 pt-11 pb-5 sm:px-9 sm:pt-12 sm:pb-6">
+        <a
+          href={back}
+          aria-label="Back to app"
+          className="absolute top-2 left-3 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-mist transition-colors hover:text-ice sm:top-3 sm:left-4"
+        >
+          <Icon name="arrow" className="size-4 rotate-180" />
+          Back
+        </a>
+        <img src="/logo.svg" alt="Personality Academy" width="56" height="56" className="size-14 justify-self-center" />
         <h1 className="mb-1 text-center text-[32px]/10 font-bold tracking-[-0.045em]">{titles[step]}</h1>
         {code && <p className="break-words text-mist">Enter the six-digit code sent to {email}.</p>}
         {step === 'finish' ? (
