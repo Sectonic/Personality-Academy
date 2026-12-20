@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiOverviewRouteImport } from './routes/api.overview'
@@ -25,10 +26,16 @@ import { Route as AppSearchRouteImport } from './routes/app.search'
 import { Route as ChatChar123PageChar125RouteImport } from './routes/chat.{-$page}'
 import { Route as OgImageRouteImport } from './routes/og.$image'
 import { Route as ShareShareIdRouteImport } from './routes/share.$shareId'
+import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRoute = AppRouteImport.update({
@@ -106,9 +113,15 @@ const ShareShareIdRoute = ShareShareIdRouteImport.update({
   path: '/share/$shareId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/app': typeof AppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/overview': typeof ApiOverviewRoute
@@ -124,9 +137,11 @@ export interface FileRoutesByFullPath {
   '/chat/{-$page}': typeof ChatChar123PageChar125Route
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/app': typeof AppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/overview': typeof ApiOverviewRoute
@@ -142,10 +157,12 @@ export interface FileRoutesByTo {
   '/chat/{-$page}': typeof ChatChar123PageChar125Route
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/app': typeof AppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/overview': typeof ApiOverviewRoute
@@ -161,11 +178,13 @@ export interface FileRoutesById {
   '/chat/{-$page}': typeof ChatChar123PageChar125Route
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/app'
     | '/api/chat'
     | '/api/overview'
@@ -181,9 +200,11 @@ export interface FileRouteTypes {
     | '/chat/{-$page}'
     | '/og/$image'
     | '/share/$shareId'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/app'
     | '/api/chat'
     | '/api/overview'
@@ -199,9 +220,11 @@ export interface FileRouteTypes {
     | '/chat/{-$page}'
     | '/og/$image'
     | '/share/$shareId'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/app'
     | '/api/chat'
     | '/api/overview'
@@ -217,10 +240,12 @@ export interface FileRouteTypes {
     | '/chat/{-$page}'
     | '/og/$image'
     | '/share/$shareId'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   AppRoute: typeof AppRouteWithChildren
   ApiChatRoute: typeof ApiChatRoute
   ApiOverviewRoute: typeof ApiOverviewRoute
@@ -231,6 +256,7 @@ export interface RootRouteChildren {
   ChatChar123PageChar125Route: typeof ChatChar123PageChar125Route
   OgImageRoute: typeof OgImageRoute
   ShareShareIdRoute: typeof ShareShareIdRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -240,6 +266,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app': {
@@ -347,6 +380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShareShareIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -370,6 +410,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   AppRoute: AppRouteWithChildren,
   ApiChatRoute: ApiChatRoute,
   ApiOverviewRoute: ApiOverviewRoute,
@@ -380,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatChar123PageChar125Route: ChatChar123PageChar125Route,
   OgImageRoute: OgImageRoute,
   ShareShareIdRoute: ShareShareIdRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

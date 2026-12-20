@@ -96,7 +96,7 @@ export async function streamReply(
       patch({ status: 'error', text: usage.error })
       return
     }
-    update(usage)
+    update({ ...current, ...usage })
     const start = usage.networkBlocked
       ? 'This network has reached its daily message limit.'
       : 'You’ve reached your message limit for today.'

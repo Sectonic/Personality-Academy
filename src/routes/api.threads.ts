@@ -13,7 +13,7 @@ export const Route = createFileRoute('/api/threads')({
         const headers = new Headers()
         const query = historyQuery.safeParse(Object.fromEntries(new URL(request.url).searchParams))
         if (!query.success) return new Response(null, { status: 400 })
-        const id = visitor(request, headers)
+        const id = await visitor(request, headers)
         const q = query.data
         return Response.json(
           'thread' in q ? await turns(id, q.thread, q.before) : await chats(id, 'recent' in q ? q.recent : undefined, 'selected' in q ? q.selected : undefined),
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/api/threads')({
         const result = edit.safeParse(await readJson(request))
         if (!result.success) return new Response(null, { status: 400 })
         const headers = new Headers()
-        await editThread(visitor(request, headers), result.data)
+        await editThread(await visitor(request, headers), result.data)
         return new Response(null, { status: 204, headers })
       },
     },
