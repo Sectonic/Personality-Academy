@@ -43,7 +43,7 @@ export function LessonPreview({ id, progress, onStart, onClose }: { id: string; 
             <p className={complete ? 'text-correct' : 'text-mist'}>{status}</p>
           </div>
           <ul className="mt-3 grid gap-2.5">
-            {lesson.objectives.map((objective, i) => (
+            {lesson.preview.map((objective, i) => (
               <li key={objective} className={`flex gap-3 text-[14.5px]/[22px] text-pretty ${done.includes(i) ? 'text-ice' : 'text-mist'}`}>
                 <span aria-hidden="true" className={`mt-[3px] grid size-4 shrink-0 place-items-center rounded-full ${done.includes(i) ? (complete ? 'bg-correct text-abyss' : 'bg-sky text-abyss') : 'inset-ring-[1.5px] inset-ring-sky/30'}`}>
                   {done.includes(i) && <Icon name="check" className="size-3 [stroke-width:2.6]" />}
