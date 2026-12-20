@@ -17,6 +17,6 @@ export function describeOrigin(entry: EntryContext): Origin {
     case 'search':
       return { place: 'Type Search', detail: entry.people.length ? plural(entry.people.length, 'person', 'people') : undefined }
     case 'analytics':
-      return { place: 'Analytics', detail: entry.charts.length ? plural(entry.charts.length, 'chart', 'charts') : undefined }
+      return { place: 'Analytics' }
   }
 }

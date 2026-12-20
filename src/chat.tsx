@@ -494,16 +494,7 @@ export function ReplyStatus({ thread }: { thread: Thread }) {
   const label = active && active.role === 'bot'
     ? active.notice ? 'Trying again…' : active.steps?.at(-1) ?? (active.text ? 'Writing the reply' : fallback)
     : undefined
-  return (
-    <div role="status" className="type-small mt-2 flex min-h-5 items-center justify-center gap-2.5 text-sky">
-      {label && <>
-        <span aria-hidden="true" className="flex gap-1">
-          {[0, 150, 300].map(delay => <i key={delay} style={{ animationDelay: `${delay}ms` }} className="size-1.5 rounded-full bg-sky motion-safe:animate-think" />)}
-        </span>
-        <span className="truncate">{label}</span>
-      </>}
-    </div>
-  )
+  return <div role="status" className="sr-only">{label}</div>
 }
 
 // The point in a thread after which messages count as new. Normally that is now. A thread whose first
@@ -820,13 +811,9 @@ export function Chat() {
             {path && stage === 'home' && PathSwitch ? (
               <Suspense fallback={<div className="flex-1" />}><PathSwitch selected={path} /></Suspense>
             ) : thread && lessonId ? (
-              <>
+              <div className="flex-1">
                 <h1 className="sr-only">{title}</h1>
-                <div className="flex-1" />
-                <ThreadMenu thread={thread} label={`Chat options, ${title}`} onPick={pick} className={button.bare}>
-                  <Icon name="more" />
-                </ThreadMenu>
-              </>
+              </div>
             ) : (
               <h1 className={stage === 'learn' ? 'sr-only' : 'flex min-w-0 flex-1 justify-center md:justify-start'}>
                 {thread ? (
