@@ -136,14 +136,14 @@ test('composer announces only the active reply, including tool work and retries'
     messages: [{ role: 'user', id: 'q', seq: 1, text: 'Start', queued: false }, message],
   }} />)
   const waiting = reply({ status: 'thinking' })
-  expect(status(waiting)).toContain('role="status"')
+  expect(status(waiting)).toContain('role="status" class="sr-only"')
   expect(status(waiting)).toContain('Preparing your lesson')
   expect(status({ ...waiting, steps: ['Looking up people'] })).toContain('Looking up people')
   expect(status({ ...waiting, notice: 'Retry' })).toContain('Trying again')
   expect(status(reply({ status: 'streaming', text: 'Hello' }))).toContain('Writing the reply')
-  expect(status(waiting, false)).not.toContain('animate-think')
+  expect(status(waiting, false)).toBe('<div role="status" class="sr-only"></div>')
   for (const state of ['done', 'stopped', 'error', 'limit'] as const)
-    expect(status(reply({ status: state }))).not.toContain('animate-think')
+    expect(status(reply({ status: state }))).toBe('<div role="status" class="sr-only"></div>')
 })
 
 test('only fresh Markdown stages both parts of a chart', () => {
