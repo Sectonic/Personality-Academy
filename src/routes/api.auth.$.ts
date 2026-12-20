@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { auth, enabled, providers } from '../server/auth'
-import { claim, identity } from '../server/identity'
+import { claim, identity, deleteAccount } from '../server/identity'
 import { sameOriginJson } from '../server/network'
 
 async function handle({ request }: { request: Request }) {
@@ -10,6 +10,16 @@ async function handle({ request }: { request: Request }) {
   if (!enabled) return new Response(null, { status: 404 })
   if (request.method === 'POST') {
     if (!sameOriginJson(request)) return new Response(null, { status: 403 })
+    if (path === 'delete-account') {
+      const session = await auth().api.getSession({ headers: request.headers, query: { disableRefresh: true } })
+      if (!session?.user.emailVerified) return new Response(null, { status: 401 })
+      const body = await request.json().catch(() => null)
+      if (body?.confirm !== true) return new Response(null, { status: 400 })
+      if (body.email !== session.user.email || !(await deleteAccount(session.user.id, session.session.id)))
+        return Response.json({ code: 'REAUTH' }, { status: 403, headers })
+      // Better Auth expires its cookies even when the underlying session has already been deleted.
+      return auth().api.signOut({ headers: request.headers, asResponse: true })
+    }
     if (path === 'finish') {
       const user = await identity(request, headers)
       if (!user.email) return new Response(null, { status: 401 })

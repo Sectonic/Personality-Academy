@@ -67,6 +67,8 @@ export const sheet = 'group/dialog sheet:w-full sheet:max-h-[calc(100dvh-12px-en
 
 // The grab handle. It shows only on a sheet, where a swipe down closes it. It centres itself, whether
 // the sheet lays its content out as a grid or as a column.
+export const MODAL = `${sheet} grid gap-4 bg-raised p-[26px] text-ice shadow-[0_40px_100px_rgb(0_0_0/0.6)] inset-ring inset-ring-sky/30 backdrop:bg-scrim card:fixed card:inset-0 card:m-auto card:h-fit card:w-[min(420px,calc(100%-40px))] card:rounded-[28px] card:transition-[opacity,scale] card:duration-240 card:ease-strong card:data-ending-style:scale-95 card:data-ending-style:opacity-0 card:data-starting-style:scale-95 card:data-starting-style:opacity-0 sheet:overflow-y-auto sheet:pt-3 sheet:pb-[max(26px,env(safe-area-inset-bottom))]`
+
 export function SheetHandle({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`mx-auto hidden h-[5px] w-10 shrink-0 self-center justify-self-center rounded-full bg-ice/40 group-data-[presentation=sheet]/dialog:block ${className}`} />
 }
@@ -91,6 +93,7 @@ const ICONS = {
     </>
   ),
   chevron: <path d="M5.5 8l4.5 4.5L14.5 8" />,
+  settings: <path d="M3 6h3m4 0h7M3 14h7m4 0h3M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm4 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z" />,
   logout: <path d="M9 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5M8 10h9m-3.5-3.5L17 10l-3.5 3.5" />,
   arrow: <path d="M4 10h12M11.5 5.5L16 10l-4.5 4.5" />,
   close: <path d="M5 5l10 10M15 5L5 15" />,

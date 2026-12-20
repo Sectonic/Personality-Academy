@@ -42,10 +42,9 @@ import { UNTITLED, chat } from './threads'
 import { useChatState, useChatView } from './useChatState'
 import type { View } from './useChatState'
 import type { ChatState, Message, Thread } from './threads'
-import { Brand, Expanded, Icon, SheetHandle, button, calm, sheet, sheetNow } from './ui'
+import { MODAL, Brand, Expanded, Icon, SheetHandle, button, calm, sheet, sheetNow } from './ui'
 import type { Expansion } from './ui'
 
-const MODAL = `${sheet} grid gap-4 bg-raised p-[26px] text-ice shadow-[0_40px_100px_rgb(0_0_0/0.6)] inset-ring inset-ring-sky/30 backdrop:bg-scrim card:fixed card:inset-0 card:m-auto card:h-fit card:w-[min(420px,calc(100%-40px))] card:rounded-[28px] card:transition-[opacity,scale] card:duration-240 card:ease-strong card:data-ending-style:scale-95 card:data-ending-style:opacity-0 card:data-starting-style:scale-95 card:data-starting-style:opacity-0 sheet:overflow-y-auto sheet:pt-3 sheet:pb-[max(26px,env(safe-area-inset-bottom))]`
 const MENU_ITEM = 'flex min-h-11 w-full cursor-default items-center gap-3 rounded-xl px-3 text-[15px]/5 font-medium outline-none data-highlighted:bg-sky/15'
 
 // A chat's name, where it is shown. When the name changes while it is on screen, as when a new chat

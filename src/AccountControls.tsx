@@ -2,7 +2,15 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { accountLink, changeSession, post } from './account'
 import { PLACES, PlaceIcon, type View } from './home'
-import { Icon, button } from './ui'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@ui-sdk/react/dialog'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogClose,
+} from '@ui-sdk/react/alert-dialog'
+import { Icon, button, MODAL, SheetHandle, sheetNow } from './ui'
 import { useChatView } from './useChatState'
 
 // Keep the contents mounted so a second press can reverse an in-flight transition.
@@ -126,7 +134,7 @@ export function AccountMenu({ email, children }: { email: string; children: Reac
     <div
       className="mt-auto flex min-w-0 shrink-0 flex-col-reverse rounded-2xl bg-sky/5"
       onKeyDown={(event) => {
-        if (open && event.key === 'Escape') {
+        if (event.currentTarget.contains(event.target as Node) && open && event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
           setOpen(false)
@@ -149,6 +157,7 @@ export function AccountMenu({ email, children }: { email: string; children: Reac
       </button>
       <Reveal open={open}>
         {children}
+        <Settings email={email} />
         <button
           className="mx-1.5 flex min-h-11 w-[calc(100%-12px)] items-center gap-2 rounded-[10px] px-1.5 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
           onClick={() =>
@@ -198,5 +207,102 @@ export function SavePrompt() {
         <Icon name="close" className="size-4" />
       </button>
     </aside>
+  )
+}
+
+function Settings({ email }: { email: string }) {
+  const [open, setOpen] = useState(false)
+  const [mobile, setMobile] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function remove() {
+    setBusy(true)
+    setError('')
+    try {
+      await post('delete-account', { confirm: true, email })
+      changeSession('/app')
+    } catch (e) {
+      setBusy(false)
+      setError(e instanceof Error && e.message === 'REAUTH' ? 'login' : 'failed')
+    }
+  }
+  return (
+    <>
+      <button
+        className="mx-1.5 flex min-h-11 w-[calc(100%-12px)] items-center gap-2 rounded-[10px] px-1.5 text-[15px] font-semibold text-ice transition-colors hover:bg-sky/10"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setMobile(sheetNow())
+          setOpen(true)
+        }}
+      >
+        <Icon name="settings" className="size-[18px]" />
+        Settings
+      </button>
+      <Dialog presentation={mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={setOpen}>
+        <DialogContent className={MODAL}>
+          <SheetHandle />
+          <div className="-mr-2 flex items-center justify-between">
+            <DialogTitle className="text-xl font-semibold">Account settings</DialogTitle>
+            <DialogClose aria-label="Close settings" className={button.bare}>
+              <Icon name="close" />
+            </DialogClose>
+          </div>
+          <div>
+            <p className="type-small text-mist">Email</p>
+            <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{email}</p>
+            <a className={button.link} href={accountLink('forgot')}>
+              Forgot password?
+            </a>
+          </div>
+          <div className="border-t border-sky/15 pt-2">
+            <button
+              className="-ml-3 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
+              onClick={() => {
+                setError('')
+                setConfirm(true)
+              }}
+            >
+              <Icon name="trash" className="size-[18px]" />
+              Delete account
+            </button>
+          </div>
+          <AlertDialog
+            open={confirm}
+            onOpenChange={(value) => {
+              if (!busy) setConfirm(value)
+            }}
+          >
+            <AlertDialogContent className={MODAL}>
+              <AlertDialogTitle className="text-xl font-semibold">Delete your account?</AlertDialogTitle>
+              <AlertDialogDescription className="text-mist">
+                This permanently deletes your chats and lesson progress. Shared links will stop working. You can’t undo
+                this.
+              </AlertDialogDescription>
+              {error && (
+                <p role="alert" className="text-sm text-coral">
+                  {error === 'login' ? (
+                    <a className="underline" href={accountLink()}>
+                      Log in again to confirm your identity.
+                    </a>
+                  ) : (
+                    'Couldn’t delete your account. Please try again.'
+                  )}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <AlertDialogClose disabled={busy} className={button.ghost}>
+                  Cancel
+                </AlertDialogClose>
+                <button disabled={busy || error === 'login'} className={button.danger} onClick={remove}>
+                  {busy ? 'Deleting…' : 'Delete account'}
+                </button>
+              </div>
+            </AlertDialogContent>
+          </AlertDialog>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

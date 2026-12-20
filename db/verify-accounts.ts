@@ -87,6 +87,25 @@ try {
   await a.call('auth/sign-in/email', { email, password: replacement })
   assert.equal((await a.call('threads')).threads.length, 2)
   assert.equal((await b.call('threads')).threads.length, 0)
+  await old.call('auth/delete-account', { confirm: true }, 401)
+  await a.call('auth/delete-account', {}, 400)
+  const [{ owner }] = await sql`select owner from pa_owner join pa_user on user_id=id where email=${email}`
+  await sql`insert into chat_share(visitor,thread,title,turns) values (${owner},${regular},'test','[]')`
+  await b.call('auth/sign-in/email', { email, password: replacement })
+  await a.call('auth/delete-account', { confirm: true, email: 'different@example.test' }, 403)
+  await sql`update pa_auth_session set "createdAt"=now()-interval '2 days'
+    where id=${(await b.call('auth/get-session')).session.id}`
+  await b.call('auth/delete-account', { confirm: true, email }, 403)
+  assert.equal((await a.call('threads')).threads.length, 2)
+  await a.call('auth/delete-account', { confirm: true, email })
+  assert.equal((await b.call('threads')).threads.length, 0)
+  assert.equal((await sql`select 1 from pa_user where email=${email}
+    union all select 1 from pa_owner where owner=${owner}
+    union all select 1 from chat_thread where visitor=${owner}
+    union all select 1 from chat_turn where visitor=${owner}
+    union all select 1 from chat_share where visitor=${owner}
+    union all select 1 from daily_usage where visitor=${owner}`).length, 0)
+  console.log('Verified account deletion, shared link removal and session revocation')
   console.log(
     'Verified signup, transfer, usage, second device, lesson progress, guest isolation, merging, reset, session revocation and sign-out',
   )
