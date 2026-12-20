@@ -5,6 +5,20 @@ import { PLACES, PlaceIcon, type View } from './home'
 import { Icon, button } from './ui'
 import { useChatView } from './useChatState'
 
+// Keep the contents mounted so a second press can reverse an in-flight transition.
+function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      inert={!open}
+      className={`grid transition-[grid-template-rows,opacity] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none ${
+        open ? 'grid-rows-[1fr] opacity-100 duration-280' : 'grid-rows-[0fr] opacity-0 duration-220'
+      }`}
+    >
+      <div className="min-h-0 overflow-clip">{children}</div>
+    </div>
+  )
+}
+
 const row =
   'flex min-h-11 flex-1 items-center gap-3 rounded-[14px] px-3 text-[14.5px]/5 font-semibold text-mist hover:bg-sky/8 hover:text-ice data-[status=active]:bg-sky/15 data-[status=active]:text-ice'
 const pinKey = 'pa:places'
@@ -12,7 +26,6 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
   const view = useChatView()
   const [pins, setPins] = useState<string[]>([])
   const [open, show] = useState(false)
-  const openedByHover = useRef(false)
   const toggle = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const restore = () => {
@@ -58,58 +71,45 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
     <nav aria-label="Places" className="mb-1.5 grid max-h-[50dvh] shrink-0 gap-0.5 overflow-y-auto">
       {placeLink(PLACES[0])}
       <div
-        className="grid gap-0.5"
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse' && !e.currentTarget.contains(document.activeElement)) show(false)
-        }}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) show(false)
-        }}
+        className="grid"
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (open && e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
             show(false)
             toggle.current?.focus()
           }
         }}
       >
-        <button
-          ref={toggle}
-          className={row}
-          aria-expanded={open}
-          onPointerEnter={(e) => {
-            if (e.pointerType === 'mouse' && !open) {
-              openedByHover.current = true
-              show(true)
-            }
-          }}
-          onClick={(e) => {
-            show(e.detail && openedByHover.current ? true : !open)
-            openedByHover.current = false
-          }}
-        >
+        <button ref={toggle} className={row} aria-expanded={open} onClick={() => show((value) => !value)}>
           <Icon name="more" />
           More
-          <Icon name="chevron" className={'ml-auto size-4 transition-transform ' + (open ? 'rotate-180' : '')} />
+          <Icon
+            name="chevron"
+            className={'ml-auto size-4 transition-transform duration-200 ease-strong ' + (open ? 'rotate-180' : '')}
+          />
         </button>
         {PLACES.slice(1).map((place) => {
           const pinned = pins.includes(place.view)
-          if (!open && !pinned && place.view !== (inLesson ? 'learn' : view)) return null
+          const visible = open || pinned || place.view === (inLesson ? 'learn' : view)
           return (
-            <div className="flex items-center" key={place.view}>
-              {placeLink(place)}
-              <button
-                className={button.bare + (pinned ? ' text-sky' : ' text-mist')}
-                title={(pinned ? 'Unpin ' : 'Pin ') + place.label}
-                aria-pressed={pinned}
-                onClick={() => pin(place.view)}
-                aria-label={(pinned ? 'Unpin ' : 'Pin ') + place.label}
-              >
-                <Icon
-                  name="pin"
-                  className={'size-5 transition-transform ' + (pinned ? '[&_path]:fill-current' : 'rotate-45')}
-                />
-              </button>
-            </div>
+            <Reveal key={place.view} open={visible}>
+              <div className="flex items-center pt-0.5">
+                {placeLink(place)}
+                <button
+                  className={button.bare + (pinned ? ' text-sky' : ' text-mist')}
+                  title={(pinned ? 'Unpin ' : 'Pin ') + place.label}
+                  aria-pressed={pinned}
+                  onClick={() => pin(place.view)}
+                  aria-label={(pinned ? 'Unpin ' : 'Pin ') + place.label}
+                >
+                  <Icon
+                    name="pin"
+                    className={'size-5 transition-transform ' + (pinned ? '[&_path]:fill-current' : 'rotate-45')}
+                  />
+                </button>
+              </div>
+            </Reveal>
           )
         })}
       </div>
@@ -119,25 +119,48 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
 
 export function AccountMenu({ email, children }: { email: string; children: ReactNode }) {
   const [error, setError] = useState(false)
+  const [open, setOpen] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
   return (
-    <details className="group mt-auto flex flex-col-reverse rounded-2xl bg-sky/5">
-      <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 text-sm font-semibold">
-        <span className="truncate">{email}</span>
-        <Icon name="chevron" className="ml-auto size-4 shrink-0 rotate-180 group-open:rotate-0" />
-      </summary>
-      {children}
-      <button
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
-        onClick={() =>
-          post('sign-out')
-            .then(() => changeSession('/app'))
-            .catch(() => setError(true))
+    <div
+      className="mt-auto flex min-w-0 shrink-0 flex-col-reverse rounded-2xl bg-sky/5"
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          setOpen(false)
+          toggle.current?.focus()
         }
+      }}
+    >
+      <button
+        type="button"
+        ref={toggle}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-12 items-center gap-2 rounded-2xl px-3 text-sm font-semibold transition-colors hover:bg-sky/5"
       >
-        <Icon name="logout" className="size-[18px]" />
-        {error ? 'Try logging out again' : 'Log out'}
+        <span className="truncate">{email}</span>
+        <Icon
+          name="chevron"
+          className={'ml-auto size-4 transition-transform duration-200 ease-strong ' + (open ? '' : 'rotate-180')}
+        />
       </button>
-    </details>
+      <Reveal open={open}>
+        {children}
+        <button
+          className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
+          onClick={() =>
+            post('sign-out')
+              .then(() => changeSession('/app'))
+              .catch(() => setError(true))
+          }
+        >
+          <Icon name="logout" className="size-[18px]" />
+          {error ? 'Try logging out again' : 'Log out'}
+        </button>
+      </Reveal>
+    </div>
   )
 }
 

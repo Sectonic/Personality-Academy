@@ -23,5 +23,6 @@ src/fonts/
 *.tsbuildinfo
 
 public/logo.svg
+public/logo.png
 src/server/trait-ranks.json
 src/trait-counts.json
