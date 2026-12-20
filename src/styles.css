@@ -59,6 +59,8 @@
 
   --ease-strong: cubic-bezier(0.23, 1, 0.32, 1);
 
+  --animate-account-sheet: account-sheet 320ms var(--ease-strong) backwards;
+  @keyframes account-sheet { from { transform: translateY(100%); } }
   --animate-rise: rise 420ms var(--ease-strong) both;
   /* The same rise, but it lets go once it has played, so a later fade out can take over. */
   --animate-arrive: rise 420ms var(--ease-strong) backwards;

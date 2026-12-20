@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { privateHeaders, unlisted } from '../seo'
 import { changeSession, post, returnPath } from '../account'
 import { Aurora } from '../Aurora'
@@ -27,6 +27,7 @@ function Account() {
   const { back, mode } = Route.useSearch()
   const [step, setStep] = useState<keyof typeof titles>(mode === 'finish' || mode === 'signup' ? mode : 'login')
   const [providers, configure] = useState<Record<string, boolean>>()
+  const otpInput = useRef<HTMLInputElement>(null)
   const [email, address] = useState('')
   const [busy, waiting] = useState(false)
   const [error, fail] = useState('')
@@ -34,6 +35,9 @@ function Account() {
   const start = step === 'signup' || step === 'login'
   const code = step === 'verify' || step === 'reset'
   const signup = step === 'signup'
+  useEffect(() => {
+    if (code) otpInput.current?.focus()
+  }, [code])
   const go = (next: keyof typeof titles) => {
     fail('')
     notify('')
@@ -113,152 +117,173 @@ function Account() {
     }
   }
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center overflow-clip bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] px-4 py-6 text-ice">
+    <main className="relative isolate grid min-h-dvh items-end justify-items-center overflow-clip min-[700px]:items-center bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] pt-[max(1rem,env(safe-area-inset-top))] text-ice min-[700px]:px-4 min-[700px]:py-6">
       <Aurora />
-      <section className="surface-glass relative grid w-full max-w-[416px] animate-rise gap-4 rounded-[30px] px-6 pt-11 pb-5 sm:px-9 sm:pt-12 sm:pb-6">
-        <a
-          href={back}
-          aria-label="Back to app"
-          className="absolute top-2 left-3 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-mist transition-colors hover:text-ice sm:top-3 sm:left-4"
-        >
-          <Icon name="arrow" className="size-4 rotate-180" />
-          Back
-        </a>
-        <img src="/logo.svg" alt="Personality Academy" width="56" height="56" className="size-14 justify-self-center" />
-        <h1 className="mb-1 text-center text-[32px]/10 font-bold tracking-[-0.045em]">{titles[step]}</h1>
-        {code && <p className="break-words text-mist">Enter the six-digit code sent to {email}.</p>}
-        {step === 'finish' ? (
-          error && (
-            <button className={button.primary} disabled={busy} onClick={() => run(finish)}>
-              Try again
-            </button>
-          )
-        ) : (
-          <>
-            {start &&
-              ['google', 'discord']
-                .filter((p) => providers?.[p])
-                .map((provider) => (
-                  <button
-                    key={provider}
-                    disabled={busy}
-                    className="min-h-12 rounded-full border border-sky/30 bg-sky/10 hover:bg-sky/20"
-                    onClick={() =>
-                      run(async () => {
-                        const { url } = await post('sign-in/social', {
-                          provider,
-                          callbackURL: '/account?mode=finish&back=' + encodeURIComponent(back),
-                          disableRedirect: true,
+      <section className="surface-glass relative grid w-full justify-items-center rounded-t-[30px] max-[699.98px]:animate-account-sheet min-[700px]:max-w-[416px] min-[700px]:animate-rise min-[700px]:rounded-[30px]">
+        <div className="grid min-h-[500px] w-full max-w-[448px] content-start gap-4 px-6 pt-12 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-9 min-[700px]:pb-6">
+          <a
+            href={back}
+            aria-label="Back to app"
+            className="absolute top-2 left-3 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-mist transition-colors hover:text-ice sm:top-3 sm:left-4"
+          >
+            <Icon name="arrow" className="size-4 rotate-180" />
+            Back
+          </a>
+          <img
+            src="/logo.svg"
+            alt="Personality Academy"
+            width="56"
+            height="56"
+            className="size-14 justify-self-center"
+          />
+          <h1 className="mb-1 text-center text-[32px]/10 font-bold tracking-[-0.045em]">{titles[step]}</h1>
+          {code && (
+            <p className="text-center text-sm leading-6 text-mist">
+              Enter the six-digit code sent to{' '}
+              <strong className="block break-words font-semibold text-ice">{email}</strong>
+            </p>
+          )}
+          {step === 'finish' ? (
+            error && (
+              <button className={button.primary} disabled={busy} onClick={() => run(finish)}>
+                Try again
+              </button>
+            )
+          ) : (
+            <>
+              {start &&
+                ['google', 'discord']
+                  .filter((p) => providers?.[p])
+                  .map((provider) => (
+                    <button
+                      key={provider}
+                      disabled={busy}
+                      className="min-h-12 rounded-full border border-sky/30 bg-sky/10 hover:bg-sky/20"
+                      onClick={() =>
+                        run(async () => {
+                          const { url } = await post('sign-in/social', {
+                            provider,
+                            callbackURL: '/account?mode=finish&back=' + encodeURIComponent(back),
+                            disableRedirect: true,
+                          })
+                          if (!url) throw Error('Sign-in unavailable')
+                          location.assign(url)
                         })
-                        if (!url) throw Error('Sign-in unavailable')
-                        location.assign(url)
-                      })
-                    }
-                  >
-                    Continue with {provider === 'google' ? 'Google' : 'Discord'}
-                  </button>
-                ))}
-            {providers?.email && (
-              <form
-                key={step}
-                className="grid gap-4"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const data = new FormData(e.currentTarget)
-                  void run(() => submit(data))
-                }}
-              >
-                {!code && (
-                  <label className="grid gap-2 text-sm font-semibold text-mist">
-                    Email
-                    <input
-                      className={field}
-                      required
-                      type="email"
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => address(e.target.value)}
-                    />
-                  </label>
-                )}
-                {code && (
-                  <label className="grid gap-2 text-sm font-semibold text-mist">
-                    Verification code
-                    <input
-                      className={field + ' tracking-[.4em]'}
-                      name="otp"
-                      required
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                    />
-                  </label>
-                )}
-                {(start || step === 'reset') && (
-                  <div className="relative grid gap-2 text-sm font-semibold text-mist">
-                    <label htmlFor="password">Password</label>
-                    {step === 'login' && (
-                      <button
-                        type="button"
-                        className={secondary + ' absolute right-0 -top-3 text-[13px]'}
-                        onClick={() => go('forgot')}
-                      >
-                        Forgot password?
-                      </button>
-                    )}
-                    <input
-                      className={field}
-                      id="password"
-                      name="password"
-                      type="password"
-                      required
-                      minLength={10}
-                      maxLength={128}
-                      placeholder={step === 'login' ? 'Enter your password' : 'At least 10 characters'}
-                      autoComplete={step === 'login' ? 'current-password' : 'new-password'}
-                    />
-                  </div>
-                )}
-                <button disabled={busy} className={button.primary + ' mt-2 min-h-12'}>
-                  {busy
-                    ? 'One moment…'
-                    : signup
-                      ? 'Create free account'
-                      : step === 'login'
-                        ? 'Log in'
-                        : step === 'forgot'
-                          ? 'Send code'
-                          : step === 'reset'
-                            ? 'Update password'
-                            : 'Verify email'}
-                </button>
-                {code && (
-                  <button type="button" disabled={busy} className={secondary} onClick={() => run(resend)}>
-                    Send another code
-                  </button>
-                )}
-                <button type="button" className={secondary} onClick={() => go(step === 'login' ? 'signup' : 'login')}>
-                  {step === 'login' ? (
-                    <>
-                      <span className="font-medium text-mist">New here? </span>Create account
-                    </>
-                  ) : signup ? (
-                    <>
-                      <span className="font-medium text-mist">Already registered? </span>Log in
-                    </>
-                  ) : (
-                    'Back to login'
+                      }
+                    >
+                      Continue with {provider === 'google' ? 'Google' : 'Discord'}
+                    </button>
+                  ))}
+              {providers?.email && (
+                <form
+                  key={step}
+                  className="grid gap-4"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const data = new FormData(e.currentTarget)
+                    void run(() => submit(data))
+                  }}
+                >
+                  {!code && (
+                    <label className="grid gap-2 text-sm font-semibold text-mist">
+                      Email
+                      <input
+                        className={field}
+                        required
+                        type="email"
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => address(e.target.value)}
+                      />
+                    </label>
                   )}
-                </button>
-              </form>
-            )}
-            {providers && !Object.values(providers).some(Boolean) && <p>Sign-in is unavailable right now.</p>}
-          </>
-        )}
-        <div role="status" className="text-center text-sm text-mist empty:hidden">
-          {error || note}
+                  {code && (
+                    <label className="grid gap-2 text-sm font-semibold text-mist">
+                      Verification code
+                      <input
+                        ref={otpInput}
+                        className={field + ' text-center !text-xl tabular-nums tracking-[.45em]'}
+                        placeholder="000000"
+                        name="otp"
+                        required
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                      />
+                    </label>
+                  )}
+                  {(start || step === 'reset') && (
+                    <div className="relative grid gap-2 text-sm font-semibold text-mist">
+                      <label htmlFor="password">Password</label>
+                      {step === 'login' && (
+                        <button
+                          type="button"
+                          className={secondary + ' absolute right-0 -top-3 text-[13px]'}
+                          onClick={() => go('forgot')}
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                      <input
+                        className={field}
+                        id="password"
+                        name="password"
+                        type="password"
+                        required
+                        minLength={10}
+                        maxLength={128}
+                        placeholder={step === 'login' ? 'Enter your password' : 'At least 10 characters'}
+                        autoComplete={step === 'login' ? 'current-password' : 'new-password'}
+                      />
+                    </div>
+                  )}
+                  <button disabled={busy} className={button.primary + ' mt-2 min-h-12'}>
+                    {busy
+                      ? 'One moment…'
+                      : signup
+                        ? 'Sign Up'
+                        : step === 'login'
+                          ? 'Log in'
+                          : step === 'forgot'
+                            ? 'Send code'
+                            : step === 'reset'
+                              ? 'Update password'
+                              : 'Verify email'}
+                  </button>
+                  {code && (
+                    <button type="button" disabled={busy} className={secondary} onClick={() => run(resend)}>
+                      Send another code
+                    </button>
+                  )}
+                  {!code && (
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={() => go(step === 'login' ? 'signup' : 'login')}
+                    >
+                      {step === 'login' ? (
+                        <>
+                          <span className="font-medium text-mist">New here? </span>Create account
+                        </>
+                      ) : signup ? (
+                        <>
+                          <span className="font-medium text-mist">Already registered? </span>Log in
+                        </>
+                      ) : (
+                        'Back to login'
+                      )}
+                    </button>
+                  )}
+                </form>
+              )}
+              {providers && !Object.values(providers).some(Boolean) && <p>Sign-in is unavailable right now.</p>}
+            </>
+          )}
+          <div role="status" className="text-center text-sm text-mist empty:hidden">
+            {error || note}
+          </div>
         </div>
       </section>
     </main>
