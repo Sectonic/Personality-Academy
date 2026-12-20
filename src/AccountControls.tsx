@@ -20,7 +20,8 @@ function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
 }
 
 const row =
-  'flex min-h-11 flex-1 items-center gap-3 rounded-[14px] px-3 text-[14.5px]/5 font-semibold text-mist hover:bg-sky/8 hover:text-ice data-[status=active]:bg-sky/15 data-[status=active]:text-ice'
+  'flex min-h-11 flex-1 items-center gap-3 rounded-[14px] px-3 text-[14.5px]/5 font-semibold text-mist -outline-offset-2 transition-colors duration-150 hover:text-ice data-[status=active]:text-ice'
+const standalone = row + ' hover:bg-sky/8 data-[status=active]:bg-sky/15'
 const pinKey = 'pa:places'
 export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesson: boolean }) {
   const view = useChatView()
@@ -61,7 +62,7 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
         show(false)
         onGo(place.view)
       }}
-      className={row}
+      className={place.view === 'home' ? standalone : row}
     >
       <PlaceIcon view={place.view} />
       {place.label}
@@ -81,7 +82,7 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
           }
         }}
       >
-        <button ref={toggle} className={row} aria-expanded={open} onClick={() => show((value) => !value)}>
+        <button ref={toggle} className={standalone} aria-expanded={open} onClick={() => show((value) => !value)}>
           <Icon name="more" />
           More
           <Icon
@@ -94,10 +95,10 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
           const visible = open || pinned || place.view === (inLesson ? 'learn' : view)
           return (
             <Reveal key={place.view} open={visible}>
-              <div className="flex items-center pt-0.5">
+              <div className="mt-0.5 flex items-center overflow-hidden rounded-[14px] transition-colors duration-150 hover:bg-sky/8 has-[[data-status=active]]:bg-sky/15">
                 {placeLink(place)}
                 <button
-                  className={button.bare + (pinned ? ' text-sky' : ' text-mist')}
+                  className={`grid h-11 w-9 place-items-center rounded-xl -outline-offset-2 transition-colors duration-150 hover:bg-sky/15 hover:text-ice focus-visible:bg-sky/15 max-md:w-11 [@media(hover:none)]:w-11 ${pinned ? 'text-sky' : 'text-mist'}`}
                   title={(pinned ? 'Unpin ' : 'Pin ') + place.label}
                   aria-pressed={pinned}
                   onClick={() => pin(place.view)}
