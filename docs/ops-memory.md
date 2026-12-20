@@ -1,6 +1,6 @@
 # OPS knowledge retrieval
 
-The current collection groups teaching points by source, with claim IDs, evidence line numbers and labels such as example or hypothesis. The private index retains the supporting quotes. Sources without extracted claims stay local. Chat searches the curated text directly. Use the original catalog to verify quotes and disputed details.
+The current collection groups teaching points by source, with claim IDs, evidence line numbers and labels such as example or hypothesis. The private index retains the supporting quotes. Sources without extracted claims stay local. Chat searches generated memories and the curated text together, using graph connections between ranked matches. Use the original catalog to verify quotes and disputed details.
 
 ## Earlier extraction pilot
 

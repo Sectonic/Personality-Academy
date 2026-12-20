@@ -35,18 +35,21 @@ export async function editThread(visitor: string, change: ThreadEdit) {
 export async function beginTurn(visitor: string, thread: string, question: string, run?: string) {
   const sql = db()
   const title = question.length > 34 ? question.slice(0, 33).trim() + '…' : question
-  const turn = await sql.begin(async (tx) => {
+  // Keep saving replies even if the application rolls out before the recall migration.
+  const { id: turn, tracks_recall } = await sql.begin(async (tx) => {
     await tx`insert into chat_thread (visitor,id,title) values (${visitor},${thread},${title}) on conflict do nothing`
     const [row] = await tx`insert into chat_turn (visitor,thread,question,run_id,running_until)
-      values (${visitor},${thread},${question},${run ?? null},case when ${!!run} then now() + interval '4 minutes' end) returning id`
+      values (${visitor},${thread},${question},${run ?? null},case when ${!!run} then now() + interval '4 minutes' end)
+      returning id, to_jsonb(chat_turn) ? 'recall_keys' as tracks_recall`
     await tx`update chat_thread set last_turn=greatest(last_turn,${row.id}::bigint) where visitor=${visitor} and id=${thread}`
-    return row.id
+    return row
   })
   // An explicit Stop clears the lease. A late worker cannot overwrite it.
-  return async (reply: { text: string; visual?: Visual; visuals?: Visual[]; title?: string; status: 'done' | 'error' | 'stopped' }) => {
+  return async (reply: { recallKeys?: string[]; text: string; visual?: Visual; visuals?: Visual[]; title?: string; status: 'done' | 'error' | 'stopped' }) => {
     const payload = reply.visuals?.length ? reply.visuals : reply.visual
     return sql.begin(async (tx) => {
       const saved = await tx`update chat_turn set answer=${reply.text}, visual=${payload ? sql.json(payload) : null},
+        ${tracks_recall && reply.recallKeys?.length ? tx`recall_keys=${reply.recallKeys},` : tx``}
         status=${reply.status}, running_until=null where visitor=${visitor} and id=${turn}
         and (${!run} or running_until > now()) returning id`
       if (!saved.length || !reply.title || reply.status !== 'done') return

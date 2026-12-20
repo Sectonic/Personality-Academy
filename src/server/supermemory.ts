@@ -1,9 +1,9 @@
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+import { db } from './db'
+
 export const namespace = 'sujal-personality-academy-v2'
 export const endpoint = 'https://api.supermemory.ai/ns/' + namespace
-
-// Never expose a generic HTTP client to the agent. Both the resource and the
-// namespace are fixed here. The server credential has only "read" access.
-import { z } from 'zod'
 const collection = 'ops-curated-v1'
 const metadata = z.object({
   collection: z.literal(collection),
@@ -12,68 +12,107 @@ const metadata = z.object({
   title: z.string(),
   section: z.string(),
 })
+const related = z.array(z.object({ id: z.string() }))
 const result = z.object({
+  id: z.string(),
+  memory: z.string().nullish(),
   chunk: z.string().nullish(),
   isInference: z.boolean().optional(),
+  isLatest: z.boolean().optional(),
   metadata: z.unknown(),
-  included: z.object({ document: z.object({ metadata: z.unknown() }).nullish() }).nullish(),
+  included: z
+    .object({
+      document: z.object({ metadata: z.unknown() }).nullish(),
+      related: z.object({ parents: related, children: related, siblings: related }).nullish(),
+    })
+    .nullish(),
 })
-export async function recallOps(query: string, signal?: AbortSignal, kind?: z.infer<typeof metadata>['kind']) {
+
+export function conversationQuery(messages: { role: string; content: string }[]) {
+  // Give follow-ups a referent without submitting the entire thread or serialized UI.
+  return messages
+    .slice(-3)
+    .map(({ role, content }, i, turns) => {
+      const text = content.split('\nDisplayed: ')[0].replace(/https?:\/\/\S+|\S+@\S+|\b\d{7,}\b/g, '[redacted]')
+      return role + ': ' + text.slice(0, i === turns.length - 1 ? 800 : 350)
+    })
+    .join('\n')
+}
+
+export function recallWindow(previous: string[] = []) {
+  const seen = new Set(previous)
+  const used: string[] = []
+  return {
+    used,
+    accept(id: string, text: string) {
+      const hash = createHash('sha256').update(text.trim().toLowerCase().replace(/\s+/g, ' ')).digest('hex')
+      if (seen.has(id) || seen.has(hash)) return false
+      seen.add(id)
+      seen.add(hash)
+      used.push(id, hash)
+      return true
+    },
+  }
+}
+
+// The current user message plus seven completed user/assistant pairs make 15 messages.
+export async function recentRecall(visitor: string, thread: string, run: string) {
+  const rows = await db()<{ recall_keys: string[] }[]>`
+    select recall_keys from chat_turn where visitor=${visitor} and thread=${thread} and status='done'
+      and id < (select id from chat_turn where visitor=${visitor} and thread=${thread} and run_id=${run})
+    order by id desc limit 7`
+  return recallWindow(rows.flatMap((row) => row.recall_keys))
+}
+
+export async function recallOps(
+  query: string,
+  signal?: AbortSignal,
+  kind?: z.infer<typeof metadata>['kind'],
+  window = recallWindow(),
+  automatic = false,
+) {
   const key = process.env.PA_SUPERMEMORY_READ_KEY
   if (!key || !query.trim()) return []
   try {
     const res = await fetch(endpoint + '/search', {
       method: 'POST',
       redirect: 'error',
-      headers: {
-        Authorization: 'Bearer ' + key,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        query: query.slice(0, 300),
-        limit: 10,
-        // Retrieve the curated claims themselves, excluding pilot documents and inferred memories.
+        query,
+        limit: 20,
         filter: { field: 'collection', operator: 'eq', value: collection },
-        searchMode: 'chunks',
-        include: { documents: true },
+        searchMode: 'hybrid',
+        rewriteQuery: automatic,
+        include: { documents: true, related: true },
         rerank: 'order',
       }),
-      signal: AbortSignal.any([AbortSignal.timeout(3500), ...(signal ? [signal] : [])]),
+      signal: AbortSignal.any([AbortSignal.timeout(4500), ...(signal ? [signal] : [])]),
     })
     if (!res.ok) throw Error('Search unavailable')
     const data = z.object({ results: z.array(z.unknown()) }).parse(await res.json())
-    const hits = []
-    const seen = new Set<string>()
-    for (const item of data.results) {
+    const candidates = data.results.flatMap((item) => {
       const hit = result.safeParse(item).data
-      if (!hit || hit.isInference) continue
+      if (!hit || hit.isLatest === false) return []
       const source = metadata.safeParse(hit.metadata).data ?? metadata.safeParse(hit.included?.document?.metadata).data
-      const excerpt = hit.chunk
-      if (!source || (kind && source.kind !== kind) || !excerpt || seen.has(source.sourceId)) continue
-      seen.add(source.sourceId)
-      hits.push({ ...source, excerpt: excerpt.slice(0, 1400), form: 'paraphrase' })
-      if (hits.length >= 4) break
+      const excerpt = (hit.memory || hit.chunk)?.trim().slice(0, 1400)
+      if (!source || (kind && source.kind !== kind) || !excerpt) return []
+      const form = hit.isInference ? 'inference' : hit.memory ? 'memory' : 'paraphrase'
+      return [{ id: hit.id, related: hit.included?.related, passage: { ...source, excerpt, form } }]
+    })
+    // Only follow edges to memories Supermemory also ranked for this query.
+    const connected = new Set<string>()
+    const hits = []
+    while (candidates.length && hits.length < 5) {
+      const index = candidates.findIndex((c) => connected.has(c.id))
+      const [next] = candidates.splice(Math.max(index, 0), 1)
+      if (!window.accept(next.id, next.passage.excerpt)) continue
+      hits.push(next.passage)
+      for (const edge of Object.values(next.related ?? {}).flat()) connected.add(edge.id)
     }
     return hits
   } catch {
     if (!signal?.aborted) console.warn('[OPS] Supermemory unavailable, local search remains available')
     return []
   }
-}
-
-// Only public theory terms leave the server for automatic retrieval. Never
-// send a transcript, chat history, or personal anecdote as a search query.
-export function theoryTerms(question: string) {
-  const terms =
-    question.match(
-      /\b(?:Objective Personality|OPS|(?:128|512|2048)(?: types?)?|social types?|function stacks?|information animals?|energy animals?|savior animals?|demon animals?|observer axis|decider axis|human needs|single decider|single observer|double decider|double observer|organize|gather|self above tribe|tribe above self|tidal waves?|quadras?|activation|sexual modalities|sensory|intuition|personality type|animal stacks?|double activat(?:ion|ed)|saviors?|demons?|modalit(?:y|ies)|masculine|feminine|introversion|extroversion|observers?|deciders?|jumpers?|glass lizard|energy dom(?:inant)?|information dom(?:inant)?|[NSTFOD][ie]|[MF]{2}|[CBPS]{4})\b/gi,
-    ) ?? []
-  if (!terms.length && !/\b(?:animals?|consume|play|sleep|blast)\b/i.test(question)) return ''
-  if (
-    !terms.length &&
-    !/\b(?:animals?|consume|play|sleep|blast)\b.*\b(?:animals?|consume|play|sleep|blast)\b/i.test(question)
-  )
-    return ''
-  const animals = question.match(/\b(?:animals?|consume|play|sleep|blast)\b/gi) ?? []
-  return [...new Set([...terms, ...animals])].join(' ')
 }

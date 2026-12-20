@@ -1,7 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { db } from './db'
-import { recallOps } from './supermemory'
+import { recallOps, recallWindow } from './supermemory'
 
 type Source = 'ebook' | 'library' | 'glossary'
 type Hit = { sourceId: string; kind: Source; title: string; startLine: number; excerpt: string }
@@ -39,7 +39,7 @@ export const knowledgeInput = z
   })
   .strict()
 
-export function knowledgeTool(requested?: Source) {
+export function knowledgeTool(requested?: Source, window = recallWindow()) {
   return tool({
     description:
       'Search Objective Personality theory only. Use a short public concept phrase without personal details. Omit source for semantic search. For a glossary term use just its name or abbreviation. Library means class transcripts. Check form before quoting. Paraphrases are teaching notes.',
@@ -50,7 +50,7 @@ export function knowledgeTool(requested?: Source) {
         const passages = await localPassages(query, scope)
         if (passages.length) return passages
       }
-      const hits = scope === 'glossary' ? [] : await recallOps(query, abortSignal, scope)
+      const hits = scope === 'glossary' ? [] : await recallOps(query, abortSignal, scope, window)
       if (!scope && !hits.length) {
         const passages = await localPassages(query)
         if (passages.length) return passages

@@ -59,6 +59,9 @@ update chat_thread t set last_turn=(
 ) where last_turn is null;
 create index if not exists chat_thread_recent on chat_thread(visitor,pinned,last_turn desc);
 
+-- Keep retrieval IDs and text hashes out of messages and shared snapshots.
+alter table chat_turn add column if not exists recall_keys text[] not null default '{}';
+
 -- A running turn keeps a bounded lease. If its worker disappears, it reverts to stopped.
 alter table chat_turn add column if not exists run_id uuid;
 alter table chat_turn add column if not exists running_until timestamptz;
