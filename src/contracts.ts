@@ -46,7 +46,8 @@ export type AgentVisual =
   | { kind: 'practice'; exercise: Exercise }
   | { kind: 'results'; page: Page }
 
-export type Usage = { networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: 'inkling' | 'gemini' | 'local' }
+export type ChatMode = 'gemini' | 'inkling' | 'local'
+export type Usage = { networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: ChatMode }
 
 export type Subject = { kind: 'person'; person: Profile } | { kind: 'type'; type: ParsedType } | { kind: 'animals'; order: SpectrumOrder }
 

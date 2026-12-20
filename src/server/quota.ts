@@ -1,4 +1,4 @@
-import { configured, useGemini } from './provider'
+import { chatMode } from './provider'
 import { randomUUID } from 'node:crypto'
 import type { Usage } from '../contracts'
 import { admit } from './guards'
@@ -74,7 +74,7 @@ export async function usage(
       limit,
       networkBlocked,
       resetAt: new Date(Date.parse(day) + 86400000).toISOString(),
-      mode: configured() ? (useGemini() ? 'gemini' : 'inkling') : 'local',
+      mode: chatMode(),
     },
   }
 }

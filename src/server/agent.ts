@@ -1,4 +1,4 @@
-import { useGemini } from './provider'
+import { chatMode, flashModel } from './provider'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { recallOps, theoryTerms } from './supermemory'
 import { citationStream } from './citations'
@@ -286,7 +286,7 @@ export function respond(
               })
           }
         } else {
-          const gemini = useGemini()
+          const gemini = chatMode() !== 'inkling'
           const terms = memory || focus || catalog ? '' : theoryTerms(question)
           const sources = terms ? await recallOps(terms, requestSignal) : []
           const instructions =
@@ -297,7 +297,7 @@ export function respond(
               : '')
           const result = streamText({
             model: gemini
-              ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })('gemini-3.5-flash')
+              ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(flashModel)
               : chatModel(),
             temperature: 0.3,
             system: instructions,
@@ -477,7 +477,7 @@ export function respond(
                 while (sent < slots && sent < visuals.length) emit({ visual: visuals[sent++] })
               }
             }
-            // The SDK passes a failed tool result back to Inkling for correction on the next step.
+            // The SDK passes a failed tool result back to the model for correction on the next step.
             // Throwing here would discard every other successful lookup in the same batch.
             if (
               part.type === 'tool-error' ||

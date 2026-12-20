@@ -1,4 +1,4 @@
-import {configured} from '../server/provider'
+import { chatMode } from '../server/provider'
 import { readJson, rate, slowDown, AdmissionError } from '../server/guards'
 import { z } from 'zod'
 import { startRun } from '../server/run'
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/api/chat')({
         if (!validSession(request, id)) return Response.json({ error: 'Please refresh your session.' }, { status: 401, headers })
         const body = conversation.safeParse(await readJson(request, 327680))
         if (!body.success) return Response.json({ error: 'Please send a shorter message (up to 5,000 characters).' }, { status: 400 })
-        if (!configured()) return Response.json({ error: 'Chat is not configured on this server.' }, { status: 503 })
+        if (chatMode() === 'local') return Response.json({ error: 'Chat is not configured on this server.' }, { status: 503 })
         const reservation = crypto.randomUUID()
         let result
         try {

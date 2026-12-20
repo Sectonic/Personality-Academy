@@ -78,11 +78,20 @@ export async function admit(tx: TransactionSql, run: string, visitor: string, ne
 
 type Tokens = { inputTokens?: number; outputTokens?: number }
 // Paid text rates, counting cached input at full price and ignoring free search allowances.
-export function costMeter() {
+export function costMeter(now = Date.now()) {
+  // Gemini 3.8 Flash standard text prices in micro-USD per token.
+  // https://aistudio.google.com/docs/pricing#gemini-3.8-flash
+  const promotional = now < Date.UTC(2027, 0, 1)
+  const inputRate = promotional ? 0.75 : 1.5
+  const outputRate = promotional ? 3.75 : 7.5
   let total = 0
   let steps = 0
   let unknown = false
   return {
+    decision(inputTokens: number) {
+      // Gemini Decision 2 bills input only, at $0.10 per million tokens.
+      total += Math.ceil(inputTokens * 0.1)
+    },
     title(usage: Tokens) {
       total += Math.ceil((usage.inputTokens ?? 4000) * 0.25 + (usage.outputTokens ?? 100) * 1.5)
     },
@@ -100,7 +109,7 @@ export function costMeter() {
       const queries = (grounding as { webSearchQueries?: unknown } | undefined)?.webSearchQueries
       if (usage.inputTokens == null || usage.outputTokens == null) unknown = true
       total +=
-        Math.ceil((usage.inputTokens ?? 0) * 1.5 + (usage.outputTokens ?? 0) * 9) +
+        Math.ceil((usage.inputTokens ?? 0) * inputRate + (usage.outputTokens ?? 0) * outputRate) +
         (Array.isArray(queries) ? queries.length : grounding ? 1 : 0) * 14_000
     },
     charge(complete: boolean) {

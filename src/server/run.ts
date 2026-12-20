@@ -6,7 +6,7 @@ import { costMeter, settle } from './guards'
 import { db } from './db'
 
 // Only the response subscriber belongs to the HTTP connection. The worker keeps
-// reading Inkling until it finishes, the lease expires, or the user presses Stop.
+// reading the model stream until it finishes, the lease expires, or the user presses Stop.
 export async function startRun(visitor: string, run: string, body: Conversation, network: string, reservation: string) {
   const save = await beginTurn(visitor, body.threadId, body.messages.at(-1)!.content, run)
   const stop = new AbortController()
