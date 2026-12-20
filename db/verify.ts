@@ -1,3 +1,4 @@
+import { recentRecall } from '../src/server/supermemory'
 import { titleContext, acceptedTitle } from '../src/server/titles'
 import { manageShares, snapshot } from '../src/server/sharing'
 import { recall, recallInput } from '../src/server/recall'
@@ -72,7 +73,7 @@ try {
   const long = randomUUID()
   for (let n = 1; n <= 47; n++) {
     const finish = await beginTurn(id, long, 'Q' + n)
-    await finish({ text: 'A' + n, status: 'done' })
+    await finish({ text: 'A' + n, status: 'done', recallKeys: ['note-' + n] })
   }
   for (let n = 0; n < 53; n++) await beginTurn(id, randomUUID(), 'Recent ' + n)
   const recent = await chats(id)
@@ -99,6 +100,11 @@ try {
   const scope = { visitor: id, thread: long, run: randomUUID() }
   const finishRecall = await beginTurn(id, long, 'Current only', scope.run)
   await beginTurn(id, long, 'Later only')
+  const history = await recentRecall(id, long, scope.run)
+  assert.equal(history.accept('note-41', 'recent'), false)
+  assert.equal(history.accept('note-40', 'expired'), true)
+  assert.equal((await recentRecall(secondId, long, scope.run)).accept('note-47', 'other visitor'), true)
+  assert.equal((await recentRecall(id, thread, scope.run)).accept('note-47', 'other thread'), true)
   const firstPage = await recall(scope, { query: 'q1', order: 'oldest', role: 'user' })
   assert.equal(firstPage.matches.length, 5)
   assert.equal(firstPage.nextOffset, 5)

@@ -90,14 +90,12 @@ export function ShareButton({ threadId }: { threadId: string }) {
             Share
           </MenuItem>
         )}
-        {/* Why there is no link, when there is none. Empty and out of sight otherwise. */}
+        <span className="sr-only" role="status">{copied ? 'Link copied.' : null}</span>
         <p role="status" className="type-small max-w-[240px] px-3 py-2 text-mist empty:hidden">
           {made === 'busy' ? (
             'Nothing to share yet. Wait for the reply to finish.'
           ) : made === 'failed' ? (
             'That did not work. Close this and try again.'
-          ) : copied ? (
-            <span className="sr-only">Link copied.</span>
           ) : null}
         </p>
       </MenuContent>
