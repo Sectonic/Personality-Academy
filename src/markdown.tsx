@@ -4,6 +4,9 @@ import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { ElementContent, Root } from 'hast'
 
+import { hold } from './notation'
+import { notation, notationComponents } from './notation-view'
+
 // While a reply is still arriving, a bold mark may be open with its closing mark not here yet. Close
 // it, so the words after it are bold already and no asterisks flash on screen. A mark with nothing
 // after it yet is left out until its first word arrives.
@@ -90,6 +93,8 @@ function fadeWords() {
   const walk = (node: { children: ElementContent[] }) => {
     node.children = node.children.flatMap((child): ElementContent[] => {
       if (child.type === 'element' && (child.tagName === 'code' || child.tagName === 'pre')) return [child]
+      // A mark fades in whole, as a word does. A figure rises into place, as a card does.
+      if (child.type === 'element' && child.tagName.startsWith('ops-')) return [{ ...child, properties: { ...child.properties, className: [child.tagName === 'ops-figure' ? 'animate-rise' : 'animate-word'] } }]
       if (child.type === 'element') walk(child)
       if (child.type !== 'text') return [child]
       return child.value
@@ -107,8 +112,10 @@ const LINK = 'font-semibold text-sky underline decoration-sky/40 underline-offse
 
 // What each piece of Markdown looks like in a reply. Raw HTML is shown as the text it is. Pictures
 // load from plain https addresses only. Links go to web or mail addresses only. The one frame a reply
-// can produce is a YouTube video from YouTube's no-cookie address.
-const COMPONENTS: Components = {
+// can produce is a YouTube video from YouTube's no-cookie address. The Academy's own marks and
+// figures (`:function[Ni]`, `::axis[Ni,Se]`) are drawn by `notationComponents`.
+const COMPONENTS = {
+  ...notationComponents,
   h1: ({ children }) => <h3 className={`${HEADING} text-[1.3125rem]/[1.3]`}>{children}</h3>,
   h2: ({ children }) => <h3 className={`${HEADING} text-[1.3125rem]/[1.3]`}>{children}</h3>,
   h3: ({ children }) => <h4 className={`${HEADING} text-lg/[1.35]`}>{children}</h4>,
@@ -170,16 +177,17 @@ const COMPONENTS: Components = {
       {children}
     </td>
   ),
-}
+} as Components
 
-// A reply's words, written in Markdown: headings, lists, emphasis, links, quotes, tables and code.
+// A reply's words, written in Markdown: headings, lists, emphasis, links, quotes, tables and code,
+// with the Academy's marks and figures among them. A mark still arriving is left out until it is whole.
 // `streaming` is true while the reply is still arriving. `live` is true for a reply that arrived
 // while the reader was here: its words fade in. A reply read back from history is simply there.
 export const Markdown = memo(function Markdown({ text, live = false, streaming = false }: { text: string; live?: boolean; streaming?: boolean }) {
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 text-[16.5px]/7 [overflow-wrap:anywhere]">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={live ? [fadeWords] : []} components={COMPONENTS} urlTransform={safe}>
-        {streaming ? settle(text) : text}
+      <ReactMarkdown remarkPlugins={[remarkGfm, notation]} rehypePlugins={live ? [fadeWords] : []} components={COMPONENTS} urlTransform={safe}>
+        {streaming ? settle(hold(text)) : text}
       </ReactMarkdown>
     </div>
   )

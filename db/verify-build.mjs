@@ -13,18 +13,27 @@ if (vercel) {
   process.env.PA_NETWORK_SECRET ||= randomUUID()
   handler = (await import('../.vercel/output/functions/__server.func/index.mjs')).default
 }
-async function request(path, init = {}) {
+async function request(path, init = {}, expected = init.redirect === 'manual' ? 302 : 200) {
   const req = new Request((vercel ? origin : local) + path, { redirect: 'manual', ...init })
   req.headers.set('x-vercel-forwarded-for', '127.0.0.1')
   const response = vercel ? await handler.fetch(req, { waitUntil() {} }) : await fetch(req)
-  assert.equal(response.status, init.redirect === 'manual' ? 302 : 200, path)
+  assert.equal(response.status, expected, path)
   return response
 }
 const home = await (await request('/')).text()
 assert(home.includes('rel="canonical" href="' + origin + '/"'))
 assert(home.includes('property="og:url" content="' + origin + '/"'))
 
-assert((await (await request('/chat')).text()).includes('Chat | Personality Academy'))
+for (const [path, title] of Object.entries({
+  '/app': 'Home', '/app/learn': 'Learn', '/app/search': 'Type Search',
+  '/app/chart': 'Type Chart', '/app/analytics': 'Analytics', ['/app/' + randomUUID()]: 'Chat',
+})) {
+  const legacy = await request(path.replace('/app', '/chat'), {}, 308)
+  assert.equal(new URL(legacy.headers.get('location'), origin).pathname, path)
+  const page = await request(path)
+  assert.match(page.headers.get('x-robots-tag') ?? '', /noindex/)
+  assert((await page.text()).includes('<title>' + title + '</title>'), path)
+}
 assert((await (await request('/api/usage')).json()).mode)
 const data = await (
   await request('/api/people', {

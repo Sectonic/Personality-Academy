@@ -3,6 +3,7 @@ User-agent: ClaudeBot
 User-agent: CCBot
 User-agent: Google-Extended
 Disallow: /share/
+Disallow: /app
 Disallow: /chat
 Disallow: /og/
 Disallow: /api/

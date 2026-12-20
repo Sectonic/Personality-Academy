@@ -1,0 +1,88 @@
+/* Four ways in, under the Home composer. Lit glass, with a picture that comes alive when its card is pointed at. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 736px;
+  margin-inline: auto;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 18px 14px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgb(30 56 132 / 0.42), rgb(12 24 62 / 0.46));
+  box-shadow: inset 0 1px 0 rgb(163 206 255 / 0.2), inset 0 0 0 1px rgb(163 206 255 / 0.1);
+  transition: box-shadow 300ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.card:active { transform: scale(0.98); }
+
+/* The glow pool behind the picture. It brightens with the card. */
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 240px;
+  height: min(100%, 140px);
+  margin-left: -120px;
+  background: radial-gradient(closest-side, rgb(43 85 200 / 0.5), rgb(43 85 200 / 0.16) 60%, transparent);
+  opacity: 0.6;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+
+.art { position: relative; width: 100%; height: clamp(76px, 32dvh - 155px, 110px); }
+.title { position: relative; font: 700 1.125rem/1.35 'Manrope', system-ui, sans-serif; letter-spacing: -0.01em; color: #eef5ff; }
+.text { position: relative; margin-top: 2px; font-size: 0.90625rem; line-height: 1.5; color: #a9bbdd; text-wrap: pretty; }
+
+.hair { fill: none; stroke: rgb(163 206 255 / 0.24); stroke-width: 1; }
+.star { fill: #eef5ff; opacity: 0.7; transform-box: fill-box; transform-origin: center; animation: hc-twinkle 3.4s ease-in-out infinite paused; }
+.moon { transform-origin: 100px 60px; animation: hc-revolve 9s linear infinite paused; }
+.lens { transition: transform 520ms cubic-bezier(0.23, 1, 0.32, 1); }
+.axis { fill: none; stroke: #a3ceff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 520ms cubic-bezier(0.23, 1, 0.32, 1); }
+.coin { transform-box: fill-box; transform-origin: center; transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1); }
+.bar { transform: translateY(var(--sunk)); transition: transform 520ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i) * 45ms); }
+
+.card:focus-visible {
+  box-shadow: inset 0 1px 0 rgb(163 206 255 / 0.34), inset 0 0 0 1px rgb(163 206 255 / 0.3), 0 0 44px -6px rgb(91 155 255 / 0.5);
+}
+.card:focus-visible::before { opacity: 1; }
+.card:focus-visible :is(.star, .moon) { animation-play-state: running; }
+.card:focus-visible .lens { transform: translateX(48px); }
+.card:focus-visible .axis { stroke-dashoffset: 0; }
+.card:focus-visible .coin { transform: scale(1.1); }
+.card:focus-visible .bar { transform: none; }
+
+/* A finger has no hover, and a hover that sticks after a tap would leave one card lit. */
+@media (hover: hover) {
+  .card:hover {
+    box-shadow: inset 0 1px 0 rgb(163 206 255 / 0.34), inset 0 0 0 1px rgb(163 206 255 / 0.3), 0 0 44px -6px rgb(91 155 255 / 0.5);
+  }
+  .card:hover::before { opacity: 1; }
+  .card:hover :is(.star, .moon) { animation-play-state: running; }
+  .card:hover .lens { transform: translateX(48px); }
+  .card:hover .axis { stroke-dashoffset: 0; }
+  .card:hover .coin { transform: scale(1.1); }
+  .card:hover .bar { transform: none; }
+}
+
+/* On a phone each card is a row: the picture on the left, the words beside it. */
+@media (max-width: 559px) {
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .card { grid-template-columns: 116px minmax(0, 1fr); align-content: center; column-gap: 12px; padding: 12px 18px 12px 8px; border-radius: 22px; }
+  .card::before { top: 50%; left: 66px; width: 150px; height: 110px; margin: -55px 0 0 -75px; }
+  .art { grid-row: span 2; align-self: center; height: 70px; }
+  .title { align-self: end; }
+  .text { font-size: 0.875rem; }
+}
+
+@keyframes hc-revolve { to { transform: rotate(360deg); } }
+@keyframes hc-twinkle { 50% { opacity: 0.25; transform: scale(0.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .star, .moon { animation: none; }
+}

@@ -1,5 +1,7 @@
+import { findLesson } from './lessons'
 import { history, readUsage, streamReply } from './transport'
 import type { ThreadEdit, RecentPage, TurnPage } from './server/chats'
+import type { EntryContext } from './entry'
 import type { Usage } from './contracts'
 import { answer } from './script'
 import type { Reply, Visual } from './script'
@@ -13,11 +15,15 @@ export type BotMessage = {
   status: 'thinking' | 'streaming' | 'done' | 'stopped' | 'limit' | 'error'
   visual?: Visual
   visuals?: Visual[]
+  steps?: string[]
+  covered?: number[]
   notice?: string
   run?: string
 }
 export type Message = UserMessage | BotMessage
 export type Thread = {
+  entry?: EntryContext
+  lessonId?: string | null
   activity?: string
   before?: string
   unloaded?: boolean
@@ -172,7 +178,7 @@ export function createChat({
       if (!response.ok) throw Error('Messages unavailable')
       const page: TurnPage = await response.json()
       patch(id, (t) => ({
-        ...t, unloaded: false, loading: false, before: page.before,
+        ...t, unloaded: false, loading: false, before: page.before, entry: page.entry ?? t.entry,
         messages: [...page.messages, ...t.messages],
       }))
       resume(id)
@@ -314,12 +320,13 @@ export function createChat({
     if (next) start(id, next.text)
   }
 
-  function send(text: string, id = state.activeId) {
+  function send(text: string, id = state.activeId, entry?: EntryContext) {
     const q = text.trim()
     if (!q) return false
     if (id === null) {
       const title = q.length > 34 ? `${q.slice(0, 33).trim()}…` : q
-      const created = thread(title, [user(q)])
+      const created = thread(entry?.kind === 'lesson' ? findLesson(entry.id)?.title ?? title : title, [user(q)])
+      if (entry) created.entry = entry
       set({ threads: [created, ...state.threads], activeId: created.id })
       start(created.id, q)
       return true

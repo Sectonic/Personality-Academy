@@ -11,6 +11,8 @@ test('estimate includes all steps, generated titles and multiple search queries'
   meter.step({}, undefined)
   expect(meter.charge(true)).toBe(reserve)
   expect(dailyBudget('100')).toBe(100_000_000)
+  expect(dailyBudget('300')).toBe(300_000_000)
+  expect(dailyBudget('999')).toBe(300_000_000)
   expect(dailyBudget('0')).toBe(0)
   expect(() => dailyBudget('oops')).toThrow()
 })

@@ -8,10 +8,11 @@ import { db } from './db'
 // Only the response subscriber belongs to the HTTP connection. The worker keeps
 // reading the model stream until it finishes, the lease expires, or the user presses Stop.
 export async function startRun(visitor: string, run: string, body: Conversation, network: string, reservation: string) {
-  const save = await beginTurn(visitor, body.threadId, body.messages.at(-1)!.content, run)
+  const save = await beginTurn(visitor, body.threadId, body.messages.at(-1)!.content, run, body.entry)
   const stop = new AbortController()
   const sql = db()
   const visuals: Visual[] = []
+  let steps: string[] = []
   let text = ''
   let dirty = false
   let checking = false
@@ -22,7 +23,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
     dirty = false
     try {
       const rows = write
-        ? await sql`update chat_turn set answer=${text},visual=${sql.json(visuals)}
+        ? await sql`update chat_turn set answer=${text},details=${sql.json({steps})},visual=${sql.json(visuals)}
             where visitor=${visitor} and run_id=${run} and running_until>now() returning id`
         : await sql`select id from chat_turn where visitor=${visitor} and run_id=${run} and running_until>now()`
       if (!rows.length) stop.abort()
@@ -50,6 +51,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
             // respond enqueues exactly one complete event per chunk.
             const event: ChatEvent = JSON.parse(decoder.decode(value))
             if ('done' in event) complete = true
+            if ('steps' in event) { steps = event.steps; dirty = true }
             if ('text' in event) { text += event.text; dirty = true }
             if ('visual' in event) { visuals.push(event.visual); dirty = true }
             if (!detached) controller.enqueue(value)

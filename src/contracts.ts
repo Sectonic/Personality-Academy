@@ -31,10 +31,14 @@ export type Search = {
 }
 export type Page = { query: Search; total: number; people: Profile[]; next: number | null }
 export type AnalyticsChart = {
+  graph?: 'bars' | 'columns' | 'donut'
+  offset?: number
+  startTie?: { count: number; categories: number }
   title: string
   dimension: string
   labels: string[]
   series: { label: string; total: number; counts: number[] }[]
+  ranks?: number[]
   ranked: boolean
   cutoffTie?: { count: number; categories: number }
 }

@@ -92,21 +92,27 @@ test('a pair shows both people, and a diagram only for the one whose type is com
   expect(labels(html).filter((l) => l.endsWith('Open full type'))).toHaveLength(2)
 })
 
-test('a bare type from the agent is drawn as a type card, with or without a Social Type', () => {
-  expect(renderToStaticMarkup(<Types sides={[{ type: { mod: 'MF', saviors: ['Ti', 'Ne'], order: 'CPSB', social: null } }]} />)).not.toContain('Social Type')
+test('a bare type from the agent is drawn straight in the conversation, with or without a Social Type', () => {
+  const plain = renderToStaticMarkup(<Types sides={[{ type: { mod: 'MF', saviors: ['Ti', 'Ne'], order: 'CPSB', social: null } }]} />)
+  expect(plain).not.toContain('Social Type')
+  // No panel and no padding of its own around the diagram and stack.
+  expect(plain).not.toContain('surface-panel')
+  expect(plain).toMatch(/^<div class="@container">/)
+  // A person, who can be pressed, keeps their card.
+  expect(renderToStaticMarkup(<Types sides={[{ person: fromRecord(person(7)) }]} />)).toMatch(/^<div class="surface-panel /)
   expect(renderToStaticMarkup(<Types sides={[{ type: { mod: 'MF', saviors: ['Ti', 'Ne'], order: 'CPSB', social: 3 } }]} />)).toContain('Social Type 3 of 4')
 })
 
 test('the usage meter reads as a count, names sample mode quietly, and says when it resets once used up', () => {
-  const base = { limit: 30, resetAt: '2026-12-20T00:00:00.000Z' }
+  const base = { limit: 50, resetAt: '2026-12-20T00:00:00.000Z' }
   const live = renderToStaticMarkup(<UsageMeter usage={{ ...base, used: 12, mode: 'gemini' }} />)
   expect(live).toContain('aria-label="Messages used today"')
-  expect(live.replace(/<!-- -->/g, '')).toContain('12 of 30 messages today')
+  expect(live.replace(/<!-- -->/g, '')).toContain('12 of 50 messages today')
   expect(live).not.toMatch(/Sample replies|Resets/)
   expect(renderToStaticMarkup(<UsageMeter usage={{ ...base, used: 3, mode: 'local' }} />)).toContain('Sample replies')
-  const out = renderToStaticMarkup(<UsageMeter usage={{ ...base, used: 30, mode: 'gemini' }} />)
+  const out = renderToStaticMarkup(<UsageMeter usage={{ ...base, used: 50, mode: 'gemini' }} />)
   expect(out).toContain('Resets')
-  expect(out.replace(/<!-- -->/g, '')).toContain('30 of 30 messages today')
+  expect(out.replace(/<!-- -->/g, '')).toContain('50 of 50 messages today')
 })
 
 test('one type view covers a person, a bare type and an Animal order on its own', () => {
@@ -135,14 +141,21 @@ test('several subjects of any kind sit side by side: people, type codes and bare
   expect(orders).toContain('PB/C(S)')
   expect(orders.match(/Animal stack, first to last/g)).toHaveLength(2)
   expect(orders).not.toContain('OPS type chart')
+  // Nobody to press: no cards and no padding, only each subject's label over its stack, with room between.
+  expect(orders).not.toMatch(/surface-panel|rounded-3xl|p-3\.5/)
+  expect(orders).toContain('gap-x-6 gap-y-7')
+  expect(orders.match(/grid-rows-subgrid/g)).toHaveLength(2)
+  // Beside a person, a bare type has no card of its own but keeps the card's inset, so the two line up.
+  expect(html.match(/surface-panel/g)).toHaveLength(1)
+  expect(html.match(/p-3\.5 @\[420px\]\/types:p-\[18px\]/g)).toHaveLength(2)
   // Many: rows of two, then three, never a sideways scroller. A seventh is not drawn.
   const many = renderToStaticMarkup(<Types sides={[...Array.from({ length: 5 }, (_, i) => sideOf({ kind: 'person', person: person(i + 1) })), sideOf({ kind: 'animals', order: 'BPSC' }), sideOf({ kind: 'person', person: person(99) })]} />)
   expect(labels(many).filter((l) => l.endsWith('Open full type'))).toHaveLength(5)
   expect(many).toContain('BP/S(C)')
   expect(many).not.toContain('Person 99')
   expect(many).toMatch(/@\[420px\]\/types:grid-cols-2 @\[600px\]\/types:grid-cols-3/)
-  // Every subject is a card of its own, and nothing wraps them.
-  expect(many.match(/surface-panel/g)).toHaveLength(6)
+  // Every person is a card of their own, the bare order is not, and nothing wraps them.
+  expect(many.match(/surface-panel/g)).toHaveLength(5)
   expect(many).not.toMatch(/^<div class="[^"]*surface-panel/)
   // A name wraps instead of being cut short.
   expect(many).toMatch(/\[overflow-wrap:anywhere\]">Person 1</)

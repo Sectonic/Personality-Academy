@@ -1,0 +1,125 @@
+/* Colours are written out because the theme only ships the variables its utilities use. */
+.root {
+  --ink: #071033;
+  --ice: #eef5ff;
+  --mist: #a9bbdd;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 72px;
+  padding-block: 8px 56px;
+}
+/* A night sky of two star sizes, fading out at both ends. */
+.root::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(circle, #eef5ff 0 1px, transparent 1.6px),
+    radial-gradient(circle, #a3ceff 0 1.5px, transparent 2.2px);
+  background-size: 132px 118px, 214px 186px;
+  background-position: 18px 26px, 96px 110px;
+  mask-image: linear-gradient(transparent, #000 48px, #000 calc(100% - 64px), transparent);
+}
+
+.chapter { position: relative; }
+/* The chapter's own light behind its island. */
+.chapter::before {
+  content: '';
+  position: absolute;
+  inset: 24px 0 auto;
+  aspect-ratio: 1.15;
+  max-height: 520px;
+  margin-inline: auto;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), transparent);
+}
+
+.head { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.eyebrow { font: 600 13px/1.4 'Geist Mono', ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.title { margin: 0; font-weight: 800; font-size: clamp(1.625rem, 8cqi, 2.375rem); line-height: 1.08; letter-spacing: -0.035em; color: var(--ice); text-wrap: balance; }
+.count { display: inline-flex; align-items: center; gap: 10px; margin-top: 4px; font: 600 14px/1 'Geist Mono', ui-monospace, monospace; color: var(--mist); }
+.pips { display: inline-flex; gap: 7px; }
+/* Each lesson as a small tile seen from the same angle as the islands. */
+.pips i { width: 13px; height: 13px; border-radius: 3px; transform: scaleY(0.62) rotate(45deg); background: rgb(163 206 255 / 0.16); box-shadow: inset 0 0 0 1.5px rgb(163 206 255 / 0.4); }
+.pips i[data-done] { background: #3ecf8e; box-shadow: 2.5px 2.5px 0 #1b8f60; }
+
+.island { display: block; width: min(100%, 520px); height: auto; margin: 4px auto 0; overflow: visible; }
+.ink { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.float { animation: float 7s ease-in-out infinite; }
+.flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 0.9s ease-in-out infinite alternate; }
+.cloud { animation: drift 14s ease-in-out infinite alternate; }
+.twinkle { transform-box: fill-box; transform-origin: center; animation: twinkle 3.4s ease-in-out infinite; }
+
+/* The stepping stones. Each sits at its own place across the column, so the row of them winds. */
+.stones { --w: 136px; --spread: 1; position: relative; display: grid; gap: 4px; margin: -20px 0 0; padding: 0; list-style: none; }
+.stones li { width: var(--w); margin-left: calc(50% + (var(--x) - 50) * var(--spread) * 1% - var(--w) / 2); }
+.stone {
+  --top: #2b448f;
+  --side: #14265f;
+  --rim: color-mix(in srgb, var(--accent) 60%, #2b448f);
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 6px 0 8px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--mist);
+  font: inherit;
+  text-align: center;
+}
+.stone[data-state='done'] { --top: #3ecf8e; --side: #1b8f60; --rim: #a4f5d0; color: var(--ice); }
+.stone[data-state='current'] { --top: #f2cf47; --side: #c08a1e; --rim: #fff3b0; color: #fff; }
+.stone svg { display: block; width: 96px; height: auto; overflow: visible; }
+.stone[data-state='current'] svg { width: 118px; }
+
+.rock { fill: #33417c; }
+.rockLit { fill: #46569a; }
+.side { fill: var(--side); }
+.top { fill: var(--top); }
+.rim { fill: none; stroke: var(--rim); stroke-width: 2; }
+.check { fill: none; stroke: #fff; stroke-width: 7; paint-order: stroke; filter: drop-shadow(0 2px 0 #1b8f60); }
+.play { fill: var(--ink); stroke-width: 4; }
+.digit { fill: var(--ice); stroke: none; font-weight: 800; font-size: 24px; text-anchor: middle; }
+.track { fill: none; stroke: rgb(255 255 255 / 0.22); stroke-width: 4; }
+.gauge { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
+.halo { fill: #f2cf47; opacity: 0.4; transform-box: fill-box; transform-origin: center; animation: halo 2.2s ease-out infinite; }
+
+/* The top of a stone rises to the pointer and sinks into its own side when pressed. */
+.cap { transition: transform 180ms var(--ease); }
+@media (hover: hover) { .stone:hover .cap { transform: translateY(-3px); } }
+.stone:active .cap { transform: translateY(6px); transition-duration: 60ms; }
+
+.name { margin-top: 2px; font-weight: 700; font-size: 14px; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+.stone[data-state='current'] .name { font-weight: 800; }
+
+.go { position: relative; margin-bottom: 8px; padding: 7px 12px; border-radius: 999px; background: var(--ice); box-shadow: 0 3px 0 #a3ceff; color: #050a1c; font-weight: 800; font-size: 13px; line-height: 1; animation: bob 1.8s ease-in-out infinite; }
+.go::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--ice); }
+
+/* Last, so it outranks the phone sizes above. */
+@container (min-width: 440px) {
+  .stones { --w: 176px; --spread: 1.25; gap: 0; }
+  .stones li + li { margin-top: -20px; }
+  .stone svg { width: 132px; }
+  .stone[data-state='current'] svg { width: 156px; }
+  .name { font-size: 15px; }
+}
+
+@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes flame { to { transform: scale(0.9, 1.12); } }
+@keyframes drift { to { transform: translateX(10px); } }
+@keyframes twinkle { 50% { opacity: 0.25; transform: scale(0.6); } }
+@keyframes halo { to { opacity: 0; transform: scale(1.4); } }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .float, .flame, .cloud, .twinkle, .halo, .go { animation: none; }
+  .cap { transition: none; }
+}

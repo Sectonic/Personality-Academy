@@ -9,7 +9,7 @@ export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
     ssr: { nonce: nonce() },
-    scrollRestoration: ({ location }) => !/^\/chat(?:\/|$)/.test(location.pathname),
+    scrollRestoration: ({ location }) => !/^\/app(?:\/|$)/.test(location.pathname),
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
   })

@@ -8,10 +8,10 @@ import { randomUUID } from 'node:crypto'
 import { directoryTraitCounts } from './trait-counts'
 import { traitCounts } from '../src/trait-heights'
 import { visualTools } from '../src/server/agent'
-import { analyze } from '../src/server/analytics'
+import { analyze, directoryOverview } from '../src/server/analytics'
 import { db } from '../src/server/db'
 import { beginTurn, chats, editThread, readRun, turns } from '../src/server/chats'
-import { usage } from '../src/server/quota'
+import { limit, networkLimit, usage } from '../src/server/quota'
 import { axes, resolveSubject, spectrumGroup, traitRow } from '../src/server/spectra'
 import { previewPeople, search } from '../src/server/people'
 
@@ -22,11 +22,11 @@ const freshId = randomUUID()
 const sql = db()
 try {
   const now = new Date('2026-12-19T23:59:59.000Z')
-  const claims = await Promise.all(Array.from({ length: 45 }, () => usage(id, network, true, now)))
-  assert.equal(claims.filter((c) => c.allowed).length, 30)
-  assert.equal((await usage(id, network, false, now)).usage.used, 30)
-  const others = await Promise.all(Array.from({ length: 60 }, (_, i) => usage(i % 2 ? secondId : freshId, network, true, now)))
-  assert.equal(others.filter((result) => result.allowed).length, 45)
+  const claims = await Promise.all(Array.from({ length: limit + 15 }, () => usage(id, network, true, now)))
+  assert.equal(claims.filter((c) => c.allowed).length, limit)
+  assert.equal((await usage(id, network, false, now)).usage.used, limit)
+  const others = await Promise.all(Array.from({ length: limit * 2 }, (_, i) => usage(i % 2 ? secondId : freshId, network, true, now)))
+  assert.equal(others.filter((result) => result.allowed).length, networkLimit - limit)
   const newCookie = await usage(randomUUID(), network, true, now)
   assert.equal(newCookie.allowed, false)
   assert.equal(newCookie.usage.networkBlocked, true)
@@ -141,6 +141,15 @@ try {
   assert.equal(leads.series[0].counts[leads.labels.indexOf('Consume')], overlap)
   const union = await chart({ dimension: 'match', anyOf: [{ family: 'NF' }, { animals: 'C' }] })
   assert.deepEqual(union.series[0].counts, [nf + consume - overlap, counts.n - nf - consume + overlap])
+  const overview = await directoryOverview()
+  assert.deepEqual(overview.map(c => c.graph), ['donut', 'columns', 'bars'])
+  for (const c of overview) {
+    assert.equal(c.series[0].total, families.series[0].total)
+    if (c.dimension !== 'type') assert.equal(c.series[0].counts.reduce((a, b) => a + b), c.series[0].total)
+  }
+  const topFive = await chart({ dimension: 'type', top: 5 })
+  assert.deepEqual(overview[2].labels.slice(0, 5), topFive.labels)
+  assert.ok(overview[2].series[0].counts.slice(5).every(n => n === topFive.series[0].counts[4]))
   const stacks = await chart({ dimension: 'stack', top: 3 })
   assert.equal(stacks.labels.length, 3)
   for (const [i, label] of stacks.labels.entries()) {
@@ -174,6 +183,20 @@ try {
   assert.ok(filtered.labels.every((label) => label.includes('Ni/')))
   const least = await chart({ dimension: 'stack', bottom: 3 })
   const distribution = await chart({ dimension: 'stack', top: 12 })
+  const mid = await chart({ dimension: 'stack', top: 4, offset: 5 })
+  assert.deepEqual(mid.labels, distribution.labels.slice(5, 9))
+  assert.equal(mid.offset, 5)
+  assert.deepEqual(mid.ranks, distribution.ranks?.slice(5, 9))
+  const overviewCounts = overview[2].series[0].counts
+  assert.deepEqual(overview[2].ranks, overviewCounts.map(n => overviewCounts.indexOf(n) + 1))
+  assert.equal(mid.series[0].total, distribution.series[0].total)
+  const low = await chart({ dimension: 'stack', bottom: 2, offset: 1 })
+  assert.deepEqual(low.labels, least.labels.slice(1))
+  assert.ok('error' in await analyze({ dimension: 'stack', offset: 100, top: 1 }))
+  assert.ok('error' in await analyze({ dimension: 'family', categories: ['NF'], offset: 1 }))
+  assert.equal((await chart({ dimension: 'family' })).graph, 'donut')
+  assert.equal((await chart({ dimension: 'firstAnimal' })).graph, 'columns')
+  assert.equal((await chart({ dimension: 'family', graph: 'bars' })).graph, 'bars')
   assert.ok(least.series[0].counts[2] <= distribution.series[0].counts[0])
   assert.deepEqual(least.series[0].counts, [...least.series[0].counts].sort((a, b) => a - b))
   assert.ok('error' in await analyze({ dimension: 'stack', top: 3, bottom: 3 }))
@@ -219,9 +242,32 @@ try {
     assert.equal(row.points[0].low, row.points[0].high)
     assert.equal(row.points[0].low, row.points[1].low)
   }
+  const lessonThread = randomUUID()
+  const origin = { kind: 'lesson' as const, id: 'claims', covered: [0] }
+  const lessonRun = randomUUID()
+  const finishLesson = await beginTurn(id, lessonThread, 'Start lesson', lessonRun, origin)
+  const details = { steps: ['Checking OPS notes', 'Writing the reply'], covered: [0, 1] }
+  await finishLesson({ text: 'Lesson reply', status: 'done', details })
+  assert.deepEqual((await readRun(id, lessonRun))?.message.steps, details.steps)
+  const historyWithLesson = await chats(id)
+  assert.equal(historyWithLesson.threads.find(t => t.lessonId === 'claims')?.id, lessonThread)
+  assert.equal(historyWithLesson.threads.filter(t => !t.lessonId && !t.pinned).length, 25)
+  const lessonPage = await turns(id, lessonThread)
+  assert.deepEqual(lessonPage.entry, origin)
+  const answer = lessonPage.messages.at(-1)
+  assert.ok(answer?.role === 'bot')
+  assert.deepEqual(answer.covered, details.covered)
+  const link = (await manageShares(id, { threadId: lessonThread, action: 'create' })).links[0]
+  const sharedLesson = await snapshot(link.id)
+  assert.deepEqual(sharedLesson?.entry, { place: 'Lesson', detail: 'What OPS claims' })
+  assert.ok(!JSON.stringify(sharedLesson?.messages).includes('covered'))
+  await editThread(id, { action: 'remove', id: lessonThread })
   const titleThread = randomUUID()
   const firstRun = randomUUID()
-  const firstSave = await beginTurn(id, titleThread, 'Teach me Play', firstRun)
+  const entry = { kind: 'chart' as const, summary: 'MF Ti/Ne CP/S(B)' }
+  const firstSave = await beginTurn(id, titleThread, 'Teach me Play', firstRun, entry)
+  assert.deepEqual((await chats(id, undefined, titleThread)).selected?.entry, entry)
+  assert.equal((await turns(secondId, titleThread)).entry, undefined)
   const opening = await titleContext(id, firstRun)
   assert.ok(opening)
   assert.equal(opening.opening, 'Teach me Play')
@@ -229,6 +275,7 @@ try {
   assert.equal(await firstSave({ text: 'Play', title: 'Learning Play', status: 'done' }), 'Learning Play')
   const followRun = randomUUID()
   const followSave = await beginTurn(id, titleThread, 'Show the Social Types', followRun)
+  assert.deepEqual((await turns(id, titleThread)).entry, entry)
   const follow = await titleContext(id, followRun)
   assert.ok(follow)
   assert.equal(follow.title, 'Learning Play')
@@ -275,7 +322,7 @@ try {
   await editThread(id, { action:'remove', id:threadId })
   assert.equal(await snapshot(last), null)
   console.log(
-    'Verified isolated chat history, 30 individual and 75 shared claims, UTC reset,',
+    'Verified isolated chat history, 50 individual and 125 shared claims, UTC reset,',
     counts.n,
     'profiles and',
     ids.size,

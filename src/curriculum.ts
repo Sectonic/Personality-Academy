@@ -1,0 +1,589 @@
+// The OPS course outline. Lessons are generated live by the chat agent, so this
+// holds what to teach and how to open, never lesson text.
+
+export type Lesson = {
+  id: string
+  title: string
+  objectives: string[]
+  /** A concrete opening move using the agent's real tools. */
+  cue: string
+  /** Ebook section titles to check specifics against with searchKnowledge. */
+  sources?: string[]
+}
+export type Chapter = { id: string; title: string; summary: string; lessons: Lesson[] }
+
+export const chapters: Chapter[] = [
+  {
+    id: 'objectivity',
+    title: 'Thinking Objectively',
+    summary: 'What OPS claims, what has and has not been shown, and why self-image is weak evidence.',
+    lessons: [
+      {
+        id: 'claims',
+        title: 'What OPS claims',
+        objectives: [
+          'Describe OPS as a checklist of binary coins that narrows a person to one of 512 types',
+          'Explain why two typists working separately and then comparing results is the core of the method',
+          'Separate what the creators report from what has been independently tested, and treat OPS as a working model',
+          'Use a type as a hypothesis about recurring patterns, never as a verdict on a person',
+        ],
+        cue: 'Show how the first choice on a checklist narrows 512 possibilities to 256. Later choices can be implied, so do not say every choice halves the list. Ask about a pattern they have seen repeat. Avoid broad critiques of other systems.',
+        sources: ['Introduction'],
+      },
+      {
+        id: 'bias',
+        title: 'Why self-report fails',
+        objectives: [
+          'Explain why relating to a description proves little when everyone does everything to some degree',
+          'Recognise the pull to identify with the side you admire or are working on, which is often the weaker one',
+          'Name confirmation bias and the flattering self-story as the main obstacles',
+          'Judge a trait against how many other people behave, not against your own sense of yourself',
+        ],
+        cue: 'Invite one trait they are sure about, then ask what a long-time friend or colleague would say. Offer practice only if they want a case to work.',
+        sources: ['Introduction', 'Saviors & Demons'],
+      },
+      {
+        id: 'coins',
+        title: 'Coins and handedness',
+        objectives: [
+          'Define a coin as two opposite sides where one is dominant, not one present and one absent',
+          'Use handedness to explain why the dominant side feels invisible and the weaker side feels like an achievement',
+          'Show that knowing one side of a coin fixes the other',
+        ],
+        cue: 'Use the handedness comparison with their own example. spectrum with axes perception and judgment for one type shows a coin as two poles.',
+        sources: ['Saviors & Demons', 'The 4 Letters'],
+      },
+      {
+        id: 'saviors',
+        title: 'Saviors and Demons',
+        objectives: [
+          'Describe a Savior as what a person overdoes, feels responsible for and takes for granted',
+          'Describe a Demon as what a person neglects, blames, feels awkward in and daydreams about',
+          'Trace a recurring life problem to both overdoing one side and neglecting the other',
+          'Look for lifelong repeating patterns instead of single moments',
+        ],
+        cue: 'Build one everyday example together, such as someone who keeps gathering options and never narrows down. Keep it about patterns, not about judging the learner.',
+        sources: ['Saviors & Demons'],
+      },
+    ],
+  },
+  {
+    id: 'needs',
+    title: 'Human Needs',
+    summary: 'The four needs behind every type: Self, Tribe, Organize and Gather.',
+    lessons: [
+      {
+        id: 'four-needs',
+        title: 'The four needs',
+        objectives: [
+          'Name the four needs: identity (Di), connection (De), security (Oi) and novelty (Oe)',
+          'Map each need to its pair of Functions',
+          'Explain that everyone has all four and differs in which are overdone and which neglected',
+        ],
+        cue: 'Open with four plain questions a person might ask themselves, one per need, before introducing Di, De, Oi and Oe.',
+        sources: ['The 4 Human Needs'],
+      },
+      {
+        id: 'self-tribe',
+        title: 'Self and Tribe',
+        objectives: [
+          'Contrast deciding by personal standards (Di) with deciding by what works for others (De)',
+          'Describe what overdoing each side costs a person over time',
+          'Give observable signs of each that do not rely on what the person says about themselves',
+        ],
+        cue: 'One scenario, two reactions: a group plan the person disagrees with. spectrum with a decider-led function pair on each side can follow.',
+        sources: ['The 4 Human Needs', 'Saviors & Demons'],
+      },
+      {
+        id: 'organize-gather',
+        title: 'Organize and Gather',
+        objectives: [
+          'Contrast narrowing down to the known (Oi) with seeking more that is new (Oe)',
+          'Describe what overdoing each side costs a person over time',
+          'Give observable signs of each in how someone handles options and change',
+        ],
+        cue: 'spectrum with axis gathering comparing an Oi lead such as Ni with an Oe lead such as Ne makes the pull visible.',
+        sources: ['The 4 Human Needs', 'Saviors & Demons'],
+      },
+      {
+        id: 'single-double',
+        title: 'Single Observers and Single Deciders',
+        objectives: [
+          'Tell whether a stack leads with an Observer or a Decider',
+          'Explain why an observer-led person holds one Observer need tightly and moves between both Decider needs',
+          'Explain the mirror case for decider-led people',
+          'Use this as the first, broadest split when reading a person',
+        ],
+        cue: 'analytics with dimension lead shows how recorded people split between Observer and Decider leads. Say it is a directory sample, not the population.',
+        sources: ['The 4 Human Needs', 'The Function Stack'],
+      },
+    ],
+  },
+  {
+    id: 'letters',
+    title: 'The Letters',
+    summary: 'Sensing, Intuition, Feeling and Thinking as two coins.',
+    lessons: [
+      {
+        id: 'observe-decide',
+        title: 'Observing and deciding',
+        objectives: [
+          'Split the four Letters into Observers that take information in (S, N) and Deciders that act on it (F, T)',
+          'Explain that each pair is a coin, so S sits opposite N and F opposite T',
+          'Treat the brain-region comparison as a loose simplification, not neuroscience',
+        ],
+        cue: 'Ask how they would choose a restaurant, then sort their answer into taking in information and deciding.',
+        sources: ['The 4 Letters'],
+      },
+      {
+        id: 'sn-coin',
+        title: 'Sensing and Intuition',
+        objectives: [
+          'Describe Sensing as attention to facts, the concrete and what has happened',
+          'Describe Intuition as attention to patterns, concepts and what things mean',
+          'Explain why most people overestimate their weaker side here',
+        ],
+        cue: 'Have both sides describe the same event. spectrum with axis perception for a Sensing pair and an Intuition pair can follow.',
+        sources: ['The 4 Letters', 'The 8 Functions'],
+      },
+      {
+        id: 'ft-coin',
+        title: 'Feeling and Thinking',
+        objectives: [
+          'Describe Feeling as deciding by values, people and what matters',
+          'Describe Thinking as deciding by reasons, logic and what works',
+          'Reject the stereotypes: Thinkers have feelings and Feelers reason',
+        ],
+        cue: 'Use a decision with a real trade-off, such as giving hard feedback to a friend. analytics with dimension family (NF, NT, SF, ST) shows the directory split.',
+        sources: ['The 4 Letters', 'The 8 Functions'],
+      },
+    ],
+  },
+  {
+    id: 'functions',
+    title: 'The Functions',
+    summary: 'From four Letters to eight Functions, the stack, sixteen types and Jumpers.',
+    lessons: [
+      {
+        id: 'charge',
+        title: 'Introverted and Extroverted charge',
+        objectives: [
+          'Explain that a Letter plus a charge makes a Function, for example T + e = Te',
+          'Describe an introverted Function as personal, private and held onto',
+          'Describe an extroverted Function as shared, tested against others and adjusted over time',
+        ],
+        cue: 'Ask for an area where they hate being told what to do and one where they happily argue it out. Those map to the two charges.',
+        sources: ['Introverted & Extroverted'],
+      },
+      {
+        id: 'eight-functions',
+        title: 'The eight Functions',
+        objectives: [
+          'Give a one-line plain description of each Function: Fi, Te, Ti, Fe, Si, Ne, Ni, Se',
+          'Name the Decider coins (Fi/Te, Ti/Fe) and the Observer coins (Si/Ne, Ni/Se)',
+          'Explain that each person has one Decider coin and one Observer coin',
+        ],
+        cue: 'Teach two Functions at a time as coins, not all eight at once. Let the learner pick which coin to start with.',
+        sources: ['The 8 Functions'],
+      },
+      {
+        id: 'quadras',
+        title: 'Quadras',
+        objectives: [
+          'Explain that each person has four of the eight Functions',
+          'Name the four Quadras and the two coins each one holds',
+          'Work out which types share all, some or none of your Functions',
+        ],
+        cue: 'Have them combine one Decider coin with one Observer coin and name the Quadra. showTypes with two full codes from different Quadras shows the contrast.',
+        sources: ['The 4 Quadras'],
+      },
+      {
+        id: 'stack',
+        title: 'The Function stack and the 16 types',
+        objectives: [
+          'Order four Functions from strongest to weakest and explain why the first is overused and the fourth is driven by fear',
+          'Apply the stack rules: first and fourth share a coin, roles run O/D/D/O or D/O/O/D, charges alternate',
+          'Derive all four Functions from the first two',
+          'Use the four-letter Myers-Briggs name only as a label for a stack',
+        ],
+        cue: 'Give the first Function and let them work out the fourth, then the middle. showTypes with MF Ne/Ti CS/B(P) lets them check a full stack.',
+        sources: ['The Function Stack', 'The 16 Types'],
+      },
+      {
+        id: 'jumpers',
+        title: 'Standards and Jumpers',
+        objectives: [
+          'Explain that the two Saviors are the first Function plus either the second or the third',
+          'Distinguish a Standard (first and second) from a Jumper (first and third)',
+          'Check that every Savior pair has one Observer and one Decider',
+          'Count the 32 Savior pairs',
+        ],
+        cue: 'showTypes with FM Ne/Fe PC/S(B) next to MF Ne/Ti CS/B(P): same stack, different second Savior.',
+        sources: ['The Jumpers (32 Types)'],
+      },
+    ],
+  },
+  {
+    id: 'animals',
+    title: 'The Animals',
+    summary: 'Sleep, Consume, Blast and Play, and how they order into 128 types.',
+    lessons: [
+      {
+        id: 'four-animals',
+        title: 'The four Animals',
+        objectives: [
+          'Build each Animal from a Decider need and an Observer need: Sleep (Di+Oi), Consume (Di+Oe), Blast (De+Oi), Play (De+Oe)',
+          'Describe in plain terms what each Animal does',
+          'Find the first Animal from the two Savior Functions',
+        ],
+        cue: 'For the first objective, show ::combine[Oi,Di,Sleep] on its own line. Explain all four need pairings in plain language, then invite the learner to tap one diamond to see the Animal change.',
+        sources: ['The 4 Animals'],
+      },
+      {
+        id: 'animal-stack',
+        title: 'Savior and Demon Animals',
+        objectives: [
+          'Explain that everyone has two Savior Animals and two Demon Animals',
+          'Apply the rule that the second Savior Animal is the opposite kind, Information or Energy, to the first',
+          'Explain how the second Animal can jump, as the second Savior Function can',
+          'Describe the last Animal as the activity a person most avoids',
+        ],
+        cue: 'showTypes with Animal orders CPSB and CSBP: same first Animal, different second. Ask what they expect to differ day to day.',
+        sources: ['Savior & Demon Animals'],
+      },
+      {
+        id: 'types-128',
+        title: 'From 32 to 128 types',
+        objectives: [
+          'Show that each of the 32 Savior pairs has four possible Animal orders',
+          'Read Animal notation such as CP/S(B), including the bracketed last Animal',
+          'Explain why one Myers-Briggs label covers many noticeably different people',
+        ],
+        cue: 'Have them list the four orders for one Savior pair before you confirm. analytics with dimension stack can show which orders are recorded most.',
+        sources: ['The 128 Types', 'Savior & Demon Animals'],
+      },
+    ],
+  },
+  {
+    id: 'energy',
+    title: 'Energy and Information',
+    summary: 'What the top three Animals say about where a person spends themselves.',
+    lessons: [
+      {
+        id: 'info-energy',
+        title: 'Information and Energy Animals',
+        objectives: [
+          'Sort the Animals into Information (Consume, Blast) and Energy (Sleep, Play)',
+          'Sort the Animals into introverted (Sleep, Consume) and extroverted (Blast, Play)',
+          'Explain that everyone has one Savior Information Animal and one Savior Energy Animal',
+        ],
+        cue: 'Let them sort the four Animals both ways themselves, then check against a two-by-two.',
+        sources: ['Information & Energy Animals'],
+      },
+      {
+        id: 'info-dominant',
+        title: 'Information or Energy dominant',
+        objectives: [
+          'Decide dominance from the top three Animals',
+          'Use the shortcut that the last Animal is the opposite kind to the dominance',
+          'Describe how an Information dominant and an Energy dominant life tend to look different',
+        ],
+        cue: 'Give an order such as CSBP and ask which kind is dominant. analytics with dimension lastAnimal shows the directory split.',
+        sources: ['Information & Energy Dominant Types'],
+      },
+      {
+        id: 'intro-extro',
+        title: 'Introverts and Extroverts by Animals',
+        objectives: [
+          'Decide introversion or extroversion from the top three Animals, not from the first Function',
+          'Explain why an extroverted first Function can belong to an introverted person',
+          'Define the trait by what a person struggles to do compared with others, not by what they enjoy',
+          'Recognise the two recurring problems: being stuck, and not going inward',
+        ],
+        cue: 'spectrum with axis energy comparing orders SCBP and PBSC shows the range. Then ask where they think they fall and what evidence would change their mind.',
+        sources: ['Introvert & Extrovert Dominant Types'],
+      },
+    ],
+  },
+  {
+    id: 'modalities',
+    title: 'Modalities',
+    summary: 'Masculine and Feminine Functions and the sensory modalities they order.',
+    lessons: [
+      {
+        id: 'masc-fem',
+        title: 'Masculine and Feminine Functions',
+        objectives: [
+          'Explain that everyone has two Masculine and two Feminine Functions, again as coins',
+          'Describe a Masculine Function as fixed, forceful and holding on, and a Feminine one as movable, easygoing and letting go',
+          'Separate these terms from gender, sex and orientation',
+        ],
+        cue: 'Ask for a topic where they dig in and one where they bend easily. Clarify early that the terms describe how a Function behaves, not the person.',
+        sources: ['The 4 Sexual Versions'],
+      },
+      {
+        id: 'mf-code',
+        title: 'Reading MF, FM, FF and MM',
+        objectives: [
+          'Read the first letter as the Sensory Function and the second as the extroverted Decider',
+          'Derive the other two Functions from those two, whether Savior or Demon',
+          'Explain why each of the 128 types has four versions',
+        ],
+        cue: 'showTypes with MF Ne/Ti CS/B(P) and ask which of its Functions are Masculine. spectrum with axis modality can compare MF and FM.',
+        sources: ['The 4 Sexual Versions'],
+      },
+      {
+        id: 'senses',
+        title: 'The four sensory modalities',
+        objectives: [
+          'Name the four modalities: Kinesthetic, Audio, Visual and Tester',
+          'Explain that their order follows which Functions are Masculine and Feminine, with the first two preferred and the last two neglected',
+          'Treat the link to learning style as an OPS proposal, noting that learning-style matching has weak independent support',
+        ],
+        cue: 'Ask how they prefer to pick up a new skill, then connect it to the order without telling them their code. Check the exact order for a code with searchKnowledge.',
+        sources: ['The 4 Modalities'],
+      },
+    ],
+  },
+  {
+    id: 'social',
+    title: 'Social Types',
+    summary: 'The four Social Types and the coins behind them.',
+    lessons: [
+      {
+        id: 'social-types',
+        title: 'The four Social Types',
+        objectives: [
+          'Describe the four Social Types: #1 driven to the top, #2 working through teams, #3 specialising in a craft, #4 putting friends and family first',
+          'Explain that the numbers are names, not a ranking of worth',
+          'Explain that success and satisfaction look different for each',
+        ],
+        cue: 'Ask what a good working life looks like to them before naming any type. analytics with dimension social shows recorded counts, including unrecorded.',
+        sources: ['The 4 Social Types'],
+      },
+      {
+        id: 'social-coins',
+        title: 'The social coins',
+        objectives: [
+          'Name the two coins: Friends and Flexing, Specialize and Responsibility',
+          'Explain that everyone has all four traits in an order, with two leaned on and two neglected',
+          'Relate the structure to how the Masculine and Feminine letters work',
+        ],
+        cue: 'Offer two short trade-offs, one per coin, and let them argue for each side before choosing.',
+        sources: ['The 4 Social Types'],
+      },
+      {
+        id: 'social-care',
+        title: 'Holding Social Type loosely',
+        objectives: [
+          'Explain that Social Type is the newest part of OPS and the least tested',
+          'Separate Social Type from job title, status, income and upbringing',
+          'Say what evidence would support or count against a Social Type guess',
+        ],
+        cue: 'Take a guess they have about themselves or a public figure and ask together what would disprove it. searchPeople filtered by social is fine if they ask for examples.',
+        sources: ['The 4 Social Types'],
+      },
+    ],
+  },
+  {
+    id: 'reading',
+    title: 'Reading a Type',
+    summary: 'Putting every part together into one code and reading it without overreaching.',
+    lessons: [
+      {
+        id: 'code',
+        title: 'Reading the code',
+        objectives: [
+          'Name each part of a code such as MF Ne/Ti CS/B(P): modality letters, Savior Functions, Animal order, last Animal',
+          'Rebuild the whole Function stack and the Quadra from the two Saviors',
+          'Tell from a code whether it is a Standard or a Jumper, in Functions and in Animals',
+        ],
+        cue: 'showTypes with MF Ne/Ti CS/B(P), then have the learner read it back part by part. Correct gently and only what is wrong.',
+        sources: ['The 16 Types', 'Dashboard Activation'],
+      },
+      {
+        id: 'types-512',
+        title: 'How the 512 types add up',
+        objectives: [
+          'Walk the count: 4 Letters, 8 Functions, 16 stacks, 32 Savior pairs, 128 with Animals, 512 with modalities',
+          'Explain that Social Type sits on top of the 512',
+          'Treat reported trait clusters as the creators’ unpublished observations, not established findings',
+        ],
+        cue: 'Have them do each multiplication and say what was added at each step. This is theory, so answer from the model, not the directory.',
+        sources: ['The 512 Types', 'The 128 Types', 'Introduction'],
+      },
+      {
+        id: 'activation',
+        title: 'Single and double activation',
+        objectives: [
+          'Count how many of the top three Animals draw on each Function',
+          'Use the shortcut that the last Animal names the opposite Animal whose Functions are double activated',
+          'Explain how a Demon Function can still be active and visible when the second Savior Animal draws on it',
+        ],
+        cue: 'Work one code step by step with the learner doing the counting, for example MF Ne/Ti CS/B(P). Then offer FM Ne/Fe PC/S(B) as an optional second.',
+        sources: ['Dashboard Activation'],
+      },
+      {
+        id: 'dashboard',
+        title: 'Strengths and blind spots',
+        objectives: [
+          'Identify the last Function as the least conscious trouble spot and the last Animal as the second',
+          'Compare two types with the same stack and different activation',
+          'Phrase a reading as a testable expectation about a person, not as fate or diagnosis',
+        ],
+        cue: 'showTypes with MF Ne/Ti CS/B(P) and FM Ne/Fe PC/S(B) side by side. Ask what each would find hardest before explaining.',
+        sources: ['Dashboard Activation'],
+      },
+    ],
+  },
+  {
+    id: 'typing-self',
+    title: 'Typing Yourself',
+    summary: 'Looking at your own patterns honestly, with no test required.',
+    lessons: [
+      {
+        id: 'expectations',
+        title: 'What to expect',
+        objectives: [
+          'Accept that self-typing is slow and usually goes through several wrong answers',
+          'Explain why a type you dislike or doubt is not thereby wrong, and one you love is not thereby right',
+          'Separate a type from identity and worth',
+        ],
+        cue: 'Ask what they hope knowing their type will give them. Let that hope shape the rest of the lesson.',
+        sources: ['Introduction'],
+      },
+      {
+        id: 'self-evidence',
+        title: 'Evidence about yourself',
+        objectives: [
+          'Collect lifelong recurring problems and repeated feedback from other people as primary evidence',
+          'Weigh unprompted, repeated behaviour above answers to direct questions',
+          'Use outside views, such as recordings and people who know you well, to check your own account',
+        ],
+        cue: 'Work with their real examples, not a fictional case. Keep a short running note of observations for and against, and ask one question at a time.',
+        sources: ['Saviors & Demons', 'Introvert & Extrovert Dominant Types'],
+      },
+      {
+        id: 'self-coins',
+        title: 'Working coin by coin',
+        objectives: [
+          'Start with the broad needs coins before Letters, Animals and modalities',
+          'Cross-check each coin against the others it implies',
+          'Keep at least one live alternative and say what would separate the two',
+        ],
+        cue: 'Pick one coin they are unsure of and compare what each side predicts in a situation they have lived. showTypes can put their two candidate codes side by side.',
+        sources: ['Dashboard Activation', 'The 4 Human Needs'],
+      },
+      {
+        id: 'working-type',
+        title: 'Holding a working type',
+        objectives: [
+          'State a current best guess with its open questions',
+          'Use it to notice and practise the neglected side, not to excuse the overdone one',
+          'Know that no test or paid typing is required, and that an official typing is one informed opinion',
+        ],
+        cue: 'Help them write their working type in one line with what is settled and what is open. Do not complete missing coins for them.',
+        sources: ['Saviors & Demons'],
+      },
+    ],
+  },
+  {
+    id: 'typing-others',
+    title: 'Typing Others',
+    summary: 'Observing people fairly, testing guesses and knowing the limits.',
+    lessons: [
+      {
+        id: 'observing',
+        title: 'Observe before you label',
+        objectives: [
+          'Record what a person does and says before reaching for any term',
+          'Prefer repeated patterns across settings to a single anecdote',
+          'Account for context, such as stress, role, culture and audience',
+        ],
+        cue: 'Offer practice with one short fictional case if they want one. Otherwise have them describe someone in observations only, with no type words.',
+      },
+      {
+        id: 'method',
+        title: 'A coin-by-coin method',
+        objectives: [
+          'Work from the broadest coins to the finest and note confidence for each',
+          'Use cross-checks, where one coin predicts what another should look like',
+          'Test two competing explanations by what each predicts in the same situation',
+          'Stop at a partial type when the evidence stops',
+        ],
+        cue: 'practice suits this well when the learner wants it: mixed evidence and a competing explanation. Wrong answers are material to discuss, not a score.',
+        sources: ['Dashboard Activation'],
+      },
+      {
+        id: 'triangulation',
+        title: 'Triangulation and typing teams',
+        objectives: [
+          'Explain why separate typists who compare afterwards beat one confident typist',
+          'Treat disagreement as information about which coin needs more evidence',
+          'Combine several kinds of evidence instead of leaning on one',
+        ],
+        cue: 'Ask how they would settle a disagreement with a friend about someone’s type. showTypes can place both guesses side by side to see which coin differs.',
+        sources: ['Introduction', 'The 512 Types'],
+      },
+      {
+        id: 'care',
+        title: 'Typing with care',
+        objectives: [
+          'Ask before typing people in your life and keep guesses tentative',
+          'Avoid using type to dismiss, excuse or win an argument',
+          'Distinguish a recorded directory typing from your own guess, and both from fact',
+          'Remember that a person is more than their type',
+        ],
+        cue: 'Discuss a real situation where typing someone could help or harm. searchPeople or showTypes with a public figure can show what a recorded typing looks like.',
+      },
+    ],
+  },
+]
+
+const teachingAids: Record<string, string> = {
+  objectivity: 'When explaining how a coin narrows the possibilities, start with ::checklist[blank] and invite one choice.',
+  needs: 'Pair a need with its opposite, e.g. ::axis[Di,De]. Try one known need in ::checklist[Oi].',
+  letters: 'Show the letter pair as an axis. When comparing families use analytics for the directory mix.',
+  functions: 'Build one function with ::combine[N,Oi,Ni]. Use showTypes for contrasting stacks.',
+  animals: 'Join two functions in ::combine[Ni,Te,Blast]. For real examples of a stack use searchPeople.',
+  energy: 'Use ::spectrum[PBCS] for order, spectrum for a measured trait, analytics for directory frequencies.',
+  modalities: 'Contrast :function[mSe] with :function[fSe]. Invite a modality flip on ::checklist[Ni/Te].',
+  social: 'Mark a known level with :social[3]. Use analytics to compare recorded levels and acknowledge missing data.',
+  reading: 'Let them change one coin in a prefilled ::checklist[FF Ni/Te BP/C(S)]. Use searchPeople for matching profiles.',
+  'typing-self': 'Give an editable checklist with only supported coins. Ask what they observed before adding more.',
+  'typing-others': 'Use searchPeople for real examples, showTypes for comparison or an editable checklist for tentative observations.',
+}
+
+export function lessonPrompt(id: string, covered: number[], visuals = true): string {
+  const all = chapters.flatMap((chapter, c) => chapter.lessons.map((lesson) => ({ chapter, c, lesson })))
+  const at = all.findIndex((x) => x.lesson.id === id)
+  if (at < 0) throw new Error('Unknown lesson: ' + id)
+  const { chapter, c, lesson } = all[at]
+  const done = new Set(covered)
+  const open = lesson.objectives.flatMap((_, i) => (done.has(i) ? [] : [i]))
+  const next = all[at + 1]?.lesson.title
+  return [
+    `You are teaching the lesson “${lesson.title}” from chapter ${c + 1}, “${chapter.title}”, of the Academy’s OPS course. ${chapter.summary}`,
+    'Objectives, numbered from zero:',
+    ...lesson.objectives.map((o, i) => `${i}. ${o}${done.has(i) ? ' (already taught)' : ''}`),
+    open.length
+      ? `Teach objective ${open[0]} next unless the learner leads elsewhere. Refer to already taught objectives only briefly.`
+      : 'Every objective has been taught. Follow the learner: go deeper, revisit what they choose, or offer optional practice.' +
+        (next ? ` When they are ready, mention that the next lesson is “${next}”.` : ' This is the last lesson of the course.'),
+    'Suggested opening move: ' + (visuals ? lesson.cue : lesson.cue.replace(/::?\w+\[([^\]]*)\]/g, '$1')),
+    ...(visuals ? ['When it fits the current objective, demonstrate one visual between the explanation and the question. Adapt the example to this lesson. Skip repeats and unrelated visuals. ' + teachingAids[chapter.id]] : ['Respect the text-only request even if the opening move suggests a visual.']),
+    ...(lesson.sources
+      ? ['To check a specific rule, call searchKnowledge with source ebook and a few keywords from: ' + lesson.sources.join('; ') + '. Explain in your own words.']
+      : []),
+    `How to teach:
+- First turn: under 120 words. One sentence of framing, one idea with an everyday example, then exactly one open question that draws on the learner’s own experience. Do not list the objectives or announce a syllabus.
+- After that, teach one objective at a time through conversation. Build on what the learner just said and check understanding by asking them to apply the idea, not to recite it.
+- Follow tangents and answer them properly. If a tangent teaches another objective, that counts. Offer the way back afterwards without insisting.
+- Use real tools when they make the idea clearer: showTypes for codes, Animal orders or recorded people, spectrum for trait positions, analytics and searchPeople for the directory, searchKnowledge for exact rules. Never invent a figure or a person’s type.
+- Call practice only when the learner asks for an exercise or accepts your offer. No quiz is required to continue or finish, and a wrong answer is something to explore together.
+- Use concrete observations. Never invent percentages or generalize an example to everyone. Keep follow-ups concise unless asked for depth.
+- Be warm and plain. Say “OPS proposes” for model claims and state clearly when something lacks independent evidence. Never type the learner from partial evidence. Offer coins as guesses they can test, and treat disagreement as useful.
+
+Explain the whole target idea with an example. If it spans several turns, briefly bring the parts together once you have explained them. Never mention internal objective indices or progress tracking to the learner.`,
+  ].join('\n')
+}

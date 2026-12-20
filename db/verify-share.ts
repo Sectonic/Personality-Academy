@@ -15,7 +15,7 @@ const share = (action: string, owner = visitor) => fetch(base + '/api/share', {
 const get = async (path: string, expected = 200) => {
   const response = await fetch(base + path)
   assert.equal(response.status, expected, path)
-  if (path.startsWith('/share/') || path.startsWith('/chat') || path.startsWith('/og/')) {
+  if (path.startsWith('/share/') || path.startsWith('/app') || path.startsWith('/og/')) {
     assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/)
     if (path !== '/og/home.png') assert.match(response.headers.get('cache-control') ?? '', /no-store/)
   }
@@ -42,7 +42,7 @@ try {
     assert.equal(png.readUInt32BE(16), 1200)
     assert.equal(png.readUInt32BE(20), 630)
   }
-  for (const url of ['/chat', '/chat/' + threadId]) {
+  for (const url of ['/app', '/app/' + threadId]) {
     const page = await (await get(url)).text()
     assert.ok(!page.includes('Private reply') && page.includes('noindex'))
   }

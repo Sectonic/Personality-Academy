@@ -75,10 +75,10 @@ test('modality follows the sensory and De letters, and flips across each axis', 
   expect((['Fi', 'Se', 'Te', 'Ni'] as const).map((f) => modalityOf(f, 'FF'))).toEqual(['M', 'F', 'F', 'M'])
 })
 
-test('a place on the spectrum reads as a percentage toward one end', () => {
+test('the scale labels ordinal positions without implying a measured percentage', () => {
   expect(orderCode('CPSB')).toBe('CP/S(B)')
-  expect(placeOf('SCBP')).toBe('100% introverted')
-  expect(placeOf('CPSB')).toBe('4% introverted')
-  expect(placeOf('BPCS')).toBe('71% extroverted')
-  expect(placeOf('PBCS')).toBe('100% extroverted')
+  expect(placeOf('SCBP')).toBe('Position 1 of 16')
+  expect(placeOf('CPSB')).toBe('Position 8 of 16')
+  expect(placeOf('BPCS')).toBe('Position 15 of 16')
+  expect(placeOf('PBCS')).toBe('Position 16 of 16')
 })

@@ -1,5 +1,6 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@import "./stage.css";
 
 /* Latin subsets, SIL Open Font License 1.1. Licenses ship with Fontsource. */
 @font-face { font-family: 'Manrope'; font-weight: 200 800; font-style: normal; font-display: block; src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); }
@@ -191,4 +192,25 @@
   background: radial-gradient(circle at 36% 26%, color-mix(in oklab, var(--hue) 26%, var(--color-night)), color-mix(in oklab, var(--hue) 10%, var(--color-night)) 60%, var(--color-abyss));
   color: color-mix(in oklab, var(--hue) 70%, white);
   box-shadow: inset 0 0 0 1.5px var(--hue), inset 0 0 9px color-mix(in oklab, var(--hue) 38%, transparent);
+}
+
+/* Keep the response to a switch in sight while scrolling a tall inline checklist.
+   Leave the whole thread available on short screens or with lesson details open. */
+@media (min-height: 560px) {
+  @container (width < 640px) {
+    main:not(:has(nav[aria-label="Lesson"] [aria-expanded="true"])) .inline-chart-preview {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      margin-inline: calc(1px - var(--chart-pad, 20px));
+      padding-inline: calc(var(--chart-pad, 20px) - 1px);
+      margin-top: -7px;
+      padding-top: 7px;
+      border-radius: 14px 14px 0 0;
+      background: linear-gradient(#162c60, #122550 94%, transparent);
+      padding-bottom: 12px;
+      margin-bottom: -12px;
+    }
+    .surface-panel:has(.inline-chart-preview) input { scroll-margin-top: calc(24dvh + 76px); }
+  }
 }

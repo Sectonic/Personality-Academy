@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Textarea } from '@ui-sdk/react/textarea'
 
-import { Icon, round } from './ui'
+import { Icon, calm, round } from './ui'
 
 type Props = {
   variant: 'hero' | 'inline'
   label: string
-  placeholder: string
+  // One hint, or a few examples shown in turn.
+  placeholder: string | readonly string[]
   // Returns whether the text was taken, so the field only clears when it was.
   onSend: (text: string) => boolean
   busy?: boolean
@@ -23,6 +24,28 @@ const ACTION_ICON = 'col-start-1 row-start-1 transition-[opacity,scale] duration
 export function Composer({ variant, label, placeholder, onSend, busy = false, onStop }: Props) {
   const [text, setText] = useState('')
   const hero = variant === 'hero'
+  // Examples take turns, slowly: one fades out, the next fades in, in the same place. They hold still
+  // while the field has the cursor or anything in it, and for a reader who asked for less motion.
+  const examples = typeof placeholder === 'string' ? [placeholder] : placeholder
+  const [shown, setShown] = useState({ list: examples, at: 0, out: false })
+  if (shown.list !== examples && shown.list.join() !== examples.join()) setShown({ list: examples, at: 0, out: false })
+  const [held, setHeld] = useState(false)
+  const turning = examples.length > 1 && !held && !text
+  useEffect(() => {
+    if (!turning || calm()) return
+    let swap = 0
+    const turn = window.setInterval(() => {
+      setShown((s) => ({ ...s, out: true }))
+      swap = window.setTimeout(() => setShown((s) => ({ ...s, at: (s.at + 1) % s.list.length, out: false })), 320)
+    }, 4800)
+    return () => {
+      window.clearInterval(turn)
+      window.clearTimeout(swap)
+      setShown((s) => (s.out ? { ...s, out: false } : s))
+    }
+  }, [turning, shown.list])
+  const hint = examples[shown.at % examples.length]
+  const type = hero ? 'pt-2.5 pb-1 text-lg/7' : 'py-[9px] text-base/[26px]'
   const action = actionOf(busy, text)
   const name = { send: hero ? 'Ask' : 'Send message', stop: 'Stop', queue: 'Add to queue' }[action]
   return (
@@ -40,9 +63,18 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
           : 'composer-surface grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-[28px] py-1.5 pr-1.5 pl-5 text-left'
       }
     >
+      <span className="relative grid min-w-0">
+      {/* The hint the eye sees. The field keeps the same words as its own placeholder, unseen, so they are still read out. */}
+      {!text && (
+        <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 text-haze transition-[opacity,translate] duration-300 ease-strong ${hero ? 'line-clamp-2' : 'truncate'} ${type} ${shown.out ? 'translate-y-1 opacity-0' : ''}`}>
+          {hint}
+        </span>
+      )}
       <Textarea
         aria-label={label}
-        placeholder={placeholder}
+        placeholder={hint}
+        onFocus={() => setHeld(true)}
+        onBlur={() => setHeld(false)}
         rows={hero ? 2 : 1}
         autoResize
         value={text}
@@ -54,8 +86,9 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        className={`max-h-[130px] w-full min-w-0 resize-none bg-transparent text-ice placeholder:text-haze focus-visible:outline-none ${hero ? 'min-h-[70px] pt-2.5 pb-1 text-lg/7' : 'py-[9px] text-base/[26px]'}`}
+        className={`max-h-[130px] w-full min-w-0 resize-none bg-transparent text-ice placeholder:text-transparent focus-visible:outline-none ${hero ? 'min-h-[70px]' : ''} ${type}`}
       />
+      </span>
       {/* One button, one place, one size. Only as Stop is it not the form's submit, so stopping can
           never send, and sending can never stop. */}
       <Button
