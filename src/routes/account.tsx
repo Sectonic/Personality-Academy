@@ -26,7 +26,7 @@ const field =
 const secondary = 'min-h-11 text-sm font-semibold text-sky transition-colors hover:text-ice'
 function Account() {
   const { back, mode } = Route.useSearch()
-  const [step, setStep] = useState<keyof typeof titles>(mode === 'finish' || mode === 'signup' ? mode : 'login')
+  const [step, setStep] = useState<keyof typeof titles>(mode === 'forgot' || mode === 'finish' || mode === 'signup' ? mode : 'login')
   const [providers, configure] = useState<Record<string, boolean>>()
   const otpInput = useRef<HTMLInputElement>(null)
   const [email, address] = useState('')
@@ -63,6 +63,12 @@ function Account() {
     if (mode === 'finish') {
       void run(finish)
       return
+    }
+    if (mode === 'forgot') {
+      fetch('/api/auth/get-session')
+        .then((r) => r.json())
+        .then((session) => address((current) => current || session?.user?.email || ''))
+        .catch(() => {})
     }
     fetch('/api/auth/providers')
       .then((r) => r.json())

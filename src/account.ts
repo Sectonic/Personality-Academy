@@ -2,11 +2,11 @@ export function returnPath(value: unknown) {
   return typeof value === 'string' && /^\/app(?:\/[\w-]+)?$/.test(value) ? value : '/app'
 }
 
-export function accountLink(register = false) {
+export function accountLink(register: boolean | 'forgot' = false) {
   return (
     '/account?' +
     new URLSearchParams({
-      mode: register ? 'signup' : 'login',
+      mode: register === 'forgot' ? 'forgot' : register ? 'signup' : 'login',
       back: returnPath(typeof location === 'undefined' ? '' : location.pathname),
     })
   )

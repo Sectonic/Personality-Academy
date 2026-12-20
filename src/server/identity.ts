@@ -95,3 +95,23 @@ export async function claim({ id, guest, email }: Identity) {
     return redirects
   })
 }
+
+// Recheck the authenticated session under lock. Delete the owner and user together so a
+// failed delete cannot detach saved conversations from a still-active account.
+export async function deleteAccount(userId: string, sessionId: string) {
+  return db().begin(async (tx) => {
+    const [session] = await tx`select id from pa_auth_session
+      where id=${sessionId} and "userId"=${userId} and "expiresAt">now()
+      and "createdAt">now()-interval '1 day' for update`
+    if (!session) return false
+    const [account] = await tx`delete from pa_owner where user_id=${userId} returning owner`
+    if (account) {
+      // Turns and shared snapshots cascade from their thread.
+      await tx`delete from chat_thread where visitor=${account.owner}`
+      await tx`delete from daily_usage where visitor=${account.owner}`
+    }
+    // Sessions and linked logins cascade from the Better Auth user.
+    await tx`delete from pa_user where id=${userId}`
+    return true
+  })
+}
