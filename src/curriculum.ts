@@ -4,6 +4,8 @@
 export type Lesson = {
   id: string
   title: string
+  /** Learn preview phrases in objective order, indexed by lesson progress. */
+  preview: string[]
   objectives: string[]
   /** A concrete opening move using the agent's real tools. */
   cue: string
@@ -21,6 +23,12 @@ export const chapters: Chapter[] = [
       {
         id: 'claims',
         title: 'What OPS claims',
+        preview: [
+          'use coins to narrow down 512 types',
+          'compare two independent typings',
+          'check the evidence behind OPS claims',
+          'treat a type as a working guess',
+        ],
         objectives: [
           'Describe OPS as a checklist of binary coins that narrows a person to one of 512 types',
           'Explain why two typists working separately and then comparing results is the core of the method',
@@ -33,6 +41,12 @@ export const chapters: Chapter[] = [
       {
         id: 'bias',
         title: 'Why self-report fails',
+        preview: [
+          'spot descriptions that fit almost anyone',
+          'notice when you favour traits you admire',
+          'catch confirmation bias',
+          'compare your habits with other people’s',
+        ],
         objectives: [
           'Explain why relating to a description proves little when everyone does everything to some degree',
           'Recognise the pull to identify with the side you admire or are working on, which is often the weaker one',
@@ -45,6 +59,11 @@ export const chapters: Chapter[] = [
       {
         id: 'coins',
         title: 'Coins and handedness',
+        preview: [
+          'identify the dominant side of a coin',
+          'use handedness to explain dominance',
+          'infer the opposite side',
+        ],
         objectives: [
           'Define a coin as two opposite sides where one is dominant, not one present and one absent',
           'Use handedness to explain why the dominant side feels invisible and the weaker side feels like an achievement',
@@ -56,6 +75,12 @@ export const chapters: Chapter[] = [
       {
         id: 'saviors',
         title: 'Saviors and Demons',
+        preview: [
+          'spot what you overdo as a Savior',
+          'spot what you avoid as a Demon',
+          'trace problems to an imbalance',
+          'recognise patterns across your life',
+        ],
         objectives: [
           'Describe a Savior as what a person overdoes, feels responsible for and takes for granted',
           'Describe a Demon as what a person neglects, blames, feels awkward in and daydreams about',
@@ -75,6 +100,11 @@ export const chapters: Chapter[] = [
       {
         id: 'four-needs',
         title: 'The four needs',
+        preview: [
+          'name the four needs',
+          'pair each need with its Functions',
+          'spot needs you overuse or neglect',
+        ],
         objectives: [
           'Name the four needs: identity (Di), connection (De), security (Oi) and novelty (Oe)',
           'Map each need to its pair of Functions',
@@ -86,6 +116,11 @@ export const chapters: Chapter[] = [
       {
         id: 'self-tribe',
         title: 'Self and Tribe',
+        preview: [
+          'compare personal and group standards',
+          'see the cost of favouring either side',
+          'spot Di and De in everyday choices',
+        ],
         objectives: [
           'Contrast deciding by personal standards (Di) with deciding by what works for others (De)',
           'Describe what overdoing each side costs a person over time',
@@ -97,6 +132,11 @@ export const chapters: Chapter[] = [
       {
         id: 'organize-gather',
         title: 'Organize and Gather',
+        preview: [
+          'tell organising from gathering',
+          'spot the costs of too few or too many options',
+          'recognise Oi and Oe in responses to change',
+        ],
         objectives: [
           'Contrast narrowing down to the known (Oi) with seeking more that is new (Oe)',
           'Describe what overdoing each side costs a person over time',
@@ -108,6 +148,12 @@ export const chapters: Chapter[] = [
       {
         id: 'single-double',
         title: 'Single Observers and Single Deciders',
+        preview: [
+          'find the lead Observer or Decider',
+          'explain why Observers switch between Deciders',
+          'explain why Deciders switch between Observers',
+          'make the first split when typing someone',
+        ],
         objectives: [
           'Tell whether a stack leads with an Observer or a Decider',
           'Explain why an observer-led person holds one Observer need tightly and moves between both Decider needs',
@@ -127,6 +173,11 @@ export const chapters: Chapter[] = [
       {
         id: 'observe-decide',
         title: 'Observing and deciding',
+        preview: [
+          'sort Letters into Observers and Deciders',
+          'pair S with N and F with T',
+          'spot limits of the brain analogy',
+        ],
         objectives: [
           'Split the four Letters into Observers that take information in (S, N) and Deciders that act on it (F, T)',
           'Explain that each pair is a coin, so S sits opposite N and F opposite T',
@@ -138,6 +189,11 @@ export const chapters: Chapter[] = [
       {
         id: 'sn-coin',
         title: 'Sensing and Intuition',
+        preview: [
+          'recognise Sensing in concrete details',
+          'recognise Intuition in patterns',
+          'spot when you overrate your weaker side',
+        ],
         objectives: [
           'Describe Sensing as attention to facts, the concrete and what has happened',
           'Describe Intuition as attention to patterns, concepts and what things mean',
@@ -149,6 +205,11 @@ export const chapters: Chapter[] = [
       {
         id: 'ft-coin',
         title: 'Feeling and Thinking',
+        preview: [
+          'spot decisions based on values',
+          'spot decisions based on logic',
+          'question stereotypes about Thinkers and Feelers',
+        ],
         objectives: [
           'Describe Feeling as deciding by values, people and what matters',
           'Describe Thinking as deciding by reasons, logic and what works',
@@ -167,6 +228,11 @@ export const chapters: Chapter[] = [
       {
         id: 'charge',
         title: 'Introverted and Extroverted charge',
+        preview: [
+          'combine a Letter and charge into a Function',
+          'recognise what introverted Functions hold onto',
+          'spot how extroverted Functions adapt to others',
+        ],
         objectives: [
           'Explain that a Letter plus a charge makes a Function, for example T + e = Te',
           'Describe an introverted Function as personal, private and held onto',
@@ -178,6 +244,11 @@ export const chapters: Chapter[] = [
       {
         id: 'eight-functions',
         title: 'The eight Functions',
+        preview: [
+          'describe all eight Functions',
+          'name the four Function coins',
+          'find a person’s two coins',
+        ],
         objectives: [
           'Give a one-line plain description of each Function: Fi, Te, Ti, Fe, Si, Ne, Ni, Se',
           'Name the Decider coins (Fi/Te, Ti/Fe) and the Observer coins (Si/Ne, Ni/Se)',
@@ -189,6 +260,11 @@ export const chapters: Chapter[] = [
       {
         id: 'quadras',
         title: 'Quadras',
+        preview: [
+          'identify a type’s four Functions',
+          'match each Quadra to its coins',
+          'find types that share your Functions',
+        ],
         objectives: [
           'Explain that each person has four of the eight Functions',
           'Name the four Quadras and the two coins each one holds',
@@ -200,6 +276,12 @@ export const chapters: Chapter[] = [
       {
         id: 'stack',
         title: 'The Function stack and the 16 types',
+        preview: [
+          'rank Functions from strongest to weakest',
+          'check coin, role and charge order',
+          'build a stack from two Functions',
+          'label a stack with four Myers-Briggs letters',
+        ],
         objectives: [
           'Order four Functions from strongest to weakest and explain why the first is overused and the fourth is driven by fear',
           'Apply the stack rules: first and fourth share a coin, roles run O/D/D/O or D/O/O/D, charges alternate',
@@ -212,6 +294,12 @@ export const chapters: Chapter[] = [
       {
         id: 'jumpers',
         title: 'Standards and Jumpers',
+        preview: [
+          'locate both Saviors in a stack',
+          'tell Standards from Jumpers',
+          'check for one Observer and one Decider',
+          'count all 32 pairs',
+        ],
         objectives: [
           'Explain that the two Saviors are the first Function plus either the second or the third',
           'Distinguish a Standard (first and second) from a Jumper (first and third)',
@@ -231,6 +319,11 @@ export const chapters: Chapter[] = [
       {
         id: 'four-animals',
         title: 'The four Animals',
+        preview: [
+          'combine two needs to form an Animal',
+          'describe each Animal’s activity',
+          'find the first Animal from the Saviors',
+        ],
         objectives: [
           'Build each Animal from a Decider need and an Observer need: Sleep (Di+Oi), Consume (Di+Oe), Blast (De+Oi), Play (De+Oe)',
           'Describe in plain terms what each Animal does',
@@ -242,6 +335,12 @@ export const chapters: Chapter[] = [
       {
         id: 'animal-stack',
         title: 'Savior and Demon Animals',
+        preview: [
+          'identify Savior and Demon Animals',
+          'choose the second Animal by kind',
+          'spot a jump in Animal order',
+          'link the last Animal to what you avoid',
+        ],
         objectives: [
           'Explain that everyone has two Savior Animals and two Demon Animals',
           'Apply the rule that the second Savior Animal is the opposite kind, Information or Energy, to the first',
@@ -254,6 +353,11 @@ export const chapters: Chapter[] = [
       {
         id: 'types-128',
         title: 'From 32 to 128 types',
+        preview: [
+          'find four Animal orders per Savior pair',
+          'read the parentheses in CP/S(B)',
+          'explain why one label fits many types',
+        ],
         objectives: [
           'Show that each of the 32 Savior pairs has four possible Animal orders',
           'Read Animal notation such as CP/S(B), including the bracketed last Animal',
@@ -272,6 +376,11 @@ export const chapters: Chapter[] = [
       {
         id: 'info-energy',
         title: 'Information and Energy Animals',
+        preview: [
+          'sort Animals by Information or Energy',
+          'group Animals by introversion or extroversion',
+          'find one Savior Animal of each kind',
+        ],
         objectives: [
           'Sort the Animals into Information (Consume, Blast) and Energy (Sleep, Play)',
           'Sort the Animals into introverted (Sleep, Consume) and extroverted (Blast, Play)',
@@ -283,6 +392,11 @@ export const chapters: Chapter[] = [
       {
         id: 'info-dominant',
         title: 'Information or Energy dominant',
+        preview: [
+          'read dominance from three Animals',
+          'infer dominance from the last Animal',
+          'spot daily signs of each kind of dominance',
+        ],
         objectives: [
           'Decide dominance from the top three Animals',
           'Use the shortcut that the last Animal is the opposite kind to the dominance',
@@ -294,6 +408,12 @@ export const chapters: Chapter[] = [
       {
         id: 'intro-extro',
         title: 'Introverts and Extroverts by Animals',
+        preview: [
+          'judge introversion from the top three Animals',
+          'explain how an introvert can lead with Te',
+          'compare what people struggle to do',
+          'spot trouble taking action or looking inward',
+        ],
         objectives: [
           'Decide introversion or extroversion from the top three Animals, not from the first Function',
           'Explain why an extroverted first Function can belong to an introverted person',
@@ -313,6 +433,11 @@ export const chapters: Chapter[] = [
       {
         id: 'masc-fem',
         title: 'Masculine and Feminine Functions',
+        preview: [
+          'pair Masculine and Feminine Functions',
+          'spot which Functions hold firm or adapt',
+          'separate Function traits from gender',
+        ],
         objectives: [
           'Explain that everyone has two Masculine and two Feminine Functions, again as coins',
           'Describe a Masculine Function as fixed, forceful and holding on, and a Feminine one as movable, easygoing and letting go',
@@ -324,6 +449,11 @@ export const chapters: Chapter[] = [
       {
         id: 'mf-code',
         title: 'Reading MF, FM, FF and MM',
+        preview: [
+          'read the Sensory and Decider letters',
+          'infer the other two Functions’ modalities',
+          'count four variants per type',
+        ],
         objectives: [
           'Read the first letter as the Sensory Function and the second as the extroverted Decider',
           'Derive the other two Functions from those two, whether Savior or Demon',
@@ -335,6 +465,11 @@ export const chapters: Chapter[] = [
       {
         id: 'senses',
         title: 'The four sensory modalities',
+        preview: [
+          'name all four modalities',
+          'work out your modality order',
+          'weigh the evidence for learning styles',
+        ],
         objectives: [
           'Name the four modalities: Kinesthetic, Audio, Visual and Tester',
           'Explain that their order follows which Functions are Masculine and Feminine, with the first two preferred and the last two neglected',
@@ -353,6 +488,11 @@ export const chapters: Chapter[] = [
       {
         id: 'social-types',
         title: 'The four Social Types',
+        preview: [
+          'describe each Social Type’s priorities',
+          'read the numbers as labels',
+          'compare what success means to each type',
+        ],
         objectives: [
           'Describe the four Social Types: #1 driven to the top, #2 working through teams, #3 specialising in a craft, #4 putting friends and family first',
           'Explain that the numbers are names, not a ranking of worth',
@@ -364,6 +504,11 @@ export const chapters: Chapter[] = [
       {
         id: 'social-coins',
         title: 'The social coins',
+        preview: [
+          'name both Social Type coins',
+          'rank the four traits by use',
+          'compare Social Type coins with modalities',
+        ],
         objectives: [
           'Name the two coins: Friends and Flexing, Specialize and Responsibility',
           'Explain that everyone has all four traits in an order, with two leaned on and two neglected',
@@ -375,6 +520,11 @@ export const chapters: Chapter[] = [
       {
         id: 'social-care',
         title: 'Holding Social Type loosely',
+        preview: [
+          'recognise gaps in Social Type research',
+          'look beyond job titles and income',
+          'test a Social Type guess against evidence',
+        ],
         objectives: [
           'Explain that Social Type is the newest part of OPS and the least tested',
           'Separate Social Type from job title, status, income and upbringing',
@@ -393,6 +543,11 @@ export const chapters: Chapter[] = [
       {
         id: 'code',
         title: 'Reading the code',
+        preview: [
+          'decode each part of a type',
+          'rebuild the stack and Quadra from two Saviors',
+          'spot jumps in Functions and Animals',
+        ],
         objectives: [
           'Name each part of a code such as MF Ne/Ti CS/B(P): modality letters, Savior Functions, Animal order, last Animal',
           'Rebuild the whole Function stack and the Quadra from the two Saviors',
@@ -404,6 +559,11 @@ export const chapters: Chapter[] = [
       {
         id: 'types-512',
         title: 'How the 512 types add up',
+        preview: [
+          'trace the steps from 4 Letters to 512 types',
+          'place Social Type outside the count',
+          'recognise unverified claims about trait clusters',
+        ],
         objectives: [
           'Walk the count: 4 Letters, 8 Functions, 16 stacks, 32 Savior pairs, 128 with Animals, 512 with modalities',
           'Explain that Social Type sits on top of the 512',
@@ -415,6 +575,11 @@ export const chapters: Chapter[] = [
       {
         id: 'activation',
         title: 'Single and double activation',
+        preview: [
+          'count each Function’s activations',
+          'find double activations from the last Animal',
+          'explain why a Demon can look active',
+        ],
         objectives: [
           'Count how many of the top three Animals draw on each Function',
           'Use the shortcut that the last Animal names the opposite Animal whose Functions are double activated',
@@ -426,6 +591,11 @@ export const chapters: Chapter[] = [
       {
         id: 'dashboard',
         title: 'Strengths and blind spots',
+        preview: [
+          'locate trouble spots in the stack and Animals',
+          'compare activation within one stack',
+          'turn a reading into a testable prediction',
+        ],
         objectives: [
           'Identify the last Function as the least conscious trouble spot and the last Animal as the second',
           'Compare two types with the same stack and different activation',
@@ -444,6 +614,11 @@ export const chapters: Chapter[] = [
       {
         id: 'expectations',
         title: 'What to expect',
+        preview: [
+          'revise your type as you learn',
+          'spot how preferences sway self-typing',
+          'separate type from self-worth',
+        ],
         objectives: [
           'Accept that self-typing is slow and usually goes through several wrong answers',
           'Explain why a type you dislike or doubt is not thereby wrong, and one you love is not thereby right',
@@ -455,6 +630,11 @@ export const chapters: Chapter[] = [
       {
         id: 'self-evidence',
         title: 'Evidence about yourself',
+        preview: [
+          'collect recurring problems and feedback',
+          'give repeated actions more weight than answers',
+          'check your account against outside views',
+        ],
         objectives: [
           'Collect lifelong recurring problems and repeated feedback from other people as primary evidence',
           'Weigh unprompted, repeated behaviour above answers to direct questions',
@@ -466,6 +646,11 @@ export const chapters: Chapter[] = [
       {
         id: 'self-coins',
         title: 'Working coin by coin',
+        preview: [
+          'start with the broad needs coins',
+          'cross-check related coins',
+          'test two possible types',
+        ],
         objectives: [
           'Start with the broad needs coins before Letters, Animals and modalities',
           'Cross-check each coin against the others it implies',
@@ -477,6 +662,11 @@ export const chapters: Chapter[] = [
       {
         id: 'working-type',
         title: 'Holding a working type',
+        preview: [
+          'state your best guess and doubts',
+          'practise the side you neglect',
+          'weigh an official typing as one opinion',
+        ],
         objectives: [
           'State a current best guess with its open questions',
           'Use it to notice and practise the neglected side, not to excuse the overdone one',
@@ -495,6 +685,11 @@ export const chapters: Chapter[] = [
       {
         id: 'observing',
         title: 'Observe before you label',
+        preview: [
+          'record actions and words before typing',
+          'look for patterns across settings',
+          'factor in stress, roles and audience',
+        ],
         objectives: [
           'Record what a person does and says before reaching for any term',
           'Prefer repeated patterns across settings to a single anecdote',
@@ -505,6 +700,12 @@ export const chapters: Chapter[] = [
       {
         id: 'method',
         title: 'A coin-by-coin method',
+        preview: [
+          'rate your confidence as you narrow the coins',
+          'check one coin against another',
+          'compare two predictions in one situation',
+          'leave uncertain coins open',
+        ],
         objectives: [
           'Work from the broadest coins to the finest and note confidence for each',
           'Use cross-checks, where one coin predicts what another should look like',
@@ -517,6 +718,11 @@ export const chapters: Chapter[] = [
       {
         id: 'triangulation',
         title: 'Triangulation and typing teams',
+        preview: [
+          'compare independent typings',
+          'find coins that need more evidence',
+          'combine different kinds of evidence',
+        ],
         objectives: [
           'Explain why separate typists who compare afterwards beat one confident typist',
           'Treat disagreement as information about which coin needs more evidence',
@@ -528,6 +734,12 @@ export const chapters: Chapter[] = [
       {
         id: 'care',
         title: 'Typing with care',
+        preview: [
+          'ask permission before typing someone',
+          'keep type out of arguments',
+          'distinguish directory typings from guesses',
+          'look beyond a person’s type',
+        ],
         objectives: [
           'Ask before typing people in your life and keep guesses tentative',
           'Avoid using type to dismiss, excuse or win an argument',
