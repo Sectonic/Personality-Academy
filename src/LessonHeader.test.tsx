@@ -23,19 +23,13 @@ test('the composer it is given sits inside the same surface, after the bar', () 
   expect(out.endsWith('</nav>')).toBe(true)
 })
 
-test('what opens holds the objectives of this lesson and every lesson of the course', () => {
+test('the panel has only the current chapter and objectives with one lesson title', () => {
   const out = header(lessons[0].id)
   for (const objective of lessons[0].objectives) expect(out).toContain(escaped(objective))
-  for (const lesson of lessons) expect(out).toContain(`>${escaped(lesson.title)}</span>`)
-  expect(out.match(/aria-current="true"/g)).toHaveLength(1)
-})
-
-test('previous and next name the lesson they go to, and stop at either end', () => {
-  const first = header(lessons[0].id)
-  expect(first).toMatch(/<button type="button" disabled="" aria-label="Previous lesson"/)
-  if (lessons[1]) expect(first).toContain(`aria-label="Next lesson: ${escaped(lessons[1].title)}"`)
-  const last = header(lessons[lessons.length - 1].id)
-  expect(last).toMatch(/<button type="button" disabled="" aria-label="Next lesson"/)
+  expect(out.split(escaped(lessons[0].title))).toHaveLength(2)
+  expect(out.match(/<button /g)).toHaveLength(1)
+  expect(out).not.toContain(escaped(lessons[1].title))
+  expect(out).not.toContain('all lessons')
 })
 
 test('progress counts each covered objective once, ignores ones the lesson does not have, and says when all are covered', () => {

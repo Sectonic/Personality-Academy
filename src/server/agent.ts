@@ -1,6 +1,6 @@
 import { assessCoverage } from './coverage'
 import { lessonPrompt } from '../curriculum'
-import { coveredFor, findLesson } from '../lessons'
+import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
 import { entryContext } from '../entry'
 import { chatMode, flashModel } from './provider'
@@ -333,7 +333,7 @@ export function respond(
           const instructions =
             baseInstructions +
             '\n' + visualInstructions(prose) +
-            (lesson ? '\n' + lessonPrompt(lesson.id, coveredFor(lesson.id, lesson.covered), !prose) : '') +
+            (lesson ? '\n' + lessonPrompt(lesson.id, coveredFor(lesson.id, lesson.covered), !prose, !!opening) : '') +
             (body.entry?.kind === 'chart'
               ? '\nThis chat started in Type Chart. Use the supplied chart for references like “this type”. Treat unselected coins as unknown. Never assume the chart describes the user. Newer messages take precedence. Show requested changes with the type tools.'
               : body.entry?.kind === 'search'
@@ -595,7 +595,7 @@ export function respond(
         }
       }
       const title = status === 'done' && !requestSignal.aborted
-        ? (lesson && opening ? findLesson(lesson.id)?.title : await pendingTitle)
+        ? (lesson ? lessonTitle(lesson.id, question) : await pendingTitle)
         : undefined
       if (requestSignal.aborted) status = 'stopped'
       const sources = webSources(grounding)

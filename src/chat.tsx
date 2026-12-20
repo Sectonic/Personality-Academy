@@ -33,8 +33,7 @@ import { LearningPath } from './LearningPath'
 import { LessonHeader } from './LessonHeader'
 import { LessonPreview } from './LessonPreview'
 import { Activity, WorkspaceAttachment } from './ChatDetails'
-import { findLesson } from './lessons'
-import { chapters } from './curriculum'
+import { findLesson, lessonTitle } from './lessons'
 import { useLearning } from './useLearning'
 import type { Visual } from './script'
 import { UNTITLED, chat } from './threads'
@@ -497,6 +496,25 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
   )
 })
 
+export function ReplyStatus({ thread }: { thread: Thread }) {
+  const active = thread.busy && thread.messages.find(m => m.role === 'bot' && (m.status === 'thinking' || m.status === 'streaming'))
+  const opening = thread.entry?.kind === 'lesson' && thread.messages[1] === active
+  const fallback = opening ? 'Preparing your lesson' : 'Thinking'
+  const label = active && active.role === 'bot'
+    ? active.notice ? 'Trying again…' : active.steps?.at(-1) ?? (active.text ? 'Writing the reply' : fallback)
+    : undefined
+  return (
+    <div role="status" className="type-small mt-2 flex min-h-5 items-center justify-center gap-2.5 text-sky">
+      {label && <>
+        <span aria-hidden="true" className="flex gap-1">
+          {[0, 150, 300].map(delay => <i key={delay} style={{ animationDelay: `${delay}ms` }} className="size-1.5 rounded-full bg-sky motion-safe:animate-think" />)}
+        </span>
+        <span className="truncate">{label}</span>
+      </>}
+    </div>
+  )
+}
+
 // The point in a thread after which messages count as new. Normally that is now. A thread whose first
 // question is still being answered has only just been started, here or from the landing page, so its
 // first turn arrives like any other instead of simply being there.
@@ -540,8 +558,7 @@ export function Chat() {
   const thread = stage === 'thread' ? active : undefined
   const lessonId = thread?.entry?.kind === 'lesson' ? thread.entry.id : thread?.lessonId ?? undefined
   const { progress, lastLesson } = useLearning(state.threads, lessonId)
-  const chapter = lessonId ? chapters.findIndex(c => c.lessons.some(l => l.id === lessonId)) : -1
-  const title = chapter >= 0 && !thread?.renamed ? `Chapter ${chapter + 1}` : thread?.title || UNTITLED
+  const title = lessonId && thread ? lessonTitle(lessonId, thread.title, thread.renamed) : thread?.title || UNTITLED
   // A chat was chosen, by its address or from the list, and it has not been read back yet. That is
   // waiting, or a failure to say so about. It is never shown as a blank chat.
   const awaited = stage === 'thread' && !!state.activeId && !active && (!!state.loadingRecent || !!state.recentError)
@@ -679,7 +696,8 @@ export function Chat() {
     // forwards: a reply that is arriving never takes the thread back up.
     if (was.last === now.last) return
     const asked = el.querySelectorAll<HTMLElement>('[data-asked]')
-    const last = asked[asked.length - 1]
+    // The automatic lesson request is hidden. Keep its introduction in view as the chart arrives.
+    const last = asked[asked.length - 1] ?? (lessonId ? el.querySelector<HTMLElement>('[data-turn]') : null)
     const top = last ? last.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 12 : Infinity
     const to = followTo(follow.current, el.scrollTop, el.scrollHeight - el.clientHeight, top)
     if (to === null) return
@@ -798,6 +816,14 @@ export function Chat() {
             </Button>
             {path && stage === 'home' && PathSwitch ? (
               <Suspense fallback={<div className="flex-1" />}><PathSwitch selected={path} /></Suspense>
+            ) : thread && lessonId ? (
+              <>
+                <h1 className="sr-only">{title}</h1>
+                <div className="flex-1" />
+                <ThreadMenu thread={thread} label={`Chat options, ${title}`} onPick={pick} className={button.bare}>
+                  <Icon name="more" />
+                </ThreadMenu>
+              </>
             ) : (
               <h1 className={stage === 'learn' ? 'sr-only' : 'flex min-w-0 flex-1 justify-center md:justify-start'}>
                 {thread ? (
@@ -945,9 +971,7 @@ export function Chat() {
                   {input}
                 </LessonHeader>
               ) : input}
-              <p aria-live="polite" className="type-small mt-2 min-h-5 text-center text-haze">
-                {thread.busy && 'Send another and it will wait its turn.'}
-              </p>
+              <ReplyStatus thread={thread} />
             </div>
           </div>
         )}

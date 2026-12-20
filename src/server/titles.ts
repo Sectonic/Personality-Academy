@@ -37,7 +37,8 @@ export async function titleContext(visitor: string, run: string): Promise<Contex
         order by id desc limit 8
       ) r) as recent
     from chat_thread t join chat_turn m on m.visitor=t.visitor and m.thread=t.id and m.id=t.last_turn
-    where t.visitor=${visitor} and m.run_id=${run} and not t.renamed`
+    where t.visitor=${visitor} and m.run_id=${run} and not t.renamed
+      and t.entry_context->>'kind' is distinct from 'lesson'`
   return row
 }
 

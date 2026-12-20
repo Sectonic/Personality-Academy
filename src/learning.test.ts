@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { entryContext } from './entry'
-import { lessons, coveredFor } from './lessons'
+import { lessons, coveredFor, lessonTitle } from './lessons'
 import { updateProgress } from './useLearning'
 import { history } from './transport'
 import type { Thread } from './threads'
@@ -39,4 +39,20 @@ test('activity labels only identify known tools', () => {
   expect(toolActivity('analytics')).toContain('Analyzing')
   expect(toolActivity('searchPeople')).toContain('directory')
   expect(toolActivity('raw query or unknown tool')).toBeUndefined()
+})
+
+test('lesson titles distinguish lessons within a chapter and preserve manual names', () => {
+  expect(lessonTitle('claims', 'Old title')).toBe('Chapter 1: What OPS claims')
+  expect(lessonTitle('bias', 'Old title')).toBe('Chapter 1: Why self-report fails')
+  expect(lessonTitle('bias', 'My notes', true)).toBe('My notes')
+  expect(lessonTitle('unknown', 'Saved title')).toBe('Saved title')
+})
+
+test('retrying a stopped welcome gets the opening cue until a lesson reply succeeds', () => {
+  const retry = { ...lesson.messages[0], id: 'retry' }
+  const response = { id: 'bot', seq: 1, role: 'bot' as const, text: '', status: 'stopped' as const }
+  const messages = [lesson.messages[0], response, retry]
+  expect(history({ ...lesson, messages }).firstTurn).toBe(true)
+  expect(history({ ...lesson, messages, before: 'older' }).firstTurn).toBe(false)
+  expect(history({ ...lesson, messages: [lesson.messages[0], { ...response, status: 'done' }, retry] }).firstTurn).toBe(false)
 })

@@ -214,3 +214,22 @@
     .surface-panel:has(.inline-chart-preview) input { scroll-margin-top: calc(24dvh + 76px); }
   }
 }
+
+/* Reserve both grid cells from the first frame, including the sticky mobile preview. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-live-reply] .inline-chart-preview {
+    animation: chart-arrival 320ms ease-out backwards;
+  }
+  [data-live-reply] .chart-coins {
+    animation: chart-arrival 320ms ease-out 360ms backwards;
+  }
+  @keyframes chart-arrival {
+    from { opacity: 0; transform: translateY(6px); visibility: hidden; }
+    1% { visibility: visible; }
+  }
+}
+
+/* Keep a clipped chart edge from looking like a second panel. */
+main:has(nav[aria-label="Lesson"] [aria-expanded="true"]) [role="log"] {
+  mask-image: linear-gradient(black calc(100% - 36px), transparent calc(100% - 14px));
+}

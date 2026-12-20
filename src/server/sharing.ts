@@ -1,3 +1,4 @@
+import { lessonTitle } from '../lessons'
 import { describeOrigin, type Origin } from '../origin'
 import { entryContext } from '../entry'
 import { z } from 'zod'
@@ -13,7 +14,7 @@ export const shareEdit = z.object({
 export async function manageShares(visitor: string, { threadId, action }: z.infer<typeof shareEdit>) {
   return db().begin(async (sql) => {
     // Serialize double clicks and revocation, including across multiple tabs.
-    const [thread] = await sql`select title,entry_context from chat_thread where visitor=${visitor} and id=${threadId} for update`
+    const [thread] = await sql`select title,renamed,entry_context from chat_thread where visitor=${visitor} and id=${threadId} for update`
     if (!thread) return { status: 404, links: [] }
     if (action === 'revoke') {
       await sql`delete from chat_share where visitor=${visitor} and thread=${threadId}`
@@ -21,6 +22,7 @@ export async function manageShares(visitor: string, { threadId, action }: z.infe
       // Keep the origin with this snapshot, never the learner's private progress.
       const origin = entryContext.safeParse(thread.entry_context).data
       const entry = origin && describeOrigin(origin)
+      const title = origin?.kind === 'lesson' ? lessonTitle(origin.id, thread.title, thread.renamed) : thread.title
       const [result] = await sql`
         with snapshot as (
           select jsonb_agg(jsonb_build_object('question',question,'answer',answer,'visual',visual)
@@ -32,9 +34,9 @@ export async function manageShares(visitor: string, { threadId, action }: z.infe
           order by created_at desc limit 1
         ), published as (
           insert into chat_share(visitor,thread,title,turns,entry_context)
-          select ${visitor},${threadId},${thread.title},s.turns,${entry ? sql.json(entry) : null} from snapshot s
+          select ${visitor},${threadId},${title},s.turns,${entry ? sql.json(entry) : null} from snapshot s
           where s.turns is not null and s.busy is not true
-            and not exists(select from latest where title=${thread.title} and turns=s.turns and entry_context is not distinct from ${entry ? sql.json(entry) : null}::jsonb)
+            and not exists(select from latest where title=${title} and turns=s.turns and entry_context is not distinct from ${entry ? sql.json(entry) : null}::jsonb)
         )
         select busy is true or turns is null as unavailable from snapshot`
       if (result.unavailable) return { status: 409, links: [] }
