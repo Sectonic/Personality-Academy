@@ -32,8 +32,8 @@ test('while a reply is arriving a place whose card is not here yet is simply emp
   const partial = html(reply({ status: 'streaming', text: 'First.\n\n<!--vis' }))
   expect(partial).toContain('First.')
   expect(partial).not.toMatch(/&lt;!--|<!--vis/)
-  // Before any word there are the three dots, and nothing else.
-  expect(html(reply({ status: 'thinking' }))).toContain('aria-label="Thinking"')
+  // Before any action is reported, show a neutral status.
+  expect(html(reply({ status: 'thinking' }))).toContain('role="status"')
 })
 
 test('a stopped reply keeps its words and shows no card', () => {
@@ -50,7 +50,7 @@ test('a reply that failed can be asked for again, but not while another reply is
   expect(failed).not.toMatch(/<button[^>]*disabled=""[^>]*>Retry/)
   expect(html(reply({ status: 'error', text: 'The model is busy right now.' }), true)).toMatch(/<button[^>]*disabled=""[^>]*>Retry<\/button>/)
   // Running out of messages is not something trying again fixes.
-  expect(html(reply({ status: 'limit', text: 'You’ve used all 30 messages for today.' }))).not.toContain('Retry')
+  expect(html(reply({ status: 'limit', text: 'You’ve used all 50 messages for today.' }))).not.toContain('Retry')
   // A finished reply needs no second try.
   expect(html(reply({ text: 'All here.' }))).not.toContain('Retry')
 })
@@ -122,7 +122,7 @@ test('a chat someone else is reading offers nothing that asks, retries or writes
 })
 
 test('daily and network limits offer a direct Discord invite without retry or email', () => {
-  for (const text of ['You’ve used all 30 messages for today.', 'This network has reached its daily message limit.']) {
+  for (const text of ['You’ve used all 50 messages for today.', 'This network has reached its daily message limit.']) {
     const notice = html(reply({ status: 'limit', text }))
     expect(notice).toContain(text)
     expect(notice).toContain('href="https://discord.com/invite/s4v5yQdnE9"')

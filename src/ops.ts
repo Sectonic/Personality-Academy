@@ -89,7 +89,7 @@ export const energyOf = (o: SpectrumOrder) => {
 // Where an order is drawn along the bar, 0 to 100.
 export const spectrumAt = (o: SpectrumOrder) => 50 + energyOf(o) / 2
 
-export const placeOf = (o: SpectrumOrder) => `${Math.abs(energyOf(o))}% ${energyOf(o) < 0 ? 'introverted' : 'extroverted'}`
+export const placeOf = (o: SpectrumOrder) => `Position ${energyRank(o)} of ${ORDERS.length}`
 
 // A generic worked example for teaching the notation. It is not anyone's typing.
 export const EXAMPLE: TypeSpec = { mod: 'MF', saviors: ['Ti', 'Ne'], order: 'CPSB', social: 3 }

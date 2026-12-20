@@ -61,7 +61,11 @@ export function history(thread: Thread): Conversation {
     const content = reply.text.slice(0, 3200) + (context ? '\nDisplayed: ' + JSON.stringify(context) : '')
     if (content.trim()) messages.push({ role: 'assistant', content: content.slice(0, 5000) })
   })
-  return { threadId: thread.id, firstTurn: thread.messages.length === 1, messages: messages.slice(-15) }
+  const entry = thread.entry
+  const context = entry?.kind === 'lesson'
+    ? { ...entry, covered: [...new Set([...entry.covered, ...replies.flatMap(r => r.status === 'done' ? r.covered ?? [] : [])])] }
+    : entry
+  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1, messages: messages.slice(-15) }
 }
 
 export async function streamReply(
@@ -138,6 +142,8 @@ export async function streamReply(
         patch({ ...next, status: 'error', text: event.error })
         return
       }
+      if ('steps' in event) next.steps = event.steps
+      if ('covered' in event) next.covered = event.covered
       if ('notice' in event) next.notice = event.notice
       if ('title' in event && !signal.aborted) setTitle(event.title)
       if ('visual' in event) {
@@ -151,6 +157,6 @@ export async function streamReply(
         next.text = text
       }
     }
-    if (next.status || next.notice !== undefined) patch(next)
+    if (next.steps || next.covered || next.status || next.notice !== undefined) patch(next)
   }
 }

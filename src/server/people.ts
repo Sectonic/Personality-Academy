@@ -38,7 +38,8 @@ export const filters = z
       .describe('Optional extra filter, separate from the 512 code. Omit unless requested.'),
   })
   .strict()
-export const pagination = z.object({ query: filters, offset: z.number().int().min(0).max(100000).default(0) })
+// `recent` lists people in the archive's own order instead of by name.
+export const pagination = z.object({ query: filters, offset: z.number().int().min(0).max(100000).default(0), recent: z.boolean().default(false) })
 type Row = Pick<Profile, 'id' | 'name' | 'links' | 'code'> & {
   portrait_key: string | null
   image: string | null
@@ -77,11 +78,11 @@ export function previewPeople(query: Search) {
   return search(query, 0, 4)
 }
 
-export async function search(query: Search, offset = 0, pageSize: 4 | 12 = 12): Promise<Page> {
+export async function search(query: Search, offset = 0, pageSize: 4 | 12 = 12, recent = false): Promise<Page> {
   const sql = db()
   const rows = await sql<Row[]>`
     with matches as (
-      select p.id, p.name, p.image, case when p.portrait_source=p.image then p.portrait_key end as portrait_key, p.social, p.links, t.code,
+      select p.id, p.name, p.archive_page, p.image, case when p.portrait_source=p.image then p.portrait_key end as portrait_key, p.social, p.links, t.code,
         lower(unaccent(p.name)) as label, lower(unaccent(${query.name ?? ''}::text)) as term
       from person p join ops_type t on p.type_code=t.code
       where p.listed
@@ -89,8 +90,8 @@ export async function search(query: Search, offset = 0, pageSize: 4 | 12 = 12): 
     )
     select *, count(*) over()::int as total from matches
     where strpos(label,term)>0
-    order by (label=term) desc, starts_with(label,term) desc,
-      (name in ('Will Smith','Keanu Reeves','Kristen Stewart','Ryan Gosling')) desc,label,id
+    order by ${recent ? sql`archive_page, id` : sql`(label=term) desc, starts_with(label,term) desc,
+      (name in ('Will Smith','Keanu Reeves','Kristen Stewart','Ryan Gosling')) desc,label,id`}
     limit ${pageSize} offset ${offset}`
   const total = rows[0]?.total ?? 0
   const people = rows.map(({ id, name, image, portrait_key, code, social, links }) => ({

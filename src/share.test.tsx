@@ -20,14 +20,14 @@ test('a shared chat is the whole conversation, to read and nothing more', () => 
   // Nothing to write with, nothing to retry, nothing of the owner's: no composer, no menus, no share control.
   expect(out).not.toMatch(/<textarea|<form|Retry|Share this chat|Rename|Delete|New chat|messages today/)
   // The ways out are the site itself.
-  expect(out).toContain('href="/chat"')
+  expect(out).toContain('href="/app"')
   expect(out).toContain('href="/"')
 })
 
 test('a link that was taken back says so plainly', () => {
   const out = renderToStaticMarkup(<SharedUnavailable />)
   expect(out).toMatch(/<h1[^>]*>This link no longer works<\/h1>/)
-  expect(out).toContain('href="/chat"')
+  expect(out).toContain('href="/app"')
   expect(out).not.toMatch(/<textarea|<form/)
 })
 

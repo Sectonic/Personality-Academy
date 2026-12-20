@@ -152,7 +152,7 @@ export function Landing({ spectrumRows }: { spectrumRows: readonly SpectrumRow[]
   // The question goes to the chat store in memory. It never touches the URL, history or storage.
   const ask = (text: string) => {
     if (!chat.ask(text)) return false
-    void navigate({ to: '/chat/$threadId', params: { threadId: chat.getState().activeId! } })
+    void navigate({ to: '/app/$threadId', params: { threadId: chat.getState().activeId! } })
     return true
   }
 
@@ -176,7 +176,7 @@ export function Landing({ spectrumRows }: { spectrumRows: readonly SpectrumRow[]
               Join the Discord
               <Icon name="external" className="size-4 max-md:size-3.5" />
             </a>
-            <Link to="/chat" className={`${button.ghost} max-md:!px-3.5 max-[359px]:!px-3`}>
+            <Link to="/app" className={`${button.ghost} max-md:!px-3.5 max-[359px]:!px-3`}>
               Open app
             </Link>
           </nav>
@@ -263,7 +263,7 @@ export function Landing({ spectrumRows }: { spectrumRows: readonly SpectrumRow[]
             <span className="type-small text-haze">© 2026</span>
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-7">
-            <Link to="/chat" className={FOOT_LINK}>
+            <Link to="/app" className={FOOT_LINK}>
               Open app
             </Link>
             <a href={DISCORD} target="_blank" rel="noopener noreferrer" className={FOOT_LINK}>

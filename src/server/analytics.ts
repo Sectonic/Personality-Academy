@@ -6,7 +6,7 @@ import { db } from './db'
 import { conditions, filters } from './people'
 
 const titles = {
-  match: 'Share of profiles', type: 'Full OPS types', pair: 'Savior pairs', family: 'Savior letters', stack: 'Animal stacks',
+  match: 'Share of profiles', type: 'Full OPS types', pair: 'Savior pairs', family: 'Function families', stack: 'Animal stacks',
   firstAnimal: 'First Animal', secondAnimal: 'Second Animal', thirdAnimal: 'Third Animal', lastAnimal: 'Last Animal',
   first: 'Lead function', second: 'Second function', observer: 'Savior observer', decider: 'Savior decider',
   perception: 'Sensory or Intuition', judgment: 'Thinking or Feeling', lead: 'Observers and Deciders',
@@ -15,6 +15,8 @@ const titles = {
 type Dimension = keyof typeof titles
 
 export const analyticsInput = z.object({
+  graph: z.enum(['bars','columns','donut']).optional().describe('Use donut for parts of a whole, columns for short labels like Animals, bars for rankings, long labels or multiple cohorts.'),
+  offset: z.number().int().min(0).max(511).optional().describe('Skip this many ordered categories before taking top or bottom. For ranks 11–15 use offset 10, top 5.'),
   display: z.boolean().optional().describe('False for a single numeric lookup without a chart. Default true for visual comparisons and rankings.'),
   dimension: z.enum(Object.keys(titles) as [Dimension, ...Dimension[]]),
   categories: z.array(z.string().trim().min(1).max(45)).min(1).max(12).optional()
@@ -90,13 +92,18 @@ async function possibleCategories(cohorts: Search[], dimension: Breakdown) {
   return keys
 }
 
-async function countsFor(q: Search, dimension: Breakdown) {
+async function population(q: Search) {
   const sql = db()
-  const rows = await sql<{ code:string; social:ParsedType['social']; n:number }[]>`
+  return sql<{ code:string; social:ParsedType['social']; n:number }[]>`
     select t.code, p.social, count(*)::int as n
     from person p join ops_type t on t.code=p.type_code
     where p.listed ${conditions(q)}
     group by t.code, p.social`
+}
+
+type Population = Awaited<ReturnType<typeof population>>
+
+function countsFor(q: Search, dimension: Breakdown, rows: Population) {
   const counts = new Map<string, number>()
   let total = 0
   for (const { code, social, n } of rows) {
@@ -125,13 +132,44 @@ async function matchingChart(cohorts: Search[], targets: Search[]): Promise<Anal
   return { title: titles.match, dimension: 'match', ranked: false, labels: [targets.map(cohortLabel).join(' or '), 'Others'], series }
 }
 
-export async function analyze({ dimension, categories, cohorts = [{}], top, bottom, includeZero, anyOf }: Query): Promise<AnalyticsChart | { error: string }> {
+export function analyze(query: Query) {
+  return breakdown(query, population)
+}
+
+// All three views use the same snapshot, even during a directory refresh.
+export async function directoryOverview() {
+  const rows = await population({})
+  const queries: Query[] = [
+    { dimension: 'family', graph: 'donut' },
+    { dimension: 'firstAnimal', graph: 'columns' },
+    { dimension: 'type', top: 5, graph: 'bars' },
+  ]
+  return Promise.all(queries.map(async (query) => {
+    const chart = await breakdown(query, async () => rows)
+    if ('error' in chart) throw new Error(chart.error)
+    // Keep everyone tied for the last spot when the full tie fits in the renderer.
+    if (chart.cutoffTie && query.top) {
+      const { count, categories } = chart.cutoffTie
+      const size = chart.series[0].counts.filter(n => n > count).length + categories
+      if (size <= 12) {
+        const expanded = await breakdown({ ...query, top: size }, async () => rows)
+        if (!('error' in expanded)) return { ...expanded, title: 'Most common full types' }
+      }
+    }
+    return chart
+  }))
+}
+
+async function breakdown({ dimension, categories, cohorts = [{}], top, bottom, includeZero, anyOf, graph, offset = 0 }: Query, load: typeof population): Promise<AnalyticsChart | { error: string }> {
   if (new Set(cohorts.map(cohortLabel)).size !== cohorts.length) return { error: 'Choose distinct groups.' }
+  if (offset && !top && !bottom) return { error: 'Specify top or bottom as the range size with offset.' }
   if (includeZero && !bottom) return { error: 'Use bottom to include zero counts.' }
   if (bottom && (top || categories || dimension === 'match')) return { error: 'Use bottom alone for least common categories.' }
   if (dimension === 'match') {
     if (categories || top) return { error: 'Use anyOf for matching profiles.' }
-    return matchingChart(cohorts, anyOf ?? [])
+    const match = await matchingChart(cohorts, anyOf ?? [])
+    if ('error' in match) return match
+    return { ...match, graph: cohorts.length > 1 ? 'bars' : graph ?? 'donut' }
   }
   if (anyOf) return { error: 'Use dimension match with anyOf.' }
   if (categories && top) return { error: 'Choose either specific categories or a top count.' }
@@ -142,11 +180,13 @@ export async function analyze({ dimension, categories, cohorts = [{}], top, bott
     if (!label) return { error: 'Invalid category for ' + dimension + ': ' + item }
     if (!labels.includes(label)) labels.push(label)
   }
-  const groups = await Promise.all(cohorts.map((q) => countsFor(q, dimension)))
+  const groups = await Promise.all(cohorts.map(async (q) => countsFor(q, dimension, await load(q))))
   const missing = groups.find((g) => !g.total)
   if (missing) return { error: 'No listed people match ' + missing.label + '. A percentage would be undefined.' }
   const ranked = !categories && (!!bottom || !!top || ['type','pair','stack'].includes(dimension))
   let title: string = titles[dimension]
+  let ranks: number[] | undefined
+  let startTie: AnalyticsChart['startTie']
   let cutoffTie: AnalyticsChart['cutoffTie']
   if (!categories) {
     const keys = includeZero ? await possibleCategories(cohorts, dimension) : new Set(domain.values())
@@ -155,15 +195,28 @@ export async function analyze({ dimension, categories, cohorts = [{}], top, bott
     const ordered = [...keys].sort((a, b) => direction * (count(a) - count(b)) || a.localeCompare(b))
     if (ranked) {
       const eligible = ordered.filter((v) => includeZero || count(v) > 0)
-      labels.push(...eligible.slice(0, bottom ?? top ?? 8))
+      if (offset >= eligible.length) return { error: 'Only ' + eligible.length + ' categories are available for this ranking.' }
+      labels.push(...eligible.slice(offset, offset + (bottom ?? top ?? 8)))
+      // Positions page alphabetically through ties. Equal counts share the first rank.
+      if (!bottom) ranks = labels.map(label => eligible.findIndex(key => count(key) === count(label)) + 1)
+      if (offset && count(eligible[offset - 1]) === count(labels[0])) {
+        const first = count(labels[0])
+        startTie = { count: first, categories: eligible.filter((v) => count(v) === first).length }
+      }
       const cutoff = count(labels[labels.length - 1])
-      if (eligible.length > labels.length && count(eligible[labels.length]) === cutoff) {
+      if (eligible.length > offset + labels.length && count(eligible[offset + labels.length]) === cutoff) {
         cutoffTie = { count: cutoff, categories: eligible.filter((v) => count(v) === cutoff).length }
       }
-      title = bottom ? 'Least common · ' + title : 'Top ' + labels.length + ' · ' + title
+      title = offset
+        ? (bottom ? 'Least common' : 'Most common') + ' · ' + (offset + 1) + '–' + (offset + labels.length) + ' · ' + title
+        : bottom ? 'Least common · ' + title : 'Top ' + labels.length + ' · ' + title
     } else labels.push(...ordered)
   }
   return {
+    graph: groups.length > 1 ? 'bars' : graph ?? (ranked || labels.length > 5 ? 'bars' : dimension === 'family' ? 'donut' : 'columns'),
+    ...(offset ? { offset } : {}),
+    ...(ranks && { ranks }),
+    ...(startTie && { startTie }),
     dimension, title, ranked: ranked && !bottom, labels,
     ...(cutoffTie && { cutoffTie }),
     series: groups.map(({ label, total, counts }) => ({ label, total, counts: labels.map((v) => counts.get(v) ?? 0) })),

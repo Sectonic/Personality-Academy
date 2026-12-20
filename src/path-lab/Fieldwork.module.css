@@ -1,0 +1,371 @@
+/* Fieldwork: a night field site. Bright chapter slabs, pushable coin stops, no trail line. */
+.root {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 56px;
+  --ink: #0a1433;
+  --swing: 28cqw;
+}
+/* A thin scatter of stars so the ground is never flat navy. */
+.root::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(1.5px 1.5px at 22px 38px, rgb(238 245 255 / 0.7) 99%, transparent),
+    radial-gradient(1px 1px at 148px 96px, rgb(163 206 255 / 0.7) 99%, transparent),
+    radial-gradient(2px 2px at 96px 210px, rgb(238 245 255 / 0.45) 99%, transparent),
+    radial-gradient(1px 1px at 204px 168px, rgb(238 245 255 / 0.6) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 62px 286px, rgb(163 206 255 / 0.5) 99%, transparent);
+  background-size: 236px 318px;
+}
+
+.chapter {
+  position: relative;
+  margin-top: clamp(28px, 7cqw, 48px);
+}
+/* Room for whatever the character throws above its slab. */
+.chapter[data-flip] {
+  margin-top: clamp(84px, 24cqw, 150px);
+}
+.chapter[data-tone='amber'] {
+  --c: #ffb81f;
+  --hi: #ffd965;
+  --edge: #c27a00;
+}
+.chapter[data-tone='violet'] {
+  --c: #a77bff;
+  --hi: #cdb0ff;
+  --edge: #6b3fd1;
+}
+/* Each chapter lights its own stretch of ground. */
+.chapter::before {
+  content: '';
+  position: absolute;
+  inset: 40px 0 -60px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 30% at 66% 32%, color-mix(in srgb, var(--c) 24%, transparent), transparent),
+    radial-gradient(30% 28% at 30% 74%, color-mix(in srgb, var(--c) 16%, transparent), transparent);
+}
+.chapter[data-flip]::before {
+  transform: scaleX(-1);
+}
+
+/* The chapter slab: one bright block with a thick lower edge, like the stops. */
+.banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(112px, 23cqw, 152px);
+  padding: 20px clamp(16px, 4.5cqw, 34px);
+  border-radius: 28px;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 120%, rgb(255 255 255 / 0.28) 0 26%, transparent 26.5%),
+    radial-gradient(circle at 58% -30%, rgb(255 255 255 / 0.2) 0 30%, transparent 30.5%),
+    linear-gradient(180deg, var(--hi), var(--c));
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.5),
+    0 9px 0 var(--edge),
+    0 34px 60px -22px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.words {
+  width: calc(100% - clamp(108px, 38cqw, 240px));
+}
+.banner[data-flip] .words {
+  margin-left: auto;
+}
+.title {
+  margin: 0;
+  font-size: clamp(20px, 5.6cqw, 34px);
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+.pip {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgb(10 20 51 / 0.2);
+}
+.pip[data-on] {
+  background: var(--ink);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.3);
+}
+.pips b {
+  margin-left: 4px;
+}
+/* The character stands on the slab's floor and breaks out over its top edge. */
+.buddy {
+  position: absolute;
+  bottom: 3px;
+  right: clamp(0px, 1.5cqw, 16px);
+  width: clamp(112px, 40cqw, 250px);
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.banner[data-flip] .buddy {
+  right: auto;
+  left: clamp(0px, 1.5cqw, 16px);
+}
+
+.track {
+  display: grid;
+  gap: 26px;
+  margin: 0;
+  padding: 44px 0 0;
+  list-style: none;
+}
+.row {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.row[data-state='current'] {
+  padding-top: 52px;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 8px 8px 10px;
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  font: inherit;
+  color: #eef5ff;
+  cursor: pointer;
+  transform: translateX(calc(var(--x) * var(--swing)));
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.stop:focus-visible {
+  outline: 2px solid #a3ceff;
+  outline-offset: 3px;
+}
+.seat {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-bottom: 10px;
+}
+/* The coin. Slightly wider than tall, with a thick side: it reads as tilted toward you. */
+.disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 86px;
+  height: 78px;
+  border-radius: 50%;
+  background: var(--face);
+  box-shadow:
+    inset 0 4px 0 rgb(255 255 255 / var(--shine, 0.4)),
+    0 10px 0 var(--side),
+    0 24px 22px -8px rgb(2 5 16 / 0.75);
+  transition:
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 150ms;
+}
+.disc svg {
+  width: 46px;
+  height: 46px;
+}
+@media (hover: hover) {
+  .stop:hover .disc {
+    filter: brightness(1.1);
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 4px 0 rgb(255 255 255 / var(--shine, 0.4)),
+      0 13px 0 var(--side),
+      0 28px 24px -8px rgb(2 5 16 / 0.75);
+  }
+}
+.stop:active .disc {
+  transform: translateY(8px);
+  box-shadow:
+    inset 0 4px 0 rgb(255 255 255 / var(--shine, 0.4)),
+    0 2px 0 var(--side),
+    0 8px 10px -6px rgb(2 5 16 / 0.75);
+}
+
+.stop[data-state='done'] {
+  --face: linear-gradient(180deg, var(--hi), var(--c));
+  --side: var(--edge);
+}
+.stop[data-state='todo'] {
+  --face: linear-gradient(180deg, #2a489a, #1c3273);
+  --side: #0c1842;
+  --shine: 0.16;
+  color: #a9bbdd;
+}
+.stop[data-state='current'] {
+  --face: linear-gradient(180deg, #fff, #d6e6ff);
+  --side: var(--c);
+  --shine: 1;
+}
+.stop[data-state='current'] .disc {
+  width: 102px;
+  height: 92px;
+}
+.stop[data-state='current'] .disc svg {
+  width: 52px;
+  height: 52px;
+}
+.number {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hi);
+  text-shadow: 0 3px 0 rgb(5 10 28 / 0.55);
+}
+
+/* Only the lesson in progress wears a ring, a breathing glow and a tag. */
+.halo {
+  position: absolute;
+  inset: -34px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 55%, transparent), transparent);
+  animation: breathe 2.6s ease-in-out infinite;
+}
+.ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 142px;
+  height: 142px;
+  translate: -50% -50%;
+}
+.tag {
+  position: absolute;
+  bottom: calc(100% + 26px);
+  left: 50%;
+  padding: 9px 15px;
+  border-radius: 14px;
+  background: var(--c);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.45),
+    0 4px 0 var(--edge);
+  translate: -50% 0;
+  animation: bob 1.9s ease-in-out infinite;
+}
+.tag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  width: 14px;
+  height: 9px;
+  background: var(--edge);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  translate: -50% 0;
+}
+
+.name {
+  max-width: min(152px, 44cqw);
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Scenery on the empty side of each stop. */
+.prop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(68px, 21cqw, 124px);
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  transform: translate(calc(-50% + var(--px) * var(--swing)), -50%);
+}
+
+.orb {
+  animation: toss 1.7s ease-in-out infinite alternate;
+}
+.twinkle {
+  animation: twinkle 2.8s ease-in-out infinite alternate;
+}
+.flicker {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: flicker 0.9s ease-in-out infinite alternate;
+}
+.peer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: peer 4.5s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+    scale: 0.88;
+  }
+}
+@keyframes bob {
+  50% {
+    translate: -50% -6px;
+  }
+}
+@keyframes toss {
+  to {
+    translate: 0 -9px;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.45;
+  }
+}
+@keyframes flicker {
+  to {
+    transform: scale(0.92, 1.08);
+  }
+}
+@keyframes peer {
+  45%,
+  60% {
+    transform: rotate(-4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo,
+  .tag,
+  .orb,
+  .twinkle,
+  .flicker,
+  .peer {
+    animation: none;
+  }
+  .disc {
+    transition: none;
+  }
+}

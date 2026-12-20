@@ -22,15 +22,26 @@ create index if not exists person_type on person(type_code);
 create table if not exists daily_usage (
   visitor uuid primary key,
   day date not null,
-  used smallint not null check (used between 1 and 30)
+  used smallint not null constraint daily_usage_50_check check (used between 1 and 50)
 );
 create index if not exists usage_day on daily_usage(day);
 
 create table if not exists network_usage (
   fingerprint text primary key,
   day date not null,
-  used smallint not null check (used between 1 and 75)
+  used smallint not null constraint network_usage_125_check check (used between 1 and 125)
 );
+-- Upgrade existing counters without resetting today’s usage.
+do $$ begin
+  if exists (select 1 from pg_constraint where conrelid = 'daily_usage'::regclass and conname = 'daily_usage_used_check') then
+    alter table daily_usage drop constraint daily_usage_used_check,
+      add constraint daily_usage_50_check check (used between 1 and 50);
+  end if;
+  if exists (select 1 from pg_constraint where conrelid = 'network_usage'::regclass and conname = 'network_usage_used_check') then
+    alter table network_usage drop constraint network_usage_used_check,
+      add constraint network_usage_125_check check (used between 1 and 125);
+  end if;
+end $$;
 create table if not exists chat_thread (
   visitor uuid not null,
   id uuid not null,
@@ -54,6 +65,7 @@ create index if not exists chat_turn_by_thread on chat_turn(visitor,thread,id);
 
 -- A unique monotonic turn id is also a stable cursor for recent activity.
 alter table chat_thread add column if not exists last_turn bigint;
+alter table chat_thread add column if not exists entry_context jsonb;
 update chat_thread t set last_turn=(
   select max(m.id) from chat_turn m where m.visitor=t.visitor and m.thread=t.id
 ) where last_turn is null;
@@ -115,3 +127,7 @@ create index if not exists ops_chunk_terms on ops_chunk using gin (terms);
 -- Keep the archive filename as a fallback. A changed source invalidates its previous upload.
 alter table person add column if not exists portrait_key text;
 alter table person add column if not exists portrait_source text;
+
+-- Public-facing action labels and lesson checkpoints only. No model reasoning or raw tool inputs.
+alter table chat_turn add column if not exists details jsonb;
+alter table chat_share add column if not exists entry_context jsonb;

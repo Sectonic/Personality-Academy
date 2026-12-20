@@ -1,6 +1,10 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import { chat } from './threads'
+import { viewOf } from './home'
+
+export type { View } from './home'
+export const useChatView = () => useRouterState({ select: (s) => viewOf(s.location.pathname) })
 
 export function useChatState() {
   const navigate = useNavigate()
@@ -18,13 +22,13 @@ export function useChatState() {
       const next = chat.getState().activeId
       if (previous === next) return
       previous = next
-      if (next) void navigate({ to: '/chat/$threadId', params: { threadId: next }, resetScroll: false })
-      else void navigate({ to: '/chat', replace: !!id && !chat.getState().threads.some(t => t.id === id), resetScroll: false })
+      if (next) void navigate({ to: '/app/$threadId', params: { threadId: next }, resetScroll: false })
+      else void navigate({ to: '/app', replace: !!id && !chat.getState().threads.some(t => t.id === id), resetScroll: false })
     }
     sync()
-    if (raw && !id) void navigate({ to: '/chat', replace: true })
+    if (raw && !id && viewOf(path) === 'home') void navigate({ to: '/app', replace: true })
     return chat.subscribe(sync)
-  }, [id, raw, navigate])
+  }, [id, raw, path, navigate])
   useEffect(() => void chat.refreshUsage(), [])
   return state
 }

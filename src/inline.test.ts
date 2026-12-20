@@ -1,3 +1,4 @@
+import { lint } from './notation'
 import { expect, test } from 'bun:test'
 import { replyBlocks, visualMarker } from './inline'
 
@@ -21,4 +22,13 @@ test('examples in code fences stay literal and repeated markers create independe
     expect(replyBlocks([code, visualMarker, 'A', visualMarker, 'B'].join('\n'), false))
       .toEqual([code, 'A', 'B'])
   }
+})
+
+test('teaching diagrams stay in the prose and do not consume tool card slots', () => {
+  const intro = 'Compare :function[Ni] and :function[Se].\n\n::axis[Ni,Se]'
+  const example = '::combine[Ni,Te,Blast]'
+  const end = 'Where does this stack sit?\n\n::spectrum[PBCS]'
+  const reply = [intro, visualMarker, example, visualMarker, end].join('\n')
+  expect(lint(reply)).toEqual([])
+  for (const streaming of [true, false]) expect(replyBlocks(reply, streaming)).toEqual([intro, example, end])
 })

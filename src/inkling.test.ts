@@ -1,7 +1,7 @@
 import { filters } from './server/people'
 import { test, expect } from 'bun:test'
 import { citationStream } from './server/citations'
-import { fromMemory, requestedView, sourceRequest } from './server/guidance'
+import { fromMemory, requestedView, sourceRequest, textOnly } from './server/guidance'
 import { codeSubjects, explicitFilters, typeSearch } from './server/views'
 import { openQuery } from './server/research'
 import { costMeter } from './server/guards'
@@ -95,4 +95,19 @@ test('a bare code after a twin request includes modality and never inherits an a
   expect(typeSearch([...history, { role: 'user', content: 'ff ni/te bp/c(s)' }])).toEqual(query)
   expect(typeSearch([...history, { role: 'user', content: 'ff ni/te bp/c(s) #3' }])).toEqual({ ...query, social: 3 })
   expect(typeSearch([{ role: 'user', content: 'ff ni/te bp/c(s)' }])).toBeUndefined()
+})
+
+test('Animal order illustrations can be written directly without forcing a data lookup', () => {
+  expect(requestedView('Show the extroversion spectrum for PBCS')).toBeUndefined()
+  expect(requestedView('Show me all Animal stacks from introverted to extroverted')).toBeUndefined()
+  expect(requestedView('Show the extroversion spectrum for FF Ni/Te BPCS')).toBe('spectrum')
+  expect(requestedView('Show the distribution of OPS Animal stacks')).toBe('analytics')
+})
+
+test('text-only questions can still look up facts without a gallery', () => {
+  expect(textOnly('Show me INTJs, no cards or images. Just tell me how many.')).toBe(true)
+  expect(textOnly('Only the count please')).toBe(true)
+  expect(textOnly('Show the type diagram without cards')).toBe(false)
+  expect(textOnly('Show both axes with no text')).toBe(false)
+  expect(textOnly('Show me a chart of types with no people')).toBe(false)
 })

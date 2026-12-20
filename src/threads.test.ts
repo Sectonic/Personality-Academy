@@ -166,7 +166,7 @@ test('live titles apply only to their original thread and respect a manual renam
   const firstTurns: boolean[] = []
   const streams: ReadableStreamDefaultController<string>[] = []
   globalThis.fetch = (async (url, options) => {
-    if (url === '/api/usage') return Response.json({ used: 0, limit: 30, resetAt: '2099-01-01' })
+    if (url === '/api/usage') return Response.json({ used: 0, limit: 50, resetAt: '2099-01-01' })
     firstTurns.push(JSON.parse(String(options?.body)).firstTurn)
     const body = new ReadableStream<string>({
       start(c) {
@@ -225,7 +225,7 @@ test('reload restores a saved conversation without sending anything, and the nex
   let posted: unknown
   globalThis.fetch = (async (url, init) => {
     requests.push(String(url))
-    if (url === '/api/usage') return Response.json({ used: 2, limit: 30, resetAt: '2099-01-01' })
+    if (url === '/api/usage') return Response.json({ used: 2, limit: 50, resetAt: '2099-01-01' })
     if (url === '/api/threads') return Response.json({ threads: [{ id, pinned: true, title: saved.title, activity: '1' }] })
     if (url === '/api/threads?thread=' + id) return Response.json({ messages: saved.messages.map((m) => ({ ...m, seq: 0 })) })
     posted = JSON.parse(String(init?.body))
@@ -354,7 +354,7 @@ test('streamed visuals accumulate in a single turn and are carried into the next
     { done: true },
   ]
   globalThis.fetch = (async (url) => url === '/api/usage'
-    ? Response.json({ used: 0, limit: 30, resetAt: '2099-01-01' })
+    ? Response.json({ used: 0, limit: 50, resetAt: '2099-01-01' })
     : new Response(events.map((e) => JSON.stringify(e) + '\n').join(''))) as typeof fetch
   try {
     const store = createChat({ live: true, persist: false })
@@ -420,7 +420,7 @@ test('a blocked request reports the applicable limit and the server reset time',
   const resetAt = '2099-02-01T00:00:00.000Z'
   try {
     for (const networkBlocked of [true, false]) {
-      const usage = { used: networkBlocked ? 3 : 30, limit: 30, networkBlocked, resetAt, mode: 'gemini' }
+      const usage = { used: networkBlocked ? 3 : 50, limit: 50, networkBlocked, resetAt, mode: 'gemini' }
       globalThis.fetch = (async (url) =>
         Response.json(usage, { status: url === '/api/usage' ? 200 : 429 })) as typeof fetch
       const store = createChat({ live: true, persist: false })
@@ -447,7 +447,7 @@ test('expired chat session renews once and keeps the same run', async () => {
     globalThis.fetch = (async (url, options) => {
       if (url === '/api/usage') {
         refreshes++
-        return Response.json({ used: 0, limit: 30, resetAt: '2099-01-01' })
+        return Response.json({ used: 0, limit: 50, resetAt: '2099-01-01' })
       }
       runs.push(new Headers(options?.headers).get('X-PA-Run')!)
       if (runs.length === 1) return new Response(null, { status: 401 })

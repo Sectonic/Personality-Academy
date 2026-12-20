@@ -24,13 +24,13 @@ const claim = async (visitor: string) => {
 }
 const clear = () => sql`delete from ai_spend where fingerprint=${network}`
 try {
-  process.env.PA_DAILY_BUDGET_USD = '100'
-  assert.equal(dailyBudget(), 100_000_000)
-  assert.equal(dailyMessages, 3000)
+  delete process.env.PA_DAILY_BUDGET_USD
+  assert.equal(dailyBudget(), 300_000_000)
+  assert.equal(dailyMessages, 10_000)
   const [exists] = await sql`select 1 from ai_spend where day=${day}`
   assert.ok(!exists)
   for (const [count, amount] of [
-    [2999, 1],
+    [dailyMessages - 1, 1],
     [1, dailyBudget() - reserve],
   ]) {
     await sql`insert into ai_spend(run,day,visitor,fingerprint,micro_usd)
@@ -68,7 +68,7 @@ try {
     assert.equal((await rate(network + '-other', lane, visitors[4])).allowed, true)
   }
   assert.ok((await rate(network, 'history')).allowed)
-  console.log('Verified concurrent admission at 3,000 messages and $100, rollback, active slots, settlement and burst limits')
+  console.log('Verified concurrent admission at 10,000 messages and $300, rollback, active slots, settlement and burst limits')
 } finally {
   await clear()
   await sql`delete from request_rate where fingerprint in ${sql([network, network + '-other', ...visitors])}`

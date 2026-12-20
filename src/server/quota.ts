@@ -4,7 +4,7 @@ import type { Usage } from '../contracts'
 import { admit } from './guards'
 import { db } from './db'
 
-export const limit = 30
+export const limit = 50
 export function visitor(request: Request, headers: Headers) {
   headers.set('Cache-Control', 'private, no-store')
   const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)pa_visitor=([a-f0-9-]+)(?:;|$)/)?.[1]
@@ -20,7 +20,7 @@ export function visitor(request: Request, headers: Headers) {
   return id
 }
 
-export const networkLimit = 75
+export const networkLimit = limit * 2.5
 const exhausted = new Error('Limit reached')
 
 export async function usage(

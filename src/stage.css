@@ -1,0 +1,20 @@
+/* Moving between Home, a tool and a conversation. What was there recedes, quickly, and what comes
+   arrives by its own rise over it. chat.tsx says which part takes part, on the root element:
+   `below` when moving between Home and the tools, where the heading and big composer stay exactly
+   where they are and only what sits under them changes, and `stage` when Learn or a conversation arrives or
+   leaves, where the whole middle of the page changes. Everything else changes at once. The page is
+   never held still while this plays, and it does not play at all for a reader who asked for less
+   motion (chat.tsx swaps without a transition then). */
+:root[data-shift='stage'] .stage { view-transition-name: stage; }
+:root[data-shift='below'] .below { view-transition-name: below; }
+
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+/* The new content takes its own place at once. Only its look changes, never where it is. */
+::view-transition-group(below) { animation: none; }
+::view-transition-old(stage), ::view-transition-new(stage), ::view-transition-old(below), ::view-transition-new(below) { mix-blend-mode: normal; }
+::view-transition-old(stage), ::view-transition-old(below) { animation: stage-recede 200ms ease-in both; }
+::view-transition-new(stage), ::view-transition-new(below) { animation: stage-fade 200ms ease-out both; }
+
+@keyframes stage-recede { to { opacity: 0; transform: scale(0.98); } }
+@keyframes stage-fade { from { opacity: 0; } }

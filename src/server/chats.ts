@@ -1,3 +1,4 @@
+import { entryContext, type EntryContext } from '../entry'
 import { z } from 'zod'
 import type { BotMessage, Message, Thread } from '../threads'
 import type { Visual } from '../script'
@@ -32,12 +33,15 @@ export async function editThread(visitor: string, change: ThreadEdit) {
   }
 }
 
-export async function beginTurn(visitor: string, thread: string, question: string, run?: string) {
+export async function beginTurn(visitor: string, thread: string, question: string, run?: string, entry?: EntryContext) {
   const sql = db()
   const title = question.length > 34 ? question.slice(0, 33).trim() + '…' : question
   // Keep saving replies even if the application rolls out before the recall migration.
   const { id: turn, tracks_recall } = await sql.begin(async (tx) => {
-    await tx`insert into chat_thread (visitor,id,title) values (${visitor},${thread},${title}) on conflict do nothing`
+    const [created] = await tx`insert into chat_thread (visitor,id,title) values (${visitor},${thread},${title})
+      on conflict do nothing returning to_jsonb(chat_thread) ? 'entry_context' as supports_entry`
+    if (entry && created?.supports_entry)
+      await tx`update chat_thread set entry_context=${tx.json(entry)} where visitor=${visitor} and id=${thread}`
     const [row] = await tx`insert into chat_turn (visitor,thread,question,run_id,running_until)
       values (${visitor},${thread},${question},${run ?? null},case when ${!!run} then now() + interval '4 minutes' end)
       returning id, to_jsonb(chat_turn) ? 'recall_keys' as tracks_recall`
@@ -45,10 +49,10 @@ export async function beginTurn(visitor: string, thread: string, question: strin
     return row
   })
   // An explicit Stop clears the lease. A late worker cannot overwrite it.
-  return async (reply: { recallKeys?: string[]; text: string; visual?: Visual; visuals?: Visual[]; title?: string; status: 'done' | 'error' | 'stopped' }) => {
+  return async (reply: { details?: TurnDetails; recallKeys?: string[]; text: string; visual?: Visual; visuals?: Visual[]; title?: string; status: 'done' | 'error' | 'stopped' }) => {
     const payload = reply.visuals?.length ? reply.visuals : reply.visual
     return sql.begin(async (tx) => {
-      const saved = await tx`update chat_turn set answer=${reply.text}, visual=${payload ? sql.json(payload) : null},
+      const saved = await tx`update chat_turn set answer=${reply.text}, details=${reply.details ? sql.json(reply.details) : null}, visual=${payload ? sql.json(payload) : null},
         ${tracks_recall && reply.recallKeys?.length ? tx`recall_keys=${reply.recallKeys},` : tx``}
         status=${reply.status}, running_until=null where visitor=${visitor} and id=${turn}
         and (${!run} or running_until > now()) returning id`
@@ -71,23 +75,32 @@ export const historyQuery = z.union([
 
 const recentSize = 25
 const turnSize = 20
-type Summary = Pick<Thread, 'id' | 'title' | 'pinned' | 'renamed'> & { activity: string }
+type Summary = Pick<Thread, 'id' | 'title' | 'pinned' | 'renamed'> & { activity: string; lessonId?: string | null }
 export type RecentPage = { threads: Summary[]; next?: string; selected?: TurnPage }
-export type TurnPage = { messages: Message[]; before?: string }
+export type TurnPage = { entry?: EntryContext; messages: Message[]; before?: string }
 
 export async function chats(visitor: string, recent?: string, selected?: string): Promise<RecentPage> {
   const sql = db()
   const rows = await sql<Summary[]>`
-    select id,title,pinned,renamed,last_turn::text as activity from chat_thread
-    where visitor=${visitor} and not pinned and last_turn is not null
+    select id,title,pinned,renamed,last_turn::text as activity,entry_context->>'id' as "lessonId" from chat_thread
+    where visitor=${visitor} and not pinned and last_turn is not null and entry_context->>'kind' is distinct from 'lesson'
     ${recent ? sql`and last_turn < ${recent}` : sql``}
     order by last_turn desc limit ${recentSize + 1}`
   const threads = rows.slice(0, recentSize)
   const next = rows.length > recentSize ? threads.at(-1)?.activity : undefined
   if (recent) return { threads, next }
+  // Lessons live on Learn even after their last turn falls outside the Recent page.
+  // Return only the latest thread per lesson if an older session created duplicates.
   const extra = await sql<Summary[]>`
-    select id,title,pinned,renamed,last_turn::text as activity from chat_thread
-    where visitor=${visitor} and last_turn is not null and (pinned or id=${selected ?? null}::uuid)
+    select id,title,pinned,renamed,last_turn::text as activity,entry_context->>'id' as "lessonId" from chat_thread
+    where visitor=${visitor} and last_turn is not null and (
+      (pinned and entry_context->>'kind' is distinct from 'lesson') or id=${selected ?? null}::uuid
+      or id in (
+        select distinct on (entry_context->>'id') id from chat_thread
+        where visitor=${visitor} and last_turn is not null and entry_context->>'kind'='lesson'
+        order by entry_context->>'id',last_turn desc
+      )
+    )
     order by last_turn desc`
   const include = selected && extra.some((t) => t.id === selected)
   return {
@@ -97,7 +110,8 @@ export async function chats(visitor: string, recent?: string, selected?: string)
   }
 }
 
-type Row = { id: string; run: string | null; question: string; answer: string; visual: Visual | Visual[] | null; status: BotMessage['status'] }
+type TurnDetails = { steps?: string[]; covered?: number[] }
+type Row = { details?: TurnDetails | null; id: string; run: string | null; question: string; answer: string; visual: Visual | Visual[] | null; status: BotMessage['status'] }
 
 export function botRow(row: Row): BotMessage {
   const visuals = Array.isArray(row.visual) ? row.visual : row.visual ? [row.visual] : []
@@ -106,13 +120,14 @@ export function botRow(row: Row): BotMessage {
   }
   return {
     id: 'r' + row.id, seq: 0, role: 'bot', text: row.answer, status: row.status,
+    ...row.details,
     ...(row.run && { run: row.run }),
     ...(Array.isArray(row.visual) ? { visuals } : { visual: row.visual ?? undefined }),
   }
 }
 
 function turnFields() {
-  return db()`m.id::text as id,m.question,m.answer,m.visual,m.run_id as run,
+  return db()`m.id::text as id,m.question,m.answer,m.visual,m.details,m.run_id as run,
     case when m.running_until>now() then 'thinking' else m.status end as status`
 }
 
@@ -138,5 +153,9 @@ export async function turns(visitor: string, thread: string, before?: string): P
       botRow(row),
     )
   }
-  return { messages, before: rows.length > turnSize ? rows[turnSize - 1].id : undefined }
+  const [origin] = !before && rows.length
+    ? await sql`select to_jsonb(t)->'entry_context' as entry from chat_thread t where visitor=${visitor} and id=${thread}`
+    : []
+  const entry = entryContext.safeParse(origin?.entry).data
+  return { ...(entry && { entry }), messages, before: rows.length > turnSize ? rows[turnSize - 1].id : undefined }
 }

@@ -42,7 +42,7 @@ async function fetchPage(query: Search, offset: number): Promise<Page> {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 const PAGE_LINK =
-  'grid h-11 min-w-10 place-items-center rounded-full px-1 text-sm/5 font-semibold text-mist tabular-nums transition-[background-color,color,box-shadow] duration-150 hover:bg-sky/12 hover:text-ice data-current:bg-sky/18 data-current:text-ice data-current:inset-ring data-current:inset-ring-sky/40 data-disabled:pointer-events-none data-disabled:opacity-35 @[560px]:min-w-11'
+  'grid h-11 min-w-11 place-items-center rounded-full px-1 text-sm/5 font-semibold text-mist tabular-nums transition-[background-color,color,box-shadow] duration-150 hover:bg-sky/12 hover:text-ice data-current:bg-sky/18 data-current:text-ice data-current:inset-ring data-current:inset-ring-sky/40 data-disabled:pointer-events-none data-disabled:opacity-35'
 
 // The people a search found, set straight into the conversation: one line saying which filters were
 // used and how many matched, then four cards. There is no box around them and nothing scrolls inside:
@@ -207,7 +207,7 @@ export function ResultsCard({ id, page: found }: { id: string; page: Page }) {
           </p>
           {expanded && pageCount > 1 && (
             <Pagination aria-label={`Pages of ${filters || 'results'}`} pageCount={pageCount} page={pending ?? view.page} onPageChange={(n) => void go(n)} siblings={roomy ? 1 : 0} className="ml-auto transition-opacity duration-300 starting:opacity-0">
-              <PaginationList className="flex items-center gap-0.5">
+              <PaginationList className="flex items-center @[300px]:gap-0.5">
                 {({ items }) => (
                   <>
                     <PaginationItem>
@@ -216,7 +216,7 @@ export function ResultsCard({ id, page: found }: { id: string; page: Page }) {
                       </PaginationPrevious>
                     </PaginationItem>
                     {items.map((item) => (
-                      <PaginationItem key={item}>{typeof item === 'number' ? <PaginationLink page={item} aria-label={`Page ${item}`} className={PAGE_LINK} /> : <PaginationEllipsis className="grid h-11 w-5 place-items-center text-haze" />}</PaginationItem>
+                      <PaginationItem key={item}>{typeof item === 'number' ? <PaginationLink page={item} aria-label={`Page ${item}`} className={PAGE_LINK} /> : <PaginationEllipsis className="grid h-11 w-3 @[300px]:w-5 place-items-center text-haze" />}</PaginationItem>
                     ))}
                     <PaginationItem>
                       <PaginationNext aria-label="Next page" className={PAGE_LINK}>
@@ -255,25 +255,30 @@ const COLUMNS = ['', '', TWO, THREE, TWO, THREE, THREE]
 // The one type view. Each subject is a person with their type, a type with nobody attached, or an
 // Animal order on its own, in any mix, up to six. One subject gets the full treatment: for a person,
 // who they are above the diagram and stack with their links below; for a type, the diagram and stack;
-// for an order, only the stack. Several are each a card of their own, with space between and nothing
-// around them, in rows of two or three. On a phone they are one to a row, with who it is on the left
+// for an order, only the stack. A type or an order with nobody attached sits straight in the
+// conversation, alone or among several. Only a person, who can be pressed, is on a card. Several
+// have space between and nothing around them, in rows of two or three. On a phone they are one to a row, with who it is on the left
 // and the diagram on the right. Nothing scrolls sideways and no name or code is cut short.
 export function Types({ sides: all }: { sides: readonly Side[] }) {
   const [open, dialog] = useProfile()
   const sides = all.slice(0, 6)
   const [only] = sides
   if (!only) return null
-  if (sides.length > 1)
+  if (sides.length > 1) {
+    // Beside a person's card, a bare subject keeps the card's inset so labels and diagrams still line up.
+    // With no cards at all, wider gaps do the grouping instead.
+    const mixed = sides.some((side) => 'person' in side)
     return (
       <div className="@container/types">
-        <div className={`grid gap-3 ${COLUMNS[sides.length]}`}>
+        <div className={`grid ${mixed ? 'gap-3' : 'gap-x-6 gap-y-7'} ${COLUMNS[sides.length]}`}>
           {sides.map((side, i) => (
-            <SubjectCard key={i} side={side} onOpen={open} />
+            <SubjectCard key={i} side={side} inset={mixed} onOpen={open} />
           ))}
         </div>
         {dialog}
       </div>
     )
+  }
   if ('order' in only)
     return (
       <figure className="grid w-full max-w-[260px] gap-2.5">
@@ -282,11 +287,7 @@ export function Types({ sides: all }: { sides: readonly Side[] }) {
       </figure>
     )
   if ('type' in only)
-    return (
-      <div className={PANEL}>
-        <TypeCard type={only.type} />
-      </div>
-    )
+    return <TypeCard type={only.type} />
   const { person } = only
   return (
     <div className={`${PANEL} @container grid gap-5`}>
@@ -315,15 +316,15 @@ export function Types({ sides: all }: { sides: readonly Side[] }) {
 const SUBJECT_ID = 'flex-wrap gap-y-1 !whitespace-normal [&>span:first-child]:whitespace-normal @[170px]/subject:text-[13px]'
 const WIDE = '@[420px]/types:justify-items-center @[420px]/types:text-center'
 
-// One subject among several, on a card of its own. A person is their photo, name and identifier, and
+// One subject among several. A person is on a card of their own. A type or an order has no card. A person is their photo, name and identifier, and
 // pressing them opens their profile. A type is its identifier. An order is its code. Under or beside
 // that: the diagram, or the stack for an order. Cards in a row share their two rows, so every
 // diagram starts at the same height whatever sits above it.
-function SubjectCard({ side, onOpen }: { side: Side; onOpen: (person: Shown) => void }) {
+function SubjectCard({ side, inset, onOpen }: { side: Side; inset: boolean; onOpen: (person: Shown) => void }) {
   const person = 'person' in side ? side.person : null
   const type = person ? person.type : 'type' in side ? side.type : null
   return (
-    <div className={`surface-panel grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-3 rounded-3xl p-3.5 @[420px]/types:row-span-2 @[420px]/types:grid-cols-1 @[420px]/types:grid-rows-subgrid @[420px]/types:gap-2.5 @[420px]/types:p-[18px] ${WIDE}`}>
+    <div className={`${person ? 'surface-panel rounded-3xl' : ''} ${inset ? 'p-3.5 @[420px]/types:p-[18px]' : ''} grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-3 @[420px]/types:row-span-2 @[420px]/types:grid-cols-1 @[420px]/types:grid-rows-subgrid @[420px]/types:gap-2.5 ${WIDE}`}>
       {/* The header is the container its text sizes by. The card cannot be: a container cannot share rows with its neighbours. */}
       <div className={`@container/subject grid w-full min-w-0 justify-items-start @[420px]/types:self-end ${WIDE}`}>
         {person ? (

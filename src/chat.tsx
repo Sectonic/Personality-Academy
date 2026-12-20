@@ -1,6 +1,7 @@
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
+import { flushSync } from 'react-dom'
+import { Link, useSearch } from '@tanstack/react-router'
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/react/alert-dialog'
 import { Button } from '@ui-sdk/react/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/react/dialog'
@@ -10,27 +11,39 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/react/meter'
 
 import { Analytics } from './analytics'
+import { ChartWorkspace } from './ChartWorkspace'
 import { DISCORD } from './community'
+import type { EntryContext } from './entry'
+import { HERO, PLACES, PlaceIcon } from './home'
 import { Composer } from './composer'
 import { replyBlocks } from './inline'
 import { Markdown } from './markdown'
 import { ResultsCard, Types } from './agent'
 import type { Usage } from './contracts'
-import { AnimalStack, Portrait, Spectra, Spectrum, TypeCard, TypingExercise } from './diagrams'
-import { EXAMPLE, PEOPLE } from './ops'
+import { AnimalStack, Spectra, Spectrum, TypingExercise } from './diagrams'
+import { EXAMPLE } from './ops'
 import { PeopleGallery } from './people'
 import { fromFeatured, fromRecord, sideOf } from './profile'
+import { SearchWorkspace } from './search'
 import { WebSourcesCard } from './sources'
-import { ShareButton } from './share'
-import { StarterPills } from './starters'
+import { AnalyticsWorkspace } from './overview'
+import { ShareButton } from './ShareButton'
+import { HomeCards } from './HomeCards'
+import { LearningPath } from './LearningPath'
+import { LessonHeader } from './LessonHeader'
+import { LessonPreview } from './LessonPreview'
+import { Activity, WorkspaceAttachment } from './ChatDetails'
+import { findLesson } from './lessons'
+import { chapters } from './curriculum'
+import { useLearning } from './useLearning'
 import type { Visual } from './script'
 import { UNTITLED, chat } from './threads'
-import { useChatState } from './useChatState'
+import { useChatState, useChatView } from './useChatState'
+import type { View } from './useChatState'
 import type { ChatState, Message, Thread } from './threads'
 import { Brand, Expanded, Icon, SheetHandle, button, calm, sheet, sheetNow } from './ui'
 import type { Expansion } from './ui'
 
-const PANEL = 'surface-panel rounded-3xl p-[18px] md:rounded-[28px] md:p-6'
 const MODAL = `${sheet} grid gap-4 bg-raised p-[26px] text-ice shadow-[0_40px_100px_rgb(0_0_0/0.6)] inset-ring inset-ring-sky/30 backdrop:bg-scrim card:fixed card:inset-0 card:m-auto card:h-fit card:w-[min(420px,calc(100%-40px))] card:rounded-[28px] card:transition-[opacity,scale] card:duration-240 card:ease-strong card:data-ending-style:scale-95 card:data-ending-style:opacity-0 card:data-starting-style:scale-95 card:data-starting-style:opacity-0 sheet:overflow-y-auto sheet:pt-3 sheet:pb-[max(26px,env(safe-area-inset-bottom))]`
 const MENU_ITEM = 'flex min-h-11 w-full cursor-default items-center gap-3 rounded-xl px-3 text-[15px]/5 font-medium outline-none data-highlighted:bg-sky/15'
 
@@ -135,10 +148,12 @@ function ThreadMenu({ thread, label, className, onPick, children }: { thread: Th
         sideOffset={6}
         className="z-50 min-w-[190px] origin-(--transform-origin) rounded-[18px] bg-popover p-1.5 shadow-[0_24px_60px_rgb(0_0_0/0.55)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
       >
-        <MenuItem value="pin" className={MENU_ITEM}>
-          <Icon name={thread.pinned ? 'unpin' : 'pin'} className="size-5 text-mist" />
-          {thread.pinned ? 'Unpin' : 'Pin'}
-        </MenuItem>
+        {!thread.lessonId && thread.entry?.kind !== 'lesson' && (
+          <MenuItem value="pin" className={MENU_ITEM}>
+            <Icon name={thread.pinned ? 'unpin' : 'pin'} className="size-5 text-mist" />
+            {thread.pinned ? 'Unpin' : 'Pin'}
+          </MenuItem>
+        )}
         <MenuItem value="rename" className={MENU_ITEM}>
           <Icon name="edit" className="size-5 text-mist" />
           Rename
@@ -180,10 +195,11 @@ export function UsageMeter({ usage }: { usage: Usage }) {
 }
 
 // `bare` leaves out the logo, for the sheet on a phone, where the page's own header is still in view.
-function Sidebar({ state, onOpen, onNew, onPick, bare = false }: { state: ChatState; onOpen: (id: string) => void; onNew: () => void; onPick: (kind: Target['kind'], thread: Thread) => void; bare?: boolean }) {
+function Sidebar({ state, onOpen, onGo, onPick, bare = false }: { state: ChatState; onOpen: (id: string) => void; onGo: (view: View) => void; onPick: (kind: Target['kind'], thread: Thread) => void; bare?: boolean }) {
+  const conversations = state.threads.filter(t => !t.lessonId && t.entry?.kind !== 'lesson')
   const groups = [
-    ['Pinned', state.threads.filter((t) => t.pinned)],
-    ['Recent', state.threads.filter((t) => !t.pinned)],
+    ['Pinned', conversations.filter((t) => t.pinned)],
+    ['Recent', conversations.filter((t) => !t.pinned)],
   ] as const
   const { moreRecent, loadingRecent, recentError } = state
   const more = useReach(!!moreRecent && !loadingRecent && !recentError, () => void chat.loadRecent(), [state.threads.length])
@@ -194,11 +210,22 @@ function Sidebar({ state, onOpen, onNew, onPick, bare = false }: { state: ChatSt
           <Brand className="text-base/6" />
         </Link>
       )}
-      <Button onClick={onNew} className={`${button.ghost} mb-2.5 w-full justify-start !px-3.5`}>
-        <Icon name="plus" />
-        New chat
-      </Button>
-      {/* The list is what scrolls. The logo, New chat and today's count stay where they are. */}
+      {/* Home, Learn and the three tools. Home is also where a new chat starts. */}
+      <nav aria-label="Places" className="mb-1.5 grid gap-0.5">
+        {PLACES.map((place) => (
+          <Link
+            key={place.view}
+            to={place.to}
+            activeOptions={{ exact: true }}
+            onClick={() => onGo(place.view)}
+            className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px]/5 font-semibold text-mist -outline-offset-2 transition-[background-color,color,scale] duration-150 ease-strong hover:bg-sky/8 hover:text-ice active:scale-98 data-[status=active]:bg-sky/15 data-[status=active]:text-ice"
+          >
+            <PlaceIcon view={place.view} />
+            {place.label}
+          </Link>
+        ))}
+      </nav>
+      {/* The list is what scrolls. The logo, the places and today's count stay where they are. */}
       <nav aria-label="Chats" data-scroller="" className="relative -mx-1 grid min-h-0 flex-1 content-start gap-1 overflow-y-auto overscroll-contain px-1 [overflow-anchor:none] [scrollbar-width:thin]">
         {loadingRecent && state.threads.length === 0 && <ListSkeleton />}
         {groups.map(
@@ -289,15 +316,7 @@ function VisualView({ id, visual, readOnly = false }: { id: string; visual: Visu
     case 'type':
       return (
         <>
-          <div className={`${PANEL} grid gap-5`}>
-            {visual.of !== 'example' && (
-              <p className="flex items-center gap-3 text-xl/[1.3] font-bold tracking-[-0.02em]">
-                <Portrait id={visual.of} className="size-12 rounded-full" />
-                {PEOPLE[visual.of].name}
-              </p>
-            )}
-            <TypeCard type={visual.of === 'example' ? EXAMPLE : PEOPLE[visual.of]} />
-          </div>
+          <Types sides={[visual.of === 'example' ? { type: EXAMPLE } : { person: fromFeatured(visual.of) }]} />
           {/* Asking a follow-up belongs to whoever owns the chat. Someone reading a copy is not offered it. */}
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
@@ -316,11 +335,7 @@ function VisualView({ id, visual, readOnly = false }: { id: string; visual: Visu
     case 'compare':
       return <Types sides={[{ person: fromFeatured(visual.a) }, { person: fromFeatured(visual.b) }]} />
     case 'spectrum':
-      return (
-        <div className={PANEL}>
-          <Spectrum initial={visual.order} />
-        </div>
-      )
+      return <Spectrum initial={visual.order} />
     case 'people':
       return <PeopleGallery />
     case 'case':
@@ -450,7 +465,7 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
     )
   return (
     <div className={`grid min-w-0 gap-4 ${enter}`}>
-      {status === 'thinking' && !message.text && <Dots label="Thinking" className="py-2.5" />}
+      {((streaming && !message.text) || !!message.steps?.length) && <Activity steps={message.steps ?? []} busy={streaming} />}
       {status === 'limit' && !message.text && <p className="text-[16.5px]/7">You’ve reached your message limit for today.</p>}
       {blocks.flatMap((block, n) => [block.trim() && <Markdown key={`words${n}`} text={block} live={fresh} streaming={streaming && n === blocks.length - 1} />, n < blocks.length - 1 && card(n)])}
       {visuals.slice(blocks.length - 1).map((_, n) => card(blocks.length - 1 + n))}
@@ -496,13 +511,40 @@ function since(state: ChatState): number {
 // moving to another chat and back.
 const openIn = new Map<string, string>()
 
+// Only the local design review links load the prototypes.
+const PathSwitch = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathSwitch }))) : null
+const PathExample = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathExample }))) : null
+
 export function Chat() {
+  const { path } = useSearch({ from: '/app' })
   const state = useChatState()
-  const thread = state.threads.find((t) => t.id === state.activeId)
-  const title = thread?.title || UNTITLED
+  const view = useChatView()
+  // What the middle of the page shows: a conversation once one is selected, otherwise Home or a tool.
+  // `stage` is what is on screen. It follows `goal` through a view transition, so what was there
+  // recedes as what comes arrives, whether the change came from a link, a first question or the
+  // browser's Back button. Moving from one conversation to another is not a change of stage.
+  const goal: View | 'thread' = state.activeId ? 'thread' : view
+  const [stage, setStage] = useState(goal)
+  const aim = useRef(goal)
+  useLayoutEffect(() => {
+    aim.current = goal
+    if (stage === goal) return
+    if (calm() || !('startViewTransition' in document)) return setStage(goal)
+    // Between Home and the tools only what sits under the big composer changes. Learn or a conversation
+    // arriving or leaving changes the whole middle of the page. stage.css reads this.
+    document.documentElement.dataset.shift = stage !== 'thread' && goal !== 'thread' && stage !== 'learn' && goal !== 'learn' ? 'below' : 'stage'
+    document.startViewTransition(() => flushSync(() => setStage(aim.current)))
+  }, [goal])
+  const active = state.threads.find((t) => t.id === state.activeId)
+  // A conversation chosen while a tool is still on screen is not drawn until the stage is its own.
+  const thread = stage === 'thread' ? active : undefined
+  const lessonId = thread?.entry?.kind === 'lesson' ? thread.entry.id : thread?.lessonId ?? undefined
+  const { progress, lastLesson } = useLearning(state.threads, lessonId)
+  const chapter = lessonId ? chapters.findIndex(c => c.lessons.some(l => l.id === lessonId)) : -1
+  const title = chapter >= 0 && !thread?.renamed ? `Chapter ${chapter + 1}` : thread?.title || UNTITLED
   // A chat was chosen, by its address or from the list, and it has not been read back yet. That is
   // waiting, or a failure to say so about. It is never shown as a blank chat.
-  const awaited = !!state.activeId && !thread && (!!state.loadingRecent || !!state.recentError)
+  const awaited = stage === 'thread' && !!state.activeId && !active && (!!state.loadingRecent || !!state.recentError)
   const [, redraw] = useState(0)
   const threadId = thread?.id
   const owner = (threadId && openIn.get(threadId)) || null
@@ -651,6 +693,10 @@ export function Chat() {
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
   }, [thread?.id, thread?.messages])
+  // Home and the tools open at their top, wherever the place before them had been scrolled to.
+  useLayoutEffect(() => {
+    if (stage !== 'thread') scroller.current!.scrollTop = 0
+  }, [stage])
   // Scrolling up to the first turn on screen brings the turns before it, one page at a time.
   const { before, loading, historyError, unloaded } = thread ?? {}
   const older = useReach(!!thread && !!before && !loading && !historyError && !unloaded, () => void chat.loadOlder(thread!.id), [thread?.id, thread?.messages.length], '240px 0px 0px 0px')
@@ -659,35 +705,56 @@ export function Chat() {
     gliding.current = 0
   }
 
+  // Where the cursor should go once that stage is on screen: the composer of Home, of a tool,
+  // or of the conversation a first question has just started.
+  const focusOn = useRef<typeof stage | null>(null)
+  // What the tool on screen last said it is showing. Each tool reports on mount and on every change,
+  // and its kind is its own name, so a report left by another tool is never sent from this one.
+  const shown = useRef<EntryContext | null>(null)
+  const onContext = useCallback((entry: EntryContext) => void (shown.current = entry), [])
   const send = (text: string) => {
-    follow.current = 'asked'
-    sent.current = !thread
-    return chat.send(text)
+    // A question can beat the first overview request. Preserve its origin without inventing figures.
+    const entry: EntryContext | undefined = shown.current?.kind === stage ? shown.current
+      : stage === 'analytics' ? { kind: 'analytics', charts: [] } : undefined
+    const taken = thread ? chat.send(text) : chat.send(text, null, entry)
+    if (taken) follow.current = 'asked'
+    if (taken && !thread) focusOn.current = 'thread'
+    return taken
   }
   const openThread = (id: string) => {
     follow.current = null
     chat.open(id)
     setDrawer(false)
   }
-  // New chat shows the blank state, empties the composer and puts the cursor in it. Nothing is created
-  // until the first message is sent.
-  const [draft, setDraft] = useState(0)
-  const newChat = () => {
-    follow.current = null
-    chat.newThread()
-    setDrawer(false)
-    setDraft((n) => n + 1)
+  const [preview, setPreview] = useState<string>()
+  useEffect(() => setPreview(undefined), [goal, threadId])
+  const openLesson = (id: string) => {
+    setPreview(undefined)
+    const lesson = findLesson(id)
+    if (!lesson) return
+    const prior = state.threads.find(t => (t.entry?.kind === 'lesson' && t.entry.id === id) || t.lessonId === id)
+    if (prior) return openThread(prior.id)
+    if (chat.send('Start the lesson “' + lesson.title + '”.', null, { kind: 'lesson', id, covered: progress[id] ?? [] })) {
+      follow.current = 'asked'
+    }
   }
+  // Home shows the blank state, empties the composer and puts the cursor in it. Nothing is created
+  // until the first message is sent. A tool is simply opened and the cursor stays where the
+  // visitor put it, so the examples in the field keep turning. The link itself changes the address.
+  const [draft, setDraft] = useState(0)
+  const go = (to: View) => {
+    follow.current = null
+    setDrawer(false)
+    focusOn.current = to === 'home' ? to : null
+    if (to === 'home') setDraft((n) => n + 1)
+  }
+  // Sending the first message swaps the tool or the big composer for the compact one at the foot.
+  // Keep the cursor in it. Opening an old thread from the list does not take focus.
   useEffect(() => {
-    if (draft) foot.current?.querySelector('textarea')?.focus()
-  }, [draft])
-  // Sending the first message swaps the big composer for the compact one at the foot. Keep the cursor
-  // in it. Opening an old thread from the list does not take focus.
-  const sent = useRef(false)
-  useEffect(() => {
-    if (sent.current && state.activeId) foot.current?.querySelector('textarea')?.focus()
-    sent.current = false
-  }, [state.activeId])
+    if (focusOn.current !== stage) return
+    focusOn.current = null
+    foot.current?.querySelector('textarea')?.focus()
+  }, [stage, draft])
   // Arriving from the landing page with a question already asked: the cursor waits in the composer for
   // the follow-up. Not on touch screens, where it would raise the keyboard over the reply.
   useEffect(() => {
@@ -697,17 +764,19 @@ export function Chat() {
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  const sidebar = <Sidebar state={state} onOpen={openThread} onNew={newChat} onPick={pick} />
+  const input = thread && (
+    <Composer variant="inline" label="Message" placeholder="Ask a follow-up" busy={thread.busy} onStop={() => chat.stop()} onSend={send} />
+  )
+  const sidebar = <Sidebar state={state} onOpen={openThread} onGo={go} onPick={pick} />
 
   return (
     <div ref={shell} className="relative grid h-[var(--seen,100dvh)] grid-cols-[minmax(0,1fr)] overflow-hidden bg-abyss pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:grid-cols-[252px_minmax(0,1fr)]">
       <aside className="hidden min-h-0 flex-col gap-1 overflow-hidden px-2.5 py-3.5 md:flex">{sidebar}</aside>
 
-      {/* On a phone the chats rise from the foot of the screen, like every other dialog there: New chat,
-          the pinned and recent chats with their menus, and today's count. It is never taller than four
-          fifths of the screen, so the chat behind it stays in view above. A long list scrolls inside it. */}
+      {/* On a phone the chats rise from the foot of the screen, like every other dialog there: Home, the tools,
+          the pinned and recent chats with their menus, and today's count. The list scrolls inside the sheet. */}
       <Dialog presentation="sheet" open={drawer} onOpenChange={setDrawer}>
-        <DialogContent className={`${sheet} flex flex-col gap-1 overflow-hidden bg-abyss px-2.5 pt-2.5 text-ice shadow-[0_-30px_80px_rgb(0_0_0/0.55)] inset-ring inset-ring-sky/25 backdrop:bg-scrim sheet:!max-h-[min(80dvh,calc(100dvh-12px-env(safe-area-inset-top)))] sheet:pb-[max(0.875rem,env(safe-area-inset-bottom))]`}>
+        <DialogContent className={`${sheet} flex flex-col gap-1 overflow-hidden bg-abyss px-2.5 pt-2.5 text-ice shadow-[0_-30px_80px_rgb(0_0_0/0.55)] inset-ring inset-ring-sky/25 backdrop:bg-scrim sheet:h-[92dvh] sheet:pb-[max(0.875rem,env(safe-area-inset-bottom))]`}>
           <SheetHandle />
           {/* The title, with a way out on its right that anyone can see and reach. */}
           <div className="flex min-h-11 items-center justify-between pl-3">
@@ -716,47 +785,53 @@ export function Chat() {
               <Icon name="close" />
             </DialogClose>
           </div>
-          <Sidebar state={state} onOpen={openThread} onNew={newChat} onPick={pick} bare />
+          <Sidebar state={state} onOpen={openThread} onGo={go} onPick={pick} bare />
         </DialogContent>
       </Dialog>
 
       <main className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-night bg-[radial-gradient(120%_60%_at_50%_0,rgb(43_85_200/0.28),transparent_70%)] md:my-2 md:mr-2 md:rounded-[22px]">
-        <div className="flex min-h-[60px] items-center gap-1 px-2.5">
-          <Button aria-label="Open chats" data-open-chats="" onClick={() => setDrawer(true)} className={`${button.bare} md:hidden`}>
-            <Icon name="menu" />
-          </Button>
-          <h1 className="flex min-w-0 flex-1 justify-center md:justify-start">
-            {thread ? (
-              <ThreadMenu
-                thread={thread}
-                label={`Chat options, ${title}`}
-                onPick={pick}
-                className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[14px] px-3 text-[15.5px]/[22px] font-semibold text-ice transition-colors duration-150 hover:bg-sky/8 data-open:bg-sky/8"
-              >
-                <Title id={thread.id} text={title} />
-                <Icon name="chevron" className="size-4 text-haze" />
-              </ThreadMenu>
-            ) : awaited ? (
-              <span role="status" aria-label="Loading this chat" className="flex h-11 items-center px-3">
-                <i className={`h-4 w-44 ${BONE}`} />
-              </span>
+        {/* Learn has its own chapter navigation. Only the mobile menu needs a hit area above the path. */}
+        <div className={stage === 'learn' ? 'pointer-events-none relative z-10 h-0' : 'min-w-0'}>
+          <div className="flex min-h-[60px] items-center gap-1 px-2.5">
+            <Button aria-label="Open chats" data-open-chats="" onClick={() => setDrawer(true)} className={`${button.bare} pointer-events-auto md:hidden ${stage === 'learn' ? 'rounded-full bg-night/75 backdrop-blur-md' : ''}`}>
+              <Icon name="menu" />
+            </Button>
+            {path && stage === 'home' && PathSwitch ? (
+              <Suspense fallback={<div className="flex-1" />}><PathSwitch selected={path} /></Suspense>
             ) : (
-              <span className="px-3 text-[15.5px]/[22px] font-semibold text-mist">{UNTITLED}</span>
+              <h1 className={stage === 'learn' ? 'sr-only' : 'flex min-w-0 flex-1 justify-center md:justify-start'}>
+                {thread ? (
+                  <ThreadMenu
+                    thread={thread}
+                    label={`Chat options, ${title}`}
+                    onPick={pick}
+                    className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[14px] px-3 text-[15.5px]/[22px] font-semibold text-ice transition-colors duration-150 hover:bg-sky/8 data-open:bg-sky/8"
+                  >
+                    <Title id={thread.id} text={title} />
+                    <Icon name="chevron" className="size-4 text-haze" />
+                  </ThreadMenu>
+                ) : awaited ? (
+                  <span role="status" aria-label="Loading this chat" className="flex h-11 items-center px-3">
+                    <i className={`h-4 w-44 ${BONE}`} />
+                  </span>
+                ) : (
+                  <span className="px-3 text-[15.5px]/[22px] font-semibold text-mist">{PLACES.find((place) => place.view === stage)?.label ?? UNTITLED}</span>
+                )}
+              </h1>
             )}
-          </h1>
-          {/* A chat with something in it can be shared. It stays private until a link is made. */}
-          {thread && thread.messages.length > 0 ? (
-            <ShareButton key={thread.id} threadId={thread.id} />
-          ) : (
-            <span aria-hidden="true" className="w-11 shrink-0 md:hidden" />
-          )}
+            {/* A chat with something in it can be shared. It stays private until a link is made. */}
+            {thread && thread.messages.length > 0 ? (
+              <ShareButton key={thread.id} threadId={thread.id} />
+            ) : (
+              <span aria-hidden="true" className="w-11 shrink-0 md:hidden" />
+            )}
+          </div>
         </div>
-
         <div
           ref={scroller}
           data-scroller=""
-          role="log"
-          aria-label="Conversation"
+          role={stage === 'thread' ? 'log' : undefined}
+          aria-label={stage === 'thread' ? 'Conversation' : undefined}
           tabIndex={0}
           onWheel={takeOver}
           onPointerDown={takeOver}
@@ -774,7 +849,7 @@ export function Chat() {
             if (!touched.current) return
             follow.current = nearEnd ? 'end' : null
           }}
-          className="relative overflow-auto overscroll-contain px-5 pt-3 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)]"
+          className={`stage relative overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : 'pt-3'}`}
         >
           {thread ? (
             <div className="mx-auto grid max-w-[720px] gap-[22px]">
@@ -795,8 +870,10 @@ export function Chat() {
                 )
               )}
               <Expanded value={expansion}>
-                {thread.messages.map((message) => (
+                {/* LessonHeader already identifies the automatic opening turn. */}
+                {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
                   <div key={message.id} data-turn={message.id} className="grid min-w-0">
+                    {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
                     <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} />
                   </div>
                 ))}
@@ -815,15 +892,39 @@ export function Chat() {
                 <ThreadSkeleton />
               )}
             </div>
+          ) : stage === 'learn' ? (
+            <LearningPath lastLesson={lastLesson} progress={progress} onLesson={setPreview} />
           ) : (
-            // A blank chat is the landing hero again: one big composer with the four starters under it.
-            <div ref={foot} className="mx-auto grid min-h-full max-w-[780px] animate-rise content-center justify-items-center gap-[18px] pb-[8vh] text-center">
-              <h2 className="type-display !text-[2.25rem] md:!text-[3rem]">What would you like to ask?</h2>
-              <div className="mt-3 grid w-full justify-items-center">
-                <Composer key={draft} variant="hero" label="Message" placeholder="Ask anything about personality" onSend={send} />
+            // Home and the tools share one heading and one big composer, which never move: the same
+            // place and the same size on each, on a phone too. Only the words of the heading, the
+            // examples in the field and what sits underneath belong to the place. A conversation on its
+            // way out leaves this empty for the one frame before Home takes it.
+            stage !== 'thread' && (
+              <div className={`grid justify-items-center pt-[clamp(0px,25dvh-180px,3.5rem)] ${stage === 'home' ? 'gap-10 md:gap-[clamp(1.75rem,10dvh-44px,3rem)]' : 'gap-7 pb-6 md:gap-8'}`}>
+                <div ref={foot} className="grid w-full max-w-[780px] animate-rise justify-items-center gap-6 text-center md:gap-7">
+                  {/* Room for two lines whatever the words, set on the lower one, so the composer never moves. */}
+                  <h2 className="type-display flex min-h-[2.12em] items-end !text-[2rem] md:!text-[2.25rem] lg:!text-[3rem]">
+                    <span key={stage} className="animate-word">
+                      {HERO[stage].title}
+                    </span>
+                  </h2>
+                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} />
+                </div>
+                <div key={stage} className="below @container w-full animate-rise">
+                  {stage === 'home' && path && PathExample ? (
+                    <Suspense fallback={null}><PathExample selected={path} onLesson={setPreview} /></Suspense>
+                  ) : stage === 'home' ? (
+                    <HomeCards onGo={go} />
+                  ) : stage === 'search' ? (
+                    <SearchWorkspace onContext={onContext} />
+                  ) : stage === 'analytics' ? (
+                    <AnalyticsWorkspace onContext={onContext} />
+                  ) : (
+                    <ChartWorkspace onContext={onContext} />
+                  )}
+                </div>
               </div>
-              <StarterPills onPick={send} />
-            </div>
+            )
           )}
         </div>
 
@@ -839,7 +940,11 @@ export function Chat() {
         {thread && (
           <div ref={foot} className="animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
-              <Composer variant="inline" label="Message" placeholder="Ask a follow-up" busy={thread.busy} onStop={() => chat.stop()} onSend={send} />
+              {lessonId ? (
+                <LessonHeader key={lessonId} id={lessonId} progress={progress} onLesson={setPreview}>
+                  {input}
+                </LessonHeader>
+              ) : input}
               <p aria-live="polite" className="type-small mt-2 min-h-5 text-center text-haze">
                 {thread.busy && 'Send another and it will wait its turn.'}
               </p>
@@ -847,6 +952,8 @@ export function Chat() {
           </div>
         )}
       </main>
+
+      {preview && <LessonPreview id={preview} progress={progress} onStart={openLesson} onClose={() => setPreview(undefined)} />}
 
       <Dialog presentation={target?.sheet ? 'sheet' : 'dialog'} open={target?.kind === 'rename' && target.open} onOpenChange={(open) => !open && closeTarget()}>
         <DialogContent className={MODAL}>

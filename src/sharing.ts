@@ -1,3 +1,4 @@
+import type { Origin } from './origin'
 import type { Message } from './threads'
 
-export type Snapshot = { title: string; messages: Message[]; createdAt: string }
+export type Snapshot = { entry?: Origin; title: string; messages: Message[]; createdAt: string }

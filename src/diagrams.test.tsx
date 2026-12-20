@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { AnimalStack, SocialMark, Spectrum, TypeCard, TypeChart, TypeId, TypingExercise } from './diagrams'
+import { AnimalStack, SocialMark, Spectra, Spectrum, TypeCard, TypeChart, TypeId, TypingExercise } from './diagrams'
 import { EXAMPLE, PEOPLE } from './ops'
 import { StarterPills } from './starters'
 import { PeopleGallery } from './people'
@@ -92,8 +92,8 @@ test('the type card is a picture with its identifier attached to the diagram: no
 test('the spectrum, comparison and typing case render on the server with named controls and no caption clutter', () => {
   const spectrum = renderToStaticMarkup(<Spectrum />)
   expect(spectrum.match(/role="radio"/g)).toHaveLength(16)
-  expect(spectrum).toContain('aria-label="CP/S(B), 4% introverted"')
-  expect(spectrum).toContain('aria-label="PB/C(S), 100% extroverted"')
+  expect(spectrum).toContain('aria-label="CP/S(B), Position 8 of 16"')
+  expect(spectrum).toContain('aria-label="PB/C(S), Position 16 of 16"')
   // One line: every marker shares the same vertical position, and no two share a horizontal one.
   const marks = (spectrum.match(/<button[^>]*>/g) ?? []).filter((tag) => tag.includes('role="radio"')).map((tag) => [tag] as const).map((m) => [m[0].match(/left:([\d.]+)%/)![1], m[0].match(/top-\[\d+px\]/)![0]])
   expect(new Set(marks.map((m) => m[1])).size).toBe(1)
@@ -135,4 +135,32 @@ test('starter portraits stay small and profiles keep their full resolution', () 
     expect(html).not.toContain(person.photo.src)
     expect(fromFeatured(person.id).photo).toBe(person.photo.src)
   }
+})
+
+test('the Type Chart strip leaves a subject that could be anywhere unlit and unnumbered, and places a narrower one', () => {
+  const pole = (bins: number[]) => ({ low: 10, high: 60, best: 200, worst: 460, total: 512, bins })
+  const all = Array.from({ length: 16 }, (_, i) => i)
+  const row = (bins: number[]) => [{ left: 'Introversion', right: 'Extroversion', points: [{ label: 'This chart', low: 10, high: 60, leftPole: pole(bins), rightPole: pole(bins) }] }]
+  const open = renderToStaticMarkup(<Spectra rows={row(all)} strip />)
+  expect(open).toContain('Extroversion')
+  expect(open).not.toContain('bg-sky shadow')
+  expect(open).not.toContain('Ranked')
+  expect(open).not.toContain('Not placed on this trait')
+  expect(open).toContain('This chart: not placed')
+  expect(open).toContain('snap-x')
+  // One surface for the whole row, and with no numbers the bars take their room.
+  expect(open.match(/surface-panel/g)).toHaveLength(1)
+  expect(open).toContain('h-[149px]')
+  expect(open).toContain('h-0 opacity-0')
+  const narrowed = renderToStaticMarkup(<Spectra rows={row([2, 3, 9])} strip />)
+  expect(narrowed.match(/bg-sky shadow/g)).toHaveLength(3)
+  expect(narrowed).toContain('10%–60%')
+  expect(narrowed).toContain('h-[85px]')
+  expect(narrowed).not.toContain('h-[149px]')
+  // Everywhere else the same full range is still drawn and wrapped as before.
+  const chat = renderToStaticMarkup(<Spectra rows={row(all)} />)
+  expect(chat.match(/bg-sky shadow/g)).toHaveLength(16)
+  expect(chat).toContain('Ranked')
+  expect(chat).toContain('flex flex-wrap gap-3')
+  expect(chat).toContain('w-[calc(50%-6px)] grid-cols-1 content-start justify-items-center rounded-[15px] px-2.5 pt-1 text-center @[386px]:w-[187px]')
 })

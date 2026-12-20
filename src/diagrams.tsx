@@ -187,30 +187,40 @@ export function TypeId({ type, size = 'md', pill = false, className = '' }: { ty
 const ROW = 'grid w-full items-center gap-2.5 rounded-full border-[1.5px] bg-origin-border bg-no-repeat pr-2 pl-2.5 text-left font-semibold'
 const ROW_RANK = ['border-transparent bg-linear-to-r from-sky/26 to-sky/10', 'border-transparent bg-linear-to-r from-sky/18 to-sky/7', 'border-transparent bg-sky/7', 'border-dashed border-sky/30 text-mist'] as const
 
+// One row of an Animal stack, the same wherever a stack is drawn: the rank badge, the Animal's name,
+// and with `detail` its modalities and two functions as coins. The row's fill steps down with rank,
+// and the last Animal is dashed, muted and in brackets. Only what is passed is shown. With no
+// `animal` the row is a subdued empty slot of the same size. A function that is not known leaves its
+// place empty, and one not known to be a Savior or a Demon is drawn plain, as neither.
+export function AnimalRow({ rank, animal, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; savior?: boolean }[] }; className?: string }) {
+  return (
+    <li className={`${ROW} ${dense ? 'min-h-[42px] text-[15px]/[1.375]' : 'min-h-[46px] text-base/[1.375]'} ${detail ? 'grid-cols-[26px_minmax(0,1fr)_30px_auto]' : 'grid-cols-[26px_minmax(0,1fr)]'} ${animal ? ROW_RANK[rank] : 'border-transparent bg-sky/5'} ${className}`}>
+      <span className={`grid size-[26px] place-items-center rounded-full bg-abyss/50 text-[12.5px]/none font-bold ${animal ? 'text-sky' : 'text-haze'}`}>{rank + 1}</span>
+      <span>{animal && (rank === 3 ? `(${ANIMALS[animal].name})` : ANIMALS[animal].name)}</span>
+      {detail && (
+        <>
+          <span className="text-center font-mono text-[13px]/5 font-medium text-mist">{detail.mods}</span>
+          <span className="flex gap-1">
+            {detail.fns.map(({ fn, savior }, i) => (
+              <span key={fn ?? i} className={`grid size-8 place-items-center rounded-full text-[12.5px]/none font-extrabold ${fn ? `${HUE[letterOf(fn)]} ${savior === undefined ? 'bg-sky/14 text-ice' : savior ? 'fn-coin' : 'fn-coin-dim'}` : ''}`}>
+                {fn}
+              </span>
+            ))}
+          </span>
+        </>
+      )}
+    </li>
+  )
+}
+
 // An Animal order: vertical, first on top, the last one dashed and in brackets. Given a whole type,
 // each row adds its modalities and its two functions as coins on the right.
 export function AnimalStack({ order, type, dense = false, className = '' }: { order: Order; type?: TypeSpec; dense?: boolean; className?: string }) {
-  const rows = type ? stackOf(type) : ([...order] as Animal[]).map((animal, rank) => ({ animal, rank: rank as Rank, mods: '', observer: undefined, decider: undefined }))
   return (
     <ol aria-label="Animal stack, first to last" className={`grid gap-2 ${className}`}>
-      {rows.map((row) => (
-        <li key={row.animal} className={`${ROW} ${dense ? 'min-h-[42px] text-[15px]/[1.375]' : 'min-h-[46px] text-base/[1.375]'} ${type ? 'grid-cols-[26px_minmax(0,1fr)_30px_auto]' : 'grid-cols-[26px_minmax(0,1fr)]'} ${ROW_RANK[row.rank]}`}>
-          <span className="grid size-[26px] place-items-center rounded-full bg-abyss/50 text-[12.5px]/none font-bold text-sky">{row.rank + 1}</span>
-          <span>{row.rank === 3 ? `(${ANIMALS[row.animal].name})` : ANIMALS[row.animal].name}</span>
-          {type && (
-            <>
-              <span className="text-center font-mono text-[13px]/5 font-medium text-mist">{row.mods}</span>
-              <span className="flex gap-1">
-                {([row.observer, row.decider] as Fn[]).map((fn) => (
-                  <span key={fn} className={`grid size-8 place-items-center rounded-full text-[12.5px]/none font-extrabold ${HUE[letterOf(fn)]} ${type.saviors.includes(fn) ? 'fn-coin' : 'fn-coin-dim'}`}>
-                    {fn}
-                  </span>
-                ))}
-              </span>
-            </>
-          )}
-        </li>
-      ))}
+      {type
+        ? stackOf(type).map((row) => <AnimalRow key={row.animal} rank={row.rank} animal={row.animal} dense={dense} detail={{ mods: row.mods, fns: [row.observer, row.decider].map((fn) => ({ fn, savior: type.saviors.includes(fn) })) }} />)
+        : ([...order] as Animal[]).map((animal, rank) => <AnimalRow key={animal} rank={rank as Rank} animal={animal} dense={dense} />)}
     </ol>
   )
 }
@@ -356,7 +366,14 @@ export function poleOf(row: Pick<SpectrumRow, 'left' | 'right'>, point: TraitPoi
 // compared at a glance. An incomplete type has no single place, so it gets no mark: its bars light
 // when it is chosen.
 // `center` sets the cards in the middle of their area instead of at its start, for the landing page.
-export function Spectra({ rows, center = false }: { rows: readonly SpectrumRow[]; center?: boolean }) {
+// `strip` is the Type Chart's own layout and leaves the others as they are. The traits share one
+// quiet surface and one row, set apart by space alone: from 640 wide they divide the width equally,
+// and their bars and type are sized to fit, so no name is cut short. Narrower than that the row
+// scrolls sideways and snaps trait by trait, with the next one showing at the edge. Each trait's
+// button brings it into view from the keyboard. There, a subject that could fall in any bar is not
+// drawn at all: no bar is lit and no numbers are given, because "anywhere" is not a place. The bars
+// then grow into the room the numbers would take, standing on the same base line.
+export function Spectra({ rows, center = false, strip = false }: { rows: readonly SpectrumRow[]; center?: boolean; strip?: boolean }) {
   const traits = rows.slice(0, 5)
   const names = [...new Set(traits.flatMap((row) => row.points.map((p) => p.label)))].slice(0, 4)
   const [focus, setFocus] = useState(0)
@@ -389,7 +406,7 @@ export function Spectra({ rows, center = false }: { rows: readonly SpectrumRow[]
       )}
       {/* Centred, the row is only as wide as two cards and the space between them, so four cards are
           always two and two and never three and one. The cards themselves are the same size as in chat. */}
-      <div className={`flex flex-wrap gap-3 ${center ? 'mx-auto w-full max-w-[386px] justify-center' : ''}`}>
+      <div className={strip ? 'surface-panel flex snap-x snap-mandatory scroll-px-3 gap-4 overflow-x-auto overscroll-x-contain rounded-[15px] px-3 py-2 [scrollbar-width:none] @[640px]:grid @[640px]:grid-cols-5 @[640px]:overflow-visible' : `flex flex-wrap gap-3 ${center ? 'mx-auto w-full max-w-[386px] justify-center' : ''}`}>
         {traits.map((row, i) => {
           const left = turned.includes(i)
           const title = left ? row.left : row.right
@@ -398,8 +415,10 @@ export function Spectra({ rows, center = false }: { rows: readonly SpectrumRow[]
             const point = row.points.find((p) => p.label === name)
             return point && poleOf(row, point, !left)
           })
-          const mine = poles[focus]
+          const anywhere = strip && poles[focus]?.bins.length === BINS
+          const mine = anywhere ? undefined : poles[focus]
           const lit = new Set(mine?.bins)
+          const [bar, gaps] = strip ? ['min-w-0 flex-1', 'gap-[3px]'] : [BAR, GAPS]
           // Subjects with one bar of their own. Ones that share a bar sit side by side under it.
           const marks = poles.flatMap((pole, key) => (pole?.bins.length === 1 ? [{ key, bin: pole.bins[0] }] : []))
           const nudge = (mark: (typeof marks)[number]) => {
@@ -407,24 +426,24 @@ export function Spectra({ rows, center = false }: { rows: readonly SpectrumRow[]
             return (sharing.indexOf(mark) - (sharing.length - 1) / 2) * 9
           }
           return (
-            <div key={i} role="group" aria-label={title} className="surface-panel grid h-[233px] w-[calc(50%-6px)] grid-cols-1 content-start justify-items-center rounded-[15px] px-2.5 pt-1 text-center @[386px]:w-[187px]">
+            <div key={i} role="group" aria-label={title} className={`relative ${strip ? '' : 'surface-panel '}grid h-[233px] ${strip ? 'w-[42%] max-w-[187px] min-w-[150px] shrink-0 snap-start @[640px]:w-auto @[640px]:max-w-none @[640px]:min-w-0' : 'w-[calc(50%-6px)]'} grid-cols-1 content-start justify-items-center rounded-[15px] ${strip ? '' : 'px-2.5'} pt-1 text-center ${strip ? '' : '@[386px]:w-[187px]'}`}>
               <Button
                 aria-label={`${title}. Show ${left ? row.right : row.left} instead`}
                 onClick={() => {
                   setTurned(left ? turned.filter((n) => n !== i) : [...turned, i])
                   setTouched(true)
                 }}
-                className="relative inline-flex h-9 max-w-full items-center gap-1 rounded-full px-1 after:absolute after:inset-x-0 after:-inset-y-1 text-[12.5px]/5 font-semibold tracking-[-0.01em] whitespace-nowrap transition-colors duration-150 hover:bg-sky/10 @[300px]:gap-1.5 @[300px]:px-2 @[300px]:text-[15px]/5 @[386px]:text-[17px]/5"
+                className={`relative inline-flex h-9 max-w-full items-center gap-1 rounded-full px-1 after:absolute after:inset-x-0 after:-inset-y-1 text-[12.5px]/5 font-semibold tracking-[-0.01em] whitespace-nowrap transition-colors duration-150 hover:bg-sky/10 ${strip ? '@[300px]:text-[14.5px]/5 @[640px]:text-[12.5px]/5 @[700px]:text-[13.5px]/5 @[760px]:text-[14.5px]/5' : '@[300px]:gap-1.5 @[300px]:px-2 @[300px]:text-[15px]/5 @[386px]:text-[17px]/5'}`}
               >
                 <span key={title} className={`truncate ${fade}`}>
                   {title}
                 </span>
                 <Icon name="swap" className="size-3.5 shrink-0 text-haze" />
               </Button>
-              <p key={`${focus}${left}`} aria-hidden="true" className={`grid h-16 w-full grid-cols-1 content-start ${fade}`}>
+              <p key={`${focus}${left}`} aria-hidden="true" className={`grid w-full grid-cols-1 content-start ${strip ? `overflow-hidden transition-[height,opacity] duration-420 ease-strong ${anywhere ? 'h-0 opacity-0' : 'h-16'}` : 'h-16'} ${fade}`}>
                 {mine?.percent ? (
                   <>
-                    <span className={`h-[38px] font-bold tracking-[-0.03em] whitespace-nowrap tabular-nums ${mine.percent.includes('–') ? 'text-[15px]/9 @[300px]:text-[20px]/9' : 'text-[27px]/9 @[386px]:text-[30px]/[38px]'}`}>{mine.percent}</span>
+                    <span className={`h-[38px] font-bold tracking-[-0.03em] whitespace-nowrap tabular-nums ${mine.percent.includes('–') ? (strip ? 'text-[15px]/9' : 'text-[15px]/9 @[300px]:text-[20px]/9') : strip ? 'text-[25px]/9' : 'text-[27px]/9 @[386px]:text-[30px]/[38px]'}`}>{mine.percent}</span>
                     {/* One line where it fits. Two are held, so a card where it wraps is the same height. */}
                     <span className="text-[10px]/[14px] text-balance text-mist tabular-nums @[300px]:text-[11px]/[14px]">
                       Ranked{' '}
@@ -434,24 +453,24 @@ export function Spectra({ rows, center = false }: { rows: readonly SpectrumRow[]
                     </span>
                   </>
                 ) : (
-                  <span className="self-center text-sm/5 font-semibold text-balance text-mist">{mine ? mine.where : 'Not placed on this trait'}</span>
+                  <span className="self-center text-sm/5 font-semibold text-balance text-mist">{strip ? '' : mine ? mine.where : 'Not placed on this trait'}</span>
                 )}
               </p>
-              <div aria-hidden="true" className="mt-1.5 w-fit">
-              <div className={`flex h-[85px] items-end ${GAPS}`}>
+              <div aria-hidden="true" className={`mt-1.5 ${strip ? 'w-full' : 'w-fit'}`}>
+              <div className={`flex ${anywhere ? 'h-[149px]' : 'h-[85px]'} items-end ${gaps}${strip ? ' transition-[height] duration-420 ease-strong' : ''}`}>
                 {Array.from({ length: BINS }, (_, bin) => (
                   <i
                     key={bin}
                     style={{ height: `${Math.max(8, (heights?.[bin] ?? 0.5) * 100)}%` }}
-                    className={`rounded-full transition-[height,background-color,box-shadow] duration-420 ease-strong ${BAR} ${lit.has(bin) ? 'bg-sky shadow-[0_0_14px_rgb(163_206_255/0.6)]' : 'bg-sky/16'}`}
+                    className={`rounded-full transition-[height,background-color,box-shadow] duration-420 ease-strong ${bar} ${lit.has(bin) ? 'bg-sky shadow-[0_0_14px_rgb(163_206_255/0.6)]' : 'bg-sky/16'}`}
                   />
                 ))}
               </div>
               {/* Always there, so a card with marks is no taller than one without. It repeats the bars' own
                   columns, so a mark is centred under its bar at every size. */}
-              <div className={`mt-0.5 flex h-3.5 ${GAPS}`}>
+              <div className={`mt-0.5 flex h-3.5 ${gaps}`}>
                 {Array.from({ length: BINS }, (_, bin) => (
-                  <span key={bin} className={`relative ${BAR}`}>
+                  <span key={bin} className={`relative ${bar}`}>
                     {names.length > 1 &&
                       marks.map(
                         (mark) =>
@@ -471,7 +490,7 @@ export function Spectra({ rows, center = false }: { rows: readonly SpectrumRow[]
               </p>
               <ul className="sr-only">
                 {names.map((name, key) => {
-                  const pole = poles[key]
+                  const pole = strip && poles[key]?.bins.length === BINS ? undefined : poles[key]
                   return <li key={key}>{pole ? `${name}: ${pole.percent ? `${pole.percent}, ranked ${pole.rank} out of ${pole.total}` : pole.where}` : `${name}: not placed`}</li>
                 })}
               </ul>

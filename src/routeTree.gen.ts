@@ -10,13 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ChatRouteImport } from './routes/chat'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
+import { Route as ApiOverviewRouteImport } from './routes/api.overview'
 import { Route as ApiPeopleRouteImport } from './routes/api.people'
 import { Route as ApiShareRouteImport } from './routes/api.share'
 import { Route as ApiThreadsRouteImport } from './routes/api.threads'
 import { Route as ApiUsageRouteImport } from './routes/api.usage'
-import { Route as ChatThreadIdRouteImport } from './routes/chat.$threadId'
+import { Route as AppThreadIdRouteImport } from './routes/app.$threadId'
+import { Route as AppAnalyticsRouteImport } from './routes/app.analytics'
+import { Route as AppChartRouteImport } from './routes/app.chart'
+import { Route as AppLearnRouteImport } from './routes/app.learn'
+import { Route as AppSearchRouteImport } from './routes/app.search'
+import { Route as ChatChar123PageChar125RouteImport } from './routes/chat.{-$page}'
 import { Route as OgImageRouteImport } from './routes/og.$image'
 import { Route as ShareShareIdRouteImport } from './routes/share.$shareId'
 
@@ -25,14 +31,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChatRoute = ChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOverviewRoute = ApiOverviewRouteImport.update({
+  id: '/api/overview',
+  path: '/api/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPeopleRoute = ApiPeopleRouteImport.update({
@@ -55,10 +66,35 @@ const ApiUsageRoute = ApiUsageRouteImport.update({
   path: '/api/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
+const AppThreadIdRoute = AppThreadIdRouteImport.update({
   id: '/$threadId',
   path: '/$threadId',
-  getParentRoute: () => ChatRoute,
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChartRoute = AppChartRouteImport.update({
+  id: '/chart',
+  path: '/chart',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLearnRoute = AppLearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => AppRoute,
+} as any)
+const ChatChar123PageChar125Route = ChatChar123PageChar125RouteImport.update({
+  id: '/chat/{-$page}',
+  path: '/chat/{-$page}',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const OgImageRoute = OgImageRouteImport.update({
   id: '/og/$image',
@@ -73,38 +109,56 @@ const ShareShareIdRoute = ShareShareIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/chat': typeof ChatRouteWithChildren
+  '/app': typeof AppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
+  '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
   '/api/usage': typeof ApiUsageRoute
-  '/chat/$threadId': typeof ChatThreadIdRoute
+  '/app/$threadId': typeof AppThreadIdRoute
+  '/app/analytics': typeof AppAnalyticsRoute
+  '/app/chart': typeof AppChartRoute
+  '/app/learn': typeof AppLearnRoute
+  '/app/search': typeof AppSearchRoute
+  '/chat/{-$page}': typeof ChatChar123PageChar125Route
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/chat': typeof ChatRouteWithChildren
+  '/app': typeof AppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
+  '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
   '/api/usage': typeof ApiUsageRoute
-  '/chat/$threadId': typeof ChatThreadIdRoute
+  '/app/$threadId': typeof AppThreadIdRoute
+  '/app/analytics': typeof AppAnalyticsRoute
+  '/app/chart': typeof AppChartRoute
+  '/app/learn': typeof AppLearnRoute
+  '/app/search': typeof AppSearchRoute
+  '/chat/{-$page}': typeof ChatChar123PageChar125Route
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/chat': typeof ChatRouteWithChildren
+  '/app': typeof AppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
+  '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
   '/api/usage': typeof ApiUsageRoute
-  '/chat/$threadId': typeof ChatThreadIdRoute
+  '/app/$threadId': typeof AppThreadIdRoute
+  '/app/analytics': typeof AppAnalyticsRoute
+  '/app/chart': typeof AppChartRoute
+  '/app/learn': typeof AppLearnRoute
+  '/app/search': typeof AppSearchRoute
+  '/chat/{-$page}': typeof ChatChar123PageChar125Route
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
 }
@@ -112,49 +166,69 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/chat'
+    | '/app'
     | '/api/chat'
+    | '/api/overview'
     | '/api/people'
     | '/api/share'
     | '/api/threads'
     | '/api/usage'
-    | '/chat/$threadId'
+    | '/app/$threadId'
+    | '/app/analytics'
+    | '/app/chart'
+    | '/app/learn'
+    | '/app/search'
+    | '/chat/{-$page}'
     | '/og/$image'
     | '/share/$shareId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/chat'
+    | '/app'
     | '/api/chat'
+    | '/api/overview'
     | '/api/people'
     | '/api/share'
     | '/api/threads'
     | '/api/usage'
-    | '/chat/$threadId'
+    | '/app/$threadId'
+    | '/app/analytics'
+    | '/app/chart'
+    | '/app/learn'
+    | '/app/search'
+    | '/chat/{-$page}'
     | '/og/$image'
     | '/share/$shareId'
   id:
     | '__root__'
     | '/'
-    | '/chat'
+    | '/app'
     | '/api/chat'
+    | '/api/overview'
     | '/api/people'
     | '/api/share'
     | '/api/threads'
     | '/api/usage'
-    | '/chat/$threadId'
+    | '/app/$threadId'
+    | '/app/analytics'
+    | '/app/chart'
+    | '/app/learn'
+    | '/app/search'
+    | '/chat/{-$page}'
     | '/og/$image'
     | '/share/$shareId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ChatRoute: typeof ChatRouteWithChildren
+  AppRoute: typeof AppRouteWithChildren
   ApiChatRoute: typeof ApiChatRoute
+  ApiOverviewRoute: typeof ApiOverviewRoute
   ApiPeopleRoute: typeof ApiPeopleRoute
   ApiShareRoute: typeof ApiShareRoute
   ApiThreadsRoute: typeof ApiThreadsRoute
   ApiUsageRoute: typeof ApiUsageRoute
+  ChatChar123PageChar125Route: typeof ChatChar123PageChar125Route
   OgImageRoute: typeof OgImageRoute
   ShareShareIdRoute: typeof ShareShareIdRoute
 }
@@ -168,11 +242,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/chat': {
-      id: '/chat'
-      path: '/chat'
-      fullPath: '/chat'
-      preLoaderRoute: typeof ChatRouteImport
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -180,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/overview': {
+      id: '/api/overview'
+      path: '/api/overview'
+      fullPath: '/api/overview'
+      preLoaderRoute: typeof ApiOverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/people': {
@@ -210,12 +291,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/chat/$threadId': {
-      id: '/chat/$threadId'
+    '/app/$threadId': {
+      id: '/app/$threadId'
       path: '/$threadId'
-      fullPath: '/chat/$threadId'
-      preLoaderRoute: typeof ChatThreadIdRouteImport
-      parentRoute: typeof ChatRoute
+      fullPath: '/app/$threadId'
+      preLoaderRoute: typeof AppThreadIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/analytics': {
+      id: '/app/analytics'
+      path: '/analytics'
+      fullPath: '/app/analytics'
+      preLoaderRoute: typeof AppAnalyticsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/chart': {
+      id: '/app/chart'
+      path: '/chart'
+      fullPath: '/app/chart'
+      preLoaderRoute: typeof AppChartRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/learn': {
+      id: '/app/learn'
+      path: '/learn'
+      fullPath: '/app/learn'
+      preLoaderRoute: typeof AppLearnRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/search': {
+      id: '/app/search'
+      path: '/search'
+      fullPath: '/app/search'
+      preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/chat/{-$page}': {
+      id: '/chat/{-$page}'
+      path: '/chat/{-$page}'
+      fullPath: '/chat/{-$page}'
+      preLoaderRoute: typeof ChatChar123PageChar125RouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/og/$image': {
       id: '/og/$image'
@@ -234,24 +350,34 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface ChatRouteChildren {
-  ChatThreadIdRoute: typeof ChatThreadIdRoute
+interface AppRouteChildren {
+  AppThreadIdRoute: typeof AppThreadIdRoute
+  AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppChartRoute: typeof AppChartRoute
+  AppLearnRoute: typeof AppLearnRoute
+  AppSearchRoute: typeof AppSearchRoute
 }
 
-const ChatRouteChildren: ChatRouteChildren = {
-  ChatThreadIdRoute: ChatThreadIdRoute,
+const AppRouteChildren: AppRouteChildren = {
+  AppThreadIdRoute: AppThreadIdRoute,
+  AppAnalyticsRoute: AppAnalyticsRoute,
+  AppChartRoute: AppChartRoute,
+  AppLearnRoute: AppLearnRoute,
+  AppSearchRoute: AppSearchRoute,
 }
 
-const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ChatRoute: ChatRouteWithChildren,
+  AppRoute: AppRouteWithChildren,
   ApiChatRoute: ApiChatRoute,
+  ApiOverviewRoute: ApiOverviewRoute,
   ApiPeopleRoute: ApiPeopleRoute,
   ApiShareRoute: ApiShareRoute,
   ApiThreadsRoute: ApiThreadsRoute,
   ApiUsageRoute: ApiUsageRoute,
+  ChatChar123PageChar125Route: ChatChar123PageChar125Route,
   OgImageRoute: OgImageRoute,
   ShareShareIdRoute: ShareShareIdRoute,
 }

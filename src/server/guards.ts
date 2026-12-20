@@ -52,11 +52,12 @@ export class AdmissionError extends Error {
 }
 
 // One reservation per full agent run including title, tools and search. Integer millionths of USD.
-export const dailyMessages = 3000
+export const dailyMessages = 10_000
+const maxDailyUsd = 300
 export const reserve = 1_500_000
-export function dailyBudget(raw = process.env.PA_DAILY_BUDGET_USD ?? '100') {
+export function dailyBudget(raw = process.env.PA_DAILY_BUDGET_USD ?? String(maxDailyUsd)) {
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(raw)) throw Error('Invalid PA_DAILY_BUDGET_USD')
-  return Math.min(100_000_000, Math.round(Number(raw) * 1_000_000))
+  return Math.min(maxDailyUsd * 1_000_000, Math.round(Number(raw) * 1_000_000))
 }
 
 export async function admit(tx: TransactionSql, run: string, visitor: string, network: string, day: string) {
