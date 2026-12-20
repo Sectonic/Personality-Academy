@@ -816,6 +816,14 @@ export function Chat() {
             </Button>
             {path && stage === 'home' && PathSwitch ? (
               <Suspense fallback={<div className="flex-1" />}><PathSwitch selected={path} /></Suspense>
+            ) : thread && lessonId ? (
+              <>
+                <h1 className="sr-only">{title}</h1>
+                <div className="flex-1" />
+                <ThreadMenu thread={thread} label={`Chat options, ${title}`} onPick={pick} className={button.bare}>
+                  <Icon name="more" />
+                </ThreadMenu>
+              </>
             ) : (
               <h1 className={stage === 'learn' ? 'sr-only' : 'flex min-w-0 flex-1 justify-center md:justify-start'}>
                 {thread ? (
@@ -825,12 +833,7 @@ export function Chat() {
                     onPick={pick}
                     className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[14px] px-3 text-[15.5px]/[22px] font-semibold text-ice transition-colors duration-150 hover:bg-sky/8 data-open:bg-sky/8"
                   >
-                    {lessonId && !thread.renamed ? (
-                      <span className="truncate">
-                        <span className="md:hidden">{lessonTitle(lessonId, title, false, true)}</span>
-                        <span className="hidden md:inline">{title}</span>
-                      </span>
-                    ) : <Title id={thread.id} text={title} />}
+                    <Title id={thread.id} text={title} />
                     <Icon name="chevron" className="size-4 text-haze" />
                   </ThreadMenu>
                 ) : awaited ? (

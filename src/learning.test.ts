@@ -44,7 +44,6 @@ test('activity labels only identify known tools', () => {
 test('lesson titles distinguish lessons within a chapter and preserve manual names', () => {
   expect(lessonTitle('claims', 'Old title')).toBe('Chapter 1: What OPS claims')
   expect(lessonTitle('bias', 'Old title')).toBe('Chapter 1: Why self-report fails')
-  expect(lessonTitle('bias', '', false, true)).toBe('Ch 1: Why self-report fails')
   expect(lessonTitle('bias', 'My notes', true)).toBe('My notes')
   expect(lessonTitle('unknown', 'Saved title')).toBe('Saved title')
 })

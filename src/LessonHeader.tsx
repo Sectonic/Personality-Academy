@@ -1,27 +1,19 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { chapters } from './curriculum'
+import { coveredFor, lessons } from './lessons'
 import { Icon, button } from './ui'
 
 type Progress = Record<string, number[]>
 
-// The objectives of a lesson that have been covered, each counted once and only if the lesson has it.
-const coveredIn = (progress: Progress, lesson: { id: string; objectives: string[] }) =>
-  [...new Set(progress[lesson.id] ?? [])].filter((i) => Number.isInteger(i) && i >= 0 && i < lesson.objectives.length)
-
 const ENTER = 'transition-[scale,opacity,background-color] duration-420 ease-strong motion-reduce:transition-none'
 // A row that opens from nothing, in the flow, so what is above it moves up instead of being covered.
 const FOLD = 'grid transition-[grid-template-rows,opacity,visibility] duration-420 ease-strong motion-reduce:transition-none'
-const STEP = `${button.ghost} min-w-0 flex-1 !justify-start gap-1.5 !px-3 text-left disabled:pointer-events-none disabled:opacity-30`
 
-// The lesson's own bar, joined to the top of the composer it is given: which lesson this is and one
-// mark per objective that fills as it is covered. Pressing it opens the rest upwards, in the flow of
-// the page: the chapter, the objectives, the lessons either side, and every lesson a press away.
 export function LessonHeader({ id, progress, onLesson, children }: { id: string; progress: Progress; onLesson: (id: string) => void; children?: ReactNode }) {
-  const lessons = chapters.flatMap((chapter) => chapter.lessons)
   const at = lessons.findIndex((lesson) => lesson.id === id)
   const lesson = lessons[at]
-  const done = lesson ? coveredIn(progress, lesson) : []
+  const done = coveredFor(id, progress[id] ?? [])
 
   // What was covered when this last rendered. Only a mark that fills while the reader watches moves:
   // opening a lesson, or jumping to another, shows it as it stands.
@@ -38,12 +30,7 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
   const complete = total > 0 && done.length === total
   const fresh = (i: number) => before.current.id === id && !before.current.done.includes(i)
   const celebrate = before.current.id === id && before.current.done.length < total
-  const prev = lessons[at - 1]
   const next = lessons[at + 1]
-  const go = (to: string) => {
-    setOpen(false)
-    onLesson(to)
-  }
 
   return (
     <nav
@@ -58,7 +45,7 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
       {/* Never taller than about half the screen, so the bar and the composer stay in view on a phone. */}
       <div id={panel} inert={!open} className={`${FOLD} ${open ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr] opacity-0'}`}>
         <div className="min-h-0 overflow-hidden">
-          <div className="max-h-[clamp(96px,calc(var(--seen,100dvh)-350px),min(52dvh,480px))] overflow-y-auto overscroll-contain px-5 pt-5 pb-1 [scrollbar-width:thin]">
+          <div tabIndex={0} aria-label="Lesson objectives" role="region" className="max-h-[clamp(96px,calc(var(--seen,100dvh)-350px),min(52dvh,480px))] overflow-y-auto overscroll-contain focus-visible:outline-sky px-5 pt-5 pb-3 [scrollbar-width:thin]">
             <p className="text-[12.5px]/4 font-medium text-haze">
               Chapter {chapterAt + 1} · {chapters[chapterAt].title}
             </p>
@@ -75,58 +62,6 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
                 </li>
               ))}
             </ul>
-
-            <div className="mt-4 flex gap-2">
-              <button type="button" disabled={!prev} onClick={() => prev && go(prev.id)} aria-label={prev ? `Previous lesson: ${prev.title}` : 'Previous lesson'} className={STEP}>
-                <Icon name="prev" className="size-5 shrink-0 text-mist" />
-                <span className="truncate">{prev ? prev.title : 'Previous'}</span>
-              </button>
-              <button type="button" disabled={!next} onClick={() => next && go(next.id)} aria-label={next ? `Next lesson: ${next.title}` : 'Next lesson'} className={`${STEP} flex-row-reverse !text-right`}>
-                <Icon name="next" className="size-5 shrink-0 text-mist" />
-                <span className="truncate">{next ? next.title : 'Next'}</span>
-              </button>
-            </div>
-
-            {chapters.map((chapter, n) => (
-              <section key={chapter.id} aria-label={`Chapter ${n + 1}: ${chapter.title}`} className="mt-4 last:pb-3">
-                <h3 className="px-3 pb-1 text-[12.5px]/4 font-medium text-haze">
-                  Chapter {n + 1} · {chapter.title}
-                </h3>
-                <ul>
-                  {chapter.lessons.map((item) => {
-                    const count = coveredIn(progress, item).length
-                    const all = item.objectives.length
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => go(item.id)}
-                          aria-current={item.id === id ? 'true' : undefined}
-                          className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px]/5 transition-colors duration-150 hover:bg-sky/15 ${item.id === id ? 'bg-sky/8 font-semibold text-ice' : 'font-medium text-mist'}`}
-                        >
-                          <span className="min-w-0 flex-1 text-pretty">{item.title}</span>
-                          {all > 0 && count === all ? (
-                            <>
-                              <Icon name="check" className="size-4 text-correct" />
-                              <span className="sr-only">Complete</span>
-                            </>
-                          ) : (
-                            count > 0 && (
-                              <span className="text-[12.5px]/4 font-medium text-haze tabular-nums">
-                                {count}
-                                <span aria-hidden="true">/</span>
-                                <span className="sr-only"> of </span>
-                                {all}
-                              </span>
-                            )
-                          )}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))}
           </div>
         </div>
       </div>
@@ -141,7 +76,7 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
       >
         <Icon name="chevron" className={`size-5 shrink-0 text-sky transition-[rotate,color] duration-240 ease-strong group-hover:text-ice motion-reduce:transition-none ${open ? '' : 'rotate-180'}`} />
         <span className="min-w-0 flex-1 truncate text-[16px]/6 font-bold text-ice">{lesson.title}</span>
-        <span className="sr-only">{open ? '. Hide lesson details' : '. Show lesson details and all lessons'}</span>
+        <span className="sr-only">{open ? '. Hide lesson details' : '. Show lesson details'}</span>
         {total > 0 && (
           <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
             {lesson.objectives.map((_, i) => (
@@ -169,7 +104,7 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
               </span>
               <span className="min-w-0 flex-1 text-[15px]/5 font-semibold text-ice">Lesson complete</span>
               {next && (
-                <button type="button" onClick={() => go(next.id)} aria-label={`Start the next lesson: ${next.title}`} className={`${button.primary} !min-h-10 !px-4`}>
+                <button type="button" onClick={() => { setOpen(false); onLesson(next.id) }} aria-label={`Start the next lesson: ${next.title}`} className={`${button.primary} !min-h-10 !px-4`}>
                   Next lesson
                   <Icon name="arrow" className="size-4" />
                 </button>
