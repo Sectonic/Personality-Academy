@@ -228,3 +228,8 @@
     1% { visibility: visible; }
   }
 }
+
+/* Keep a clipped chart edge from looking like a second panel. */
+main:has(nav[aria-label="Lesson"] [aria-expanded="true"]) [role="log"] {
+  mask-image: linear-gradient(black calc(100% - 36px), transparent calc(100% - 14px));
+}
