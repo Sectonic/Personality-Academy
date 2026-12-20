@@ -1,3 +1,4 @@
+import { identity } from '../server/identity'
 import { chatMode } from '../server/provider'
 import { readJson, rate, slowDown, AdmissionError } from '../server/guards'
 import { z } from 'zod'
@@ -6,7 +7,7 @@ import { readRun } from '../server/chats'
 import { networkKey, sameOriginJson, validSession } from '../server/network'
 import { createFileRoute } from '@tanstack/react-router'
 import { conversation } from '../server/agent'
-import { usage, visitor } from '../server/quota'
+import { usage, allowance, visitor } from '../server/quota'
 
 export const Route = createFileRoute('/api/chat')({
   server: {
@@ -17,7 +18,7 @@ export const Route = createFileRoute('/api/chat')({
         const run = z.uuid().safeParse(new URL(request.url).searchParams.get('run'))
         if (!run.success) return new Response(null, { status: 400 })
         const headers = new Headers()
-        const result = await readRun(visitor(request, headers), run.data)
+        const result = await readRun(await visitor(request, headers), run.data)
         return Response.json(result, { status: result ? 200 : 404, headers })
       },
       POST: async ({ request }) => {
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/api/chat')({
           return new Response(null, { status: 403 })
         const network = networkKey(request)
         const headers = new Headers()
-        const id = visitor(request, headers)
+        const { id, email } = await identity(request, headers)
         const burst = await rate(network, 'chat', id)
         if (!burst.allowed) return slowDown(burst.seconds)
         if (!validSession(request, id)) return Response.json({ error: 'Please refresh your session.' }, { status: 401, headers })
@@ -35,7 +36,7 @@ export const Route = createFileRoute('/api/chat')({
         const reservation = crypto.randomUUID()
         let result
         try {
-          result = await usage(id, network, true, new Date(), reservation)
+          result = await usage(id, network, true, new Date(), reservation, allowance(!!email))
         } catch (error) {
           if (!(error instanceof AdmissionError)) throw error
           const busy = error.kind === 'busy'

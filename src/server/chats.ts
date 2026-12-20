@@ -76,6 +76,16 @@ export const historyQuery = z.union([
 
 const recentSize = 25
 const turnSize = 20
+// A device opening Learn needs all completed objectives, even for unpaged turns.
+function lessonEntry(sql: ReturnType<typeof db>) {
+  return sql`case when t.entry_context->>'kind'='lesson' then
+    jsonb_set(t.entry_context, '{covered}', to_jsonb(array(
+      select distinct n from chat_turn m cross join lateral jsonb_array_elements(m.details->'covered') n
+      where m.visitor=t.visitor and m.thread=t.id and m.status='done'
+      union select n from jsonb_array_elements(t.entry_context->'covered') n order by 1
+    ))) end`
+}
+
 type Summary = Pick<Thread, 'id' | 'title' | 'pinned' | 'renamed'> & { activity: string; lessonId?: string | null }
 export type RecentPage = { threads: Summary[]; next?: string; selected?: TurnPage }
 export type TurnPage = { entry?: EntryContext; messages: Message[]; before?: string }
@@ -93,7 +103,7 @@ export async function chats(visitor: string, recent?: string, selected?: string)
   // Lessons live on Learn even after their last turn falls outside the Recent page.
   // Return only the latest thread per lesson if an older session created duplicates.
   const extra = await sql<Summary[]>`
-    select id,title,pinned,renamed,last_turn::text as activity,entry_context->>'id' as "lessonId" from chat_thread
+    select id,title,pinned,renamed,last_turn::text as activity,entry_context->>'id' as "lessonId", ${lessonEntry(sql)} as entry from chat_thread t
     where visitor=${visitor} and last_turn is not null and (
       (pinned and entry_context->>'kind' is distinct from 'lesson') or id=${selected ?? null}::uuid
       or id in (
@@ -156,7 +166,7 @@ export async function turns(visitor: string, thread: string, before?: string): P
     )
   }
   const [origin] = !before && rows.length
-    ? await sql`select to_jsonb(t)->'entry_context' as entry from chat_thread t where visitor=${visitor} and id=${thread}`
+    ? await sql`select coalesce(${lessonEntry(sql)},t.entry_context) as entry from chat_thread t where visitor=${visitor} and id=${thread}`
     : []
   const entry = entryContext.safeParse(origin?.entry).data
   return { ...(entry && { entry }), messages, before: rows.length > turnSize ? rows[turnSize - 1].id : undefined }

@@ -51,7 +51,7 @@ export type AgentVisual =
   | { kind: 'results'; page: Page }
 
 export type ChatMode = 'gemini' | 'inkling' | 'local'
-export type Usage = { networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: ChatMode }
+export type Usage = { accounts?: boolean; email?: string; networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: ChatMode }
 
 export type Subject = { kind: 'person'; person: Profile } | { kind: 'type'; type: ParsedType } | { kind: 'animals'; order: SpectrumOrder }
 

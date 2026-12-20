@@ -91,6 +91,7 @@ const ICONS = {
     </>
   ),
   chevron: <path d="M5.5 8l4.5 4.5L14.5 8" />,
+  logout: <path d="M9 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5M8 10h9m-3.5-3.5L17 10l-3.5 3.5" />,
   arrow: <path d="M4 10h12M11.5 5.5L16 10l-4.5 4.5" />,
   close: <path d="M5 5l10 10M15 5L5 15" />,
   check: <path d="M4.5 10.5l3.5 3.5 7.5-8" />,

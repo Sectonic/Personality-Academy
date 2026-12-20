@@ -27,7 +27,7 @@ export const Route = createFileRoute('/api/people')({
       POST: async ({ request }) => {
         if (!sameOriginJson(request)) return new Response(null, { status: 403 })
         const headers = new Headers()
-        const burst = await rate(networkKey(request), 'people', visitor(request, headers))
+        const burst = await rate(networkKey(request), 'people', await visitor(request, headers))
         if (!burst.allowed) return slowDown(burst.seconds)
         const result = pagination.safeParse(await readJson(request))
         if (!result.success) return Response.json({ error: 'Invalid search' }, { status: 400 })

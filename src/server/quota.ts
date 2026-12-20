@@ -1,23 +1,17 @@
 import { chatMode } from './provider'
-import { randomUUID } from 'node:crypto'
+import { identity } from './identity'
+import { enabled } from './auth'
 import type { Usage } from '../contracts'
 import { admit } from './guards'
 import { db } from './db'
 
 export const limit = 50
-export function visitor(request: Request, headers: Headers) {
-  headers.set('Cache-Control', 'private, no-store')
-  const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)pa_visitor=([a-f0-9-]+)(?:;|$)/)?.[1]
-  if (cookie && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(cookie)) return cookie
-  const id = randomUUID()
-  headers.set(
-    'Set-Cookie',
-    'pa_visitor=' +
-      id +
-      '; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax' +
-      (new URL(request.url).protocol === 'https:' ? '; Secure' : ''),
-  )
-  return id
+export async function visitor(request: Request, headers: Headers) {
+  return (await identity(request, headers)).id
+}
+
+export function allowance(member: boolean) {
+  return enabled && !member ? 20 : limit
 }
 
 export const networkLimit = limit * 2.5
@@ -29,6 +23,7 @@ export async function usage(
   take = false,
   now = new Date(),
   reservation?: string,
+  cap = limit,
 ): Promise<{ allowed: boolean; usage: Usage }> {
   const sql = db()
   const day = now.toISOString().slice(0, 10)
@@ -41,7 +36,7 @@ export async function usage(
           insert into daily_usage as u (visitor, day, used) values (${id},${day},1)
           on conflict (visitor) do update set day=excluded.day,
             used=case when u.day < excluded.day then 1 else u.used + 1 end
-          where u.day < excluded.day or (u.day = excluded.day and u.used < ${limit})
+          where u.day < excluded.day or (u.day = excluded.day and u.used < ${cap})
           returning used`
         if (!person) throw exhausted
         const [shared] = await tx`
@@ -65,13 +60,13 @@ export async function usage(
       select coalesce((select used from daily_usage where visitor=${id} and day=${day}),0) as used,
         coalesce((select used from network_usage where fingerprint=${network} and day=${day}),0) as shared`
     used = row.used
-    networkBlocked = used < limit && row.shared >= networkLimit
+    networkBlocked = used < cap && row.shared >= networkLimit
   }
   return {
     allowed,
     usage: {
       used,
-      limit,
+      limit: cap,
       networkBlocked,
       resetAt: new Date(Date.parse(day) + 86400000).toISOString(),
       mode: chatMode(),

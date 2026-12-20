@@ -1,3 +1,5 @@
+import { AccountMenu, Places, SavePrompt } from './AccountControls'
+import { accountLink } from './account'
 import { lazy, Suspense, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -14,7 +16,7 @@ import { Analytics } from './analytics'
 import { ChartWorkspace } from './ChartWorkspace'
 import { DISCORD } from './community'
 import type { EntryContext } from './entry'
-import { HERO, PLACES, PlaceIcon } from './home'
+import { HERO, PLACES } from './home'
 import { Composer } from './composer'
 import { replyBlocks } from './inline'
 import { Markdown } from './markdown'
@@ -209,21 +211,7 @@ function Sidebar({ state, onOpen, onGo, onPick, bare = false }: { state: ChatSta
           <Brand className="text-base/6" />
         </Link>
       )}
-      {/* Home, Learn and the three tools. Home is also where a new chat starts. */}
-      <nav aria-label="Places" className="mb-1.5 grid gap-0.5">
-        {PLACES.map((place) => (
-          <Link
-            key={place.view}
-            to={place.to}
-            activeOptions={{ exact: true }}
-            onClick={() => onGo(place.view)}
-            className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px]/5 font-semibold text-mist -outline-offset-2 transition-[background-color,color,scale] duration-150 ease-strong hover:bg-sky/8 hover:text-ice active:scale-98 data-[status=active]:bg-sky/15 data-[status=active]:text-ice"
-          >
-            <PlaceIcon view={place.view} />
-            {place.label}
-          </Link>
-        ))}
-      </nav>
+      <Places onGo={onGo} inLesson={state.threads.some(t => t.id === state.activeId && (!!t.lessonId || t.entry?.kind === 'lesson'))} />
       {/* The list is what scrolls. The logo, the places and today's count stay where they are. */}
       <nav aria-label="Chats" data-scroller="" className="relative -mx-1 grid min-h-0 flex-1 content-start gap-1 overflow-y-auto overscroll-contain px-1 [overflow-anchor:none] [scrollbar-width:thin]">
         {loadingRecent && state.threads.length === 0 && <ListSkeleton />}
@@ -274,7 +262,9 @@ function Sidebar({ state, onOpen, onGo, onPick, bare = false }: { state: ChatSta
         )}
       </nav>
       {state.usage ? (
-        <UsageMeter usage={state.usage} />
+        state.usage.email ? <AccountMenu email={state.usage.email}><UsageMeter usage={state.usage} /></AccountMenu>
+          : state.usage.accounts ? <a className={button.link + ' px-3'} href={accountLink(true)}>Create free account</a>
+          : <UsageMeter usage={state.usage} />
       ) : (
         // Today's count is not known yet. Its place is held at the same size.
         <div aria-hidden="true" className="mt-auto grid gap-2 px-3 pt-4 pb-1.5">
@@ -429,7 +419,7 @@ function Retry({ id, busy }: { id: string; busy: boolean }) {
 
 // `busy` is whether a reply is running in this chat.
 // `readOnly` is a chat someone else is reading: nothing in it asks, retries or writes.
-export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false }: { message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
+export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, upgrade = false }: { upgrade?: boolean; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
   const enter = fresh ? 'animate-rise' : ''
   if (message.role === 'user') {
     return (
@@ -471,7 +461,8 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
       {/* Out of messages, for one person or a whole network. It is said in the reply's own words, which
           arrive like any reply, in the same place and the same type, so nothing is drawn twice when the
           last of them lands. Under them, one plain link to where the conversation can carry on. */}
-      {status === 'limit' && (
+      {status === 'limit' && upgrade && <a className={button.link} href={accountLink(true)}>Create a free account for 50 messages a day</a>}
+      {status === 'limit' && !upgrade && (
         <p className={`text-[16.5px]/7 ${fresh ? 'animate-word' : ''}`}>
           <a href={DISCORD} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky underline decoration-sky/40 underline-offset-2 transition-colors duration-150 hover:text-ice">
             Keep the conversation going with <span className="whitespace-nowrap">our community<Icon name="external" className="ml-1.5 inline-block size-4 align-[-2px]" /></span>
@@ -558,6 +549,18 @@ export function Chat() {
   const thread = stage === 'thread' ? active : undefined
   const lessonId = thread?.entry?.kind === 'lesson' ? thread.entry.id : thread?.lessonId ?? undefined
   const { progress, lastLesson } = useLearning(state.threads, lessonId)
+  const guest = state.usage?.accounts && !state.usage.email
+  const last = thread?.messages.at(-1)
+  const encourage = guest && !thread?.busy && last?.role === 'bot' && last.status === 'done' &&
+    (Object.keys(progress).some(id => progress[id].length === findLesson(id)?.objectives.length)
+      || state.threads.filter(t => !t.lessonId && t.entry?.kind !== 'lesson').length >= 2)
+  useEffect(() => {
+    const sync = (event: StorageEvent) => { if (event.key === 'pa:session-change') location.replace('/app') }
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload() }
+    window.addEventListener('storage', sync)
+    window.addEventListener('pageshow', restore)
+    return () => { window.removeEventListener('storage', sync); window.removeEventListener('pageshow', restore) }
+  }, [])
   const title = lessonId && thread ? lessonTitle(lessonId, thread.title, thread.renamed) : thread?.title || UNTITLED
   // A chat was chosen, by its address or from the list, and it has not been read back yet. That is
   // waiting, or a failure to say so about. It is never shown as a blank chat.
@@ -845,11 +848,12 @@ export function Chat() {
                 )}
               </h1>
             )}
+            {guest && <a href={accountLink()} className={button.link + ' pointer-events-auto ml-auto px-3'}>Log in</a>}
             {/* A chat with something in it can be shared. It stays private until a link is made. */}
             {thread && thread.messages.length > 0 ? (
               <ShareButton key={thread.id} threadId={thread.id} />
             ) : (
-              <span aria-hidden="true" className="w-11 shrink-0 md:hidden" />
+              <span aria-hidden="true" className={guest ? "hidden" : "w-11 shrink-0 md:hidden"} />
             )}
           </div>
         </div>
@@ -900,10 +904,11 @@ export function Chat() {
                 {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
                   <div key={message.id} data-turn={message.id} className="grid min-w-0">
                     {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
-                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} />
+                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} upgrade={guest && !state.usage?.networkBlocked} />
                   </div>
                 ))}
               </Expanded>
+              {encourage && <SavePrompt />}
             </div>
           ) : awaited ? (
             <div className="mx-auto max-w-[720px]">
