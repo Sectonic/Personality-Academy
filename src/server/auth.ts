@@ -1,3 +1,4 @@
+import { accountEmail, codeLifetimeMinutes } from './account-email'
 import { betterAuth } from 'better-auth'
 import { emailOTP } from 'better-auth/plugins/email-otp'
 import { Pool } from 'pg'
@@ -40,7 +41,7 @@ export function createAuth() {
     plugins: [
       emailOTP({
         overrideDefaultEmailVerification: true,
-        expiresIn: 600,
+        expiresIn: codeLifetimeMinutes * 60,
         allowedAttempts: 5,
         storeOTP: 'hashed',
         async sendVerificationOTP({ email, otp, type }) {
@@ -50,14 +51,10 @@ export function createAuth() {
             return
           }
           const { Resend } = await import('resend')
-          const heading = type === 'forget-password' ? 'Reset your password' : 'Verify your email'
-          const note = 'This code expires in 10 minutes. If you didn’t request it, you can ignore this email.'
           const { error } = await new Resend(env.RESEND_API_KEY).emails.send({
             from: env.RESEND_FROM!,
             to: email,
-            subject: heading + ' | Personality Academy',
-            text: heading + ': ' + otp + '. ' + note,
-            html: `<div style="background:#0b1531;color:#edf5ff;font:16px Arial;padding:36px;border-radius:24px;max-width:460px;margin:auto"><b style="color:#a3ceff">Personality Academy</b><h1 style="font-size:26px">${heading}</h1>Enter this code in the app.<p style="letter-spacing:8px;font:bold 36px monospace">${otp}</p><p style="color:#bbcae4">${note}</p></div>`,
+            ...accountEmail(otp, type === 'forget-password'),
           })
           if (error) throw Error('Could not deliver verification code')
         },

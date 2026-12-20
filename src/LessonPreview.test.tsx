@@ -12,11 +12,29 @@ test('a new lesson shows its chapter, title and objectives, and offers to start'
   const out = draw({})
   expect(out).toContain(`Chapter 2 · ${chapter.title}`)
   expect(out).toContain(`${lesson.title}</h2>`)
-  for (const objective of lesson.objectives) expect(out).toContain(objective)
+  for (const objective of lesson.preview) expect(out).toContain(objective)
   expect(out).toContain('>Not started<')
   expect(out).toContain('>Start lesson<')
   expect(out).toContain('aria-label="Close"')
   expect(out).not.toContain('covered')
+})
+
+test('every preview has one short phrase per objective in progress order', () => {
+  const lessons = chapters.flatMap((chapter) => chapter.lessons)
+  expect(chapters).toHaveLength(11)
+  expect(lessons).toHaveLength(40)
+  for (const { id, objectives, preview } of lessons) {
+    expect(preview).toHaveLength(objectives.length)
+    const out = draw({ [id]: [1] }, id)
+    expect(out).toContain('You’ll learn to')
+    const items = Array.from(out.matchAll(/<li\b[^>]*>(.*?)<\/li>/g), ([, item]) => item.replace(/<[^>]+>/g, ''))
+    expect(items).toEqual(preview.map((phrase, i) => phrase + (i === 1 ? ' (covered)' : ' (not covered yet)')))
+    preview.forEach((phrase, i) => {
+      expect(phrase).toMatch(/^[a-z]/)
+      expect(phrase.length).toBeLessThan(objectives[i].length)
+      expect(out).not.toContain(objectives[i])
+    })
+  }
 })
 
 test('the agent’s cue and sources never reach the learner', () => {

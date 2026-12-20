@@ -1,4 +1,4 @@
-import { findLesson } from './lessons'
+import { lessonTitle } from './lessons'
 import { history, readUsage, streamReply } from './transport'
 import type { ThreadEdit, RecentPage, TurnPage } from './server/chats'
 import type { EntryContext } from './entry'
@@ -325,7 +325,7 @@ export function createChat({
     if (!q) return false
     if (id === null) {
       const title = q.length > 34 ? `${q.slice(0, 33).trim()}…` : q
-      const created = thread(entry?.kind === 'lesson' ? findLesson(entry.id)?.title ?? title : title, [user(q)])
+      const created = thread(entry?.kind === 'lesson' ? lessonTitle(entry.id, title) : title, [user(q)])
       if (entry) created.entry = entry
       set({ threads: [created, ...state.threads], activeId: created.id })
       start(created.id, q)

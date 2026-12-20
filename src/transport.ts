@@ -65,7 +65,10 @@ export function history(thread: Thread): Conversation {
   const context = entry?.kind === 'lesson'
     ? { ...entry, covered: [...new Set([...entry.covered, ...replies.flatMap(r => r.status === 'done' ? r.covered ?? [] : [])])] }
     : entry
-  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1, messages: messages.slice(-15) }
+  // Retry appends a new turn. A failed welcome still needs the lesson opening.
+  const retryOpening = entry?.kind === 'lesson' && !thread.before && questions.length > 1 &&
+    questions.every(q => q.text === questions[0].text) && replies.every(r => r.status === 'error' || r.status === 'stopped')
+  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1 || retryOpening, messages: messages.slice(-15) }
 }
 
 export async function streamReply(

@@ -11,21 +11,21 @@ const attachment = (entry: EntryContext) => renderToStaticMarkup(<WorkspaceAttac
 const text = (out: string) => out.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 test('a reply that is working says the step it is on, or that it is thinking before the first', () => {
-  expect(text(activity([], true))).toBe('Thinking Thinking')
+  expect(text(activity([], true))).toBe('Thinking')
   expect(activity([], true)).not.toContain('<button')
   const out = activity(['Searching people', 'Reading Will Smith'], true)
-  expect(out).toContain('<span role="status" class="sr-only">Reading Will Smith</span>')
+  expect(out).toContain('Reading Will Smith')
   expect(out).toContain('<button')
   expect(out).not.toContain('2 steps')
 })
 
-test('a finished reply folds its steps to a count, shows a single step as it is, and shows nothing without any', () => {
+test('a finished reply folds its steps to a count, folds even a single step, and shows nothing without any', () => {
   expect(activity([], false)).toBe('')
-  expect(text(activity(['Searching people'], false))).toBe('Searching people')
-  expect(activity(['Searching people'], false)).not.toContain('<button')
+  expect(text(activity(['Searching people'], false))).toContain('1 step')
+  expect(activity(['Searching people'], false)).toContain('<button')
   const out = activity(['Searching people', 'Reading Will Smith', 'Comparing traits'], false)
   expect(text(out)).toContain('3 steps')
-  expect(out).toContain('<span role="status" class="sr-only"></span>')
+  expect(out).not.toContain('animate-pulse')
 })
 
 test('a chart is labelled with its code, and one with nothing chosen is an unknown type, never question marks', () => {

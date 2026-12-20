@@ -185,7 +185,7 @@ const COMPONENTS = {
 // while the reader was here: its words fade in. A reply read back from history is simply there.
 export const Markdown = memo(function Markdown({ text, live = false, streaming = false }: { text: string; live?: boolean; streaming?: boolean }) {
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 text-[16.5px]/7 [overflow-wrap:anywhere]">
+    <div data-live-reply={live || undefined} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 text-[16.5px]/7 [overflow-wrap:anywhere]">
       <ReactMarkdown remarkPlugins={[remarkGfm, notation]} rehypePlugins={live ? [fadeWords] : []} components={COMPONENTS} urlTransform={safe}>
         {streaming ? settle(hold(text)) : text}
       </ReactMarkdown>

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { MessageView, followTo } from './chat'
+import { MessageView, ReplyStatus, followTo } from './chat'
 import type { UserMessage } from './threads'
 import type { BotMessage } from './threads'
 
@@ -32,8 +32,7 @@ test('while a reply is arriving a place whose card is not here yet is simply emp
   const partial = html(reply({ status: 'streaming', text: 'First.\n\n<!--vis' }))
   expect(partial).toContain('First.')
   expect(partial).not.toMatch(/&lt;!--|<!--vis/)
-  // Before any action is reported, show a neutral status.
-  expect(html(reply({ status: 'thinking' }))).toContain('role="status"')
+  expect(html(reply({ status: 'thinking' }))).toContain('Thinking')
 })
 
 test('a stopped reply keeps its words and shows no card', () => {
@@ -129,4 +128,29 @@ test('daily and network limits offer a direct Discord invite without retry or em
     expect(notice.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')).toContain('Keep the conversation going with our community')
     expect(notice).not.toMatch(/mailto:|Retry/)
   }
+})
+
+test('composer announces only the active reply, including tool work and retries', () => {
+  const status = (message: BotMessage, busy = true) => renderToStaticMarkup(<ReplyStatus thread={{
+    id: 'lesson', title: 'Chapter 1: What OPS claims', pinned: false, busy, entry: { kind: 'lesson', id: 'claims', covered: [] },
+    messages: [{ role: 'user', id: 'q', seq: 1, text: 'Start', queued: false }, message],
+  }} />)
+  const waiting = reply({ status: 'thinking' })
+  expect(status(waiting)).toContain('role="status"')
+  expect(status(waiting)).toContain('Preparing your lesson')
+  expect(status({ ...waiting, steps: ['Looking up people'] })).toContain('Looking up people')
+  expect(status({ ...waiting, notice: 'Retry' })).toContain('Trying again')
+  expect(status(reply({ status: 'streaming', text: 'Hello' }))).toContain('Writing the reply')
+  expect(status(waiting, false)).not.toContain('animate-think')
+  for (const state of ['done', 'stopped', 'error', 'limit'] as const)
+    expect(status(reply({ status: state }))).not.toContain('animate-think')
+})
+
+test('only fresh Markdown stages both parts of a chart', () => {
+  const message = reply({ text: 'Try it.\n\n::checklist[blank]' })
+  const live = renderToStaticMarkup(<MessageView message={message} fresh />)
+  expect(live).toContain('data-live-reply="true"')
+  expect(live).toContain('chart-coins')
+  expect(live).toContain('inline-chart-preview')
+  expect(html(message)).not.toContain('data-live-reply')
 })

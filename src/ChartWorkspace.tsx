@@ -277,7 +277,7 @@ export function ChartWorkspace({ onContext, initial }: ChartProps) {
       {/* One surface holds the switches and what they add up to, with space between them and no
           line. Being one row, the two sides end together whichever is taller. */}
       <div className="surface-panel grid min-w-0 grid-cols-1 items-stretch gap-4 rounded-[15px] p-5 @max-[640px]:pt-2 @max-[320px]:px-2 @[640px]:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @[640px]:gap-10 @[640px]:p-6">
-        <div className="order-2 grid min-w-0 content-between gap-1 @[640px]:gap-2 @[640px]:order-none">
+        <div className="chart-coins order-2 grid min-w-0 content-between gap-1 @[640px]:gap-2 @[640px]:order-none">
           {COINS.map((coin) => {
             const { [coin.id]: _, ...rest } = selection
             const open = coin.options.map((option) => matchesOf({ ...rest, [coin.id]: option }).length > 0) as [boolean, boolean]
