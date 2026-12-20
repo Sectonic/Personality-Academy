@@ -12,7 +12,6 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
   const view = useChatView()
   const [pins, setPins] = useState<string[]>([])
   const [open, show] = useState(false)
-  const openedByHover = useRef(false)
   const toggle = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const restore = () => {
@@ -59,34 +58,16 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
       {placeLink(PLACES[0])}
       <div
         className="grid gap-0.5"
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse' && !e.currentTarget.contains(document.activeElement)) show(false)
-        }}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) show(false)
-        }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (open && e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
             show(false)
             toggle.current?.focus()
           }
         }}
       >
-        <button
-          ref={toggle}
-          className={row}
-          aria-expanded={open}
-          onPointerEnter={(e) => {
-            if (e.pointerType === 'mouse' && !open) {
-              openedByHover.current = true
-              show(true)
-            }
-          }}
-          onClick={(e) => {
-            show(e.detail && openedByHover.current ? true : !open)
-            openedByHover.current = false
-          }}
-        >
+        <button ref={toggle} className={row} aria-expanded={open} onClick={() => show(value => !value)}>
           <Icon name="more" />
           More
           <Icon name="chevron" className={'ml-auto size-4 transition-transform ' + (open ? 'rotate-180' : '')} />
