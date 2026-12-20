@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-const origin = 'https://personality-academy.com'
+const origin = 'https://personality.academy'
 const vercel = process.argv[2] === '--vercel'
 const local = process.argv[2] || 'http://127.0.0.1:3287'
 if (!vercel) assert(['127.0.0.1', 'localhost'].includes(new URL(local).hostname))

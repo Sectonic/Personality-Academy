@@ -1,4 +1,8 @@
-# OPS memory extraction pilot
+# OPS knowledge retrieval
+
+The current collection groups teaching points by source, with claim IDs, evidence line numbers and labels such as example or hypothesis. The private index retains the supporting quotes. Sources without extracted claims stay local. Chat searches the curated text directly. Use the original catalog to verify quotes and disputed details.
+
+## Earlier extraction pilot
 
 Namespace supportingContext
 
@@ -30,6 +34,6 @@ Keep the original index until the pilot shows better retrieval. If irrelevant me
 
 All 18 documents indexed. The namespace prompt alone still allowed a kiosk proposal, a provisional celebrity typing, an incorrect Letter count and a garbled fourth Function example. Hybrid search ranked the Play definition first for “Play versus Blast” but missed Blast in the first three. Both hybrid and passage search ranked a celebrity class above the chapter for “512 types modalities”.
 
-Chat uses original passages during the pilot. New uploads also include a document-specific notation guide and selected glossary definitions. Existing IDs are skipped on resume, so a rerun alone does not test revised extraction instructions. Use a separate evaluation namespace for a clean comparison.
+Chat used original passages during the pilot. New uploads also include a document-specific notation guide and selected glossary definitions. Existing IDs are skipped on resume, so a rerun alone does not test revised extraction instructions. Use a separate evaluation namespace for a clean comparison.
 
 All 18 documents finished memory formation, yielding 40 memories. The later vocabulary hints have been checked locally against the sample but have not been evaluated in a second remote import.

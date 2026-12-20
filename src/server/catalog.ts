@@ -42,7 +42,7 @@ export const knowledgeInput = z
 export function knowledgeTool(requested?: Source) {
   return tool({
     description:
-      'Search Objective Personality theory only. Use a short public concept phrase without personal details. Omit source for semantic search. For a glossary term use just its name or abbreviation. Library means class transcripts. Results include passages.',
+      'Search Objective Personality theory only. Use a short public concept phrase without personal details. Omit source for semantic search. For a glossary term use just its name or abbreviation. Library means class transcripts. Check form before quoting. Paraphrases are teaching notes.',
     inputSchema: knowledgeInput,
     execute: async ({ query, source }, { abortSignal }) => {
       const scope = requested ?? source

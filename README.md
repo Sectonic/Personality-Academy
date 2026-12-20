@@ -85,9 +85,9 @@ Each histogram uses 16 equal bands. Each listed person contributes once to each 
 
 ## Sharing
 
-After migrating, open a saved chat and select Share. Creating a link publishes a read-only snapshot of the title and completed exchanges across all history pages. Follow-ups and renames stay private until the owner creates a fresh snapshot. Earlier links still work until the owner revokes all links or deletes the chat. Anyone with a link can copy its contents. Revocation cannot erase copies or previews already cached elsewhere.
+Opening Share creates a public, read-only snapshot of the title and completed exchanges. Closing the menu leaves that snapshot accessible by link. Reopening Share reuses an unchanged snapshot. A changed conversation gets a new link and older links keep their original contents. Deleting the chat invalidates its links. Copies or cached previews can persist elsewhere.
 
-The production origin for canonical links, cards and the sitemap is `https://personality-academy.com`. Only the homepage is listed. Chats and snapshots send `noindex`. The public share ID is distinct from the private thread ID. Keep request logs private as they may contain share links.
+The production origin for canonical links, cards and the sitemap is `https://personality.academy`. Only the homepage is listed. Chats and snapshots send `noindex`. The public share ID is distinct from the private thread ID. Keep request logs private as they may contain share links.
 
 Run `bun db/verify-share.ts 3271` against a local server on that port using the same database to check sharing, metadata, PNG sizing and revocation with disposable test data.
 
@@ -99,12 +99,8 @@ The model has one read-only OPS reference tool, `searchKnowledge`. It returns pa
 
 ## Supermemory
 
-The server uses a read-only key scoped to `sujal-personality-academy-v2` in `PA_SUPERMEMORY_READ_KEY`. Automatic retrieval searches original passages using topic terms. Generated memories remain isolated from chat during the extraction pilot. The model can also call `searchKnowledge` for a semantic query. These calls never save chat messages. The Postgres catalog remains available for exact lookups and source verification. Profile counts and type codes still come from Postgres.
+Set PA_SUPERMEMORY_READ_KEY to a read-only key scoped to `sujal-personality-academy-v2`. Chat retrieves topic matches from the curated text in `ops-curated-v1`. It excludes pilot documents and inferred memories. The agent can call `searchKnowledge` for related concepts or request original passages from the Postgres catalog. Directory records and analytics stay in Postgres. Chat never writes to the namespace.
 
-Run the following from the web package to provision a new import or resume the existing one.
+The offline sync requires the private, evidence-checked SQLite export at `.review.local/knowledge/knowledge.sqlite` and namespace keys in `~/.config/personality-academy/`. Keep the export and write key off the web server. Run `python3 db/knowledge-sync.py` with read-v2.key to compare inventory. Use `--apply` with write-v2.key to upload missing documents in source order. After an interrupted write, check inventory before resuming. Reposting an existing document can append content.
 
-1. After the local catalog is ready, run `bun db/sm-plan.ts <handbook/ebook.jsonl> <ops_library/catalog.json>` once. It creates an ignored manifest of local source IDs in chapter order, glossary title order, then numbered class and Q&A order. Unnumbered supplemental series follow. Only locally approved source records are eligible.
-2. Set namespace supportingContext to the exact text block in [the extraction guide](docs/ops-memory.md). The importer checks it before uploading. Run `bun db/sm-import.ts --pilot` and `bun db/sm-status.ts --pilot` for the 18-source sample. Inspect the resulting memories before running `bun db/sm-import.ts` for the full library. The separate import credential requires Supermemory's write permission for this namespace and lives in the owner's private configuration directory outside the project. Never put it in the app environment. An optional numeric argument limits the import to the first N documents. The importer checks document IDs and content fingerprints before adding content, waits for indexing between phases, and stops on ambiguous writes.
-3. Run `bun db/sm-status.ts` to verify the remote inventory. Indexing and memory extraction finish separately. Re-run the importer after resolving an interruption. If a stale lock remains, verify the recorded process has exited before removing it.
-
-The shared namespace contains primary sources only. Provisioning a different database or organization requires a separate import. Do not run simultaneous importers.
+Indexing and automatic memory processing finish separately. The [extraction guide](docs/ops-memory.md) records the earlier raw-source pilot for comparison.
