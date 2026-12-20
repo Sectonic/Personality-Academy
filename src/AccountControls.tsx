@@ -98,11 +98,16 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
             <div className="flex items-center" key={place.view}>
               {placeLink(place)}
               <button
-                className={button.bare}
+                className={button.bare + (pinned ? ' text-sky' : ' text-mist')}
+                title={(pinned ? 'Unpin ' : 'Pin ') + place.label}
+                aria-pressed={pinned}
                 onClick={() => pin(place.view)}
                 aria-label={(pinned ? 'Unpin ' : 'Pin ') + place.label}
               >
-                <Icon name={pinned ? 'unpin' : 'pin'} className={'size-4 ' + (pinned ? 'text-sky' : 'text-haze')} />
+                <Icon
+                  name="pin"
+                  className={'size-5 transition-transform ' + (pinned ? '[&_path]:fill-current' : 'rotate-45')}
+                />
               </button>
             </div>
           )
@@ -122,13 +127,14 @@ export function AccountMenu({ email, children }: { email: string; children: Reac
       </summary>
       {children}
       <button
-        className={button.link + ' px-3'}
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
         onClick={() =>
           post('sign-out')
             .then(() => changeSession('/app'))
             .catch(() => setError(true))
         }
       >
+        <Icon name="logout" className="size-[18px]" />
         {error ? 'Try logging out again' : 'Log out'}
       </button>
     </details>

@@ -1,3 +1,4 @@
+import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { privateHeaders, unlisted } from '../seo'
@@ -199,20 +200,37 @@ function Account() {
                     </label>
                   )}
                   {code && (
-                    <label className="grid gap-2 text-sm font-semibold text-mist">
-                      Verification code
-                      <input
+                    <div className="grid gap-2">
+                      <label htmlFor="otp" className="text-sm font-semibold text-mist">
+                        Verification code
+                      </label>
+                      <OTPInput
                         ref={otpInput}
-                        className={field + ' text-center !text-xl tabular-nums tracking-[.45em]'}
-                        placeholder="000000"
+                        id="otp"
                         name="otp"
                         required
-                        pattern="[0-9]{6}"
+                        pattern={REGEXP_ONLY_DIGITS}
+                        minLength={6}
                         maxLength={6}
                         inputMode="numeric"
                         autoComplete="one-time-code"
+                        pasteTransformer={(text) => text.replace(/[\s-]/g, '')}
+                        containerClassName="w-full"
+                        render={({ slots }) => (
+                          <div aria-hidden="true" className="grid w-full grid-cols-6 gap-1.5 sm:gap-2">
+                            {slots.map(({ char, isActive, hasFakeCaret }, index) => (
+                              <span
+                                key={index}
+                                className={`grid h-13 place-items-center rounded-xl border text-xl font-semibold text-ice tabular-nums transition-colors ${isActive ? 'border-sky bg-sky/10 ring-2 ring-sky/20' : 'border-sky/25 bg-abyss/40'}`}
+                              >
+                                {char ??
+                                  (hasFakeCaret && <span className="h-6 w-0.5 bg-sky motion-safe:animate-pulse" />)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       />
-                    </label>
+                    </div>
                   )}
                   {(start || step === 'reset') && (
                     <div className="relative grid gap-2 text-sm font-semibold text-mist">
