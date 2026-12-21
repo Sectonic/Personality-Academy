@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { Markdown, picture, settle, youtube } from './markdown'
+import { youtube } from './youtube'
+import { Markdown, picture, settle } from './markdown'
 
 const html = (text: string, props: { live?: boolean; streaming?: boolean } = {}) => renderToStaticMarkup(<Markdown text={text} {...props} />)
 
@@ -147,9 +148,9 @@ test('a YouTube link on a line of its own plays in place, from the no-cookie add
   expect(html(`https://www.youtube.com/shorts/${id}`)).toContain('aspect-[9/16]')
   // The same holds while the reply is arriving word by word.
   expect(renderToStaticMarkup(<Markdown text={`[Keanu interview](https://youtu.be/${id})`} live />)).toContain('title="Keanu interview"')
-  // Inside a sentence it stays an ordinary link, and so does any other address on its own line.
+  // An inline citation keeps its link and plays below the paragraph.
   const inline = html(`See https://www.youtube.com/watch?v=${id} for more.`)
-  expect(inline).not.toContain('<iframe')
+  expect(inline).toContain('<iframe')
   expect(inline).toContain(`<a href="https://www.youtube.com/watch?v=${id}"`)
   const other = html('https://vimeo.com/12345678901\n\nhttps://www.youtube.com.evil.test/watch?v=dQw4w9WgXcQ')
   expect(other).not.toContain('<iframe')

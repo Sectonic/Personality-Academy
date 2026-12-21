@@ -1,17 +1,20 @@
 import { expect, test } from 'bun:test'
-import { webSources } from './server/grounding'
+import { addSources, groundingMetadata, type WebSource } from './server/grounding'
 import { history } from './transport'
 
-test('grounding keeps unique HTTPS sources and excludes widget HTML from model history', () => {
+test('grounding keeps unique HTTPS sources and excludes widget HTML from model history', async () => {
   const url = 'https://example.org/page'
   const step = {
     groundingChunks: [{ web: { uri: url } }, { web: { uri: 'javascript:alert(1)' } }, { web: null }],
     searchEntryPoint: { renderedContent: '<div>private widget</div>' },
   }
-  const visual = webSources([null, step, step])
-  expect(visual?.links).toEqual([{ url, title: 'example.org' }])
-  expect(visual?.suggestions).toHaveLength(1)
-  expect(webSources([null, {}])).toBeUndefined()
+  const links: WebSource[] = []
+  const data = groundingMetadata.parse(step)
+  expect(data).not.toHaveProperty('searchEntryPoint')
+  await addSources(links, data)
+  await addSources(links, data)
+  expect(links).toEqual([{ url, title: 'example.org' }])
+  const visual = { kind: 'webSources' as const, links, suggestions: ['private widget'] }
   const { messages } = history({
     id: 'test', title: '', pinned: false, busy: false, renamed: false,
     messages: [

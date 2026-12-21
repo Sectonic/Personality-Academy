@@ -16,7 +16,7 @@ import { decideTitle, titleContext } from './titles'
 import { streamText, tool, stepCountIs } from 'ai'
 import { z } from 'zod'
 import { conversationSearch } from './recall'
-import { webSources } from './grounding'
+import type { WebSource } from './grounding'
 import { practiceSchema } from './practice'
 import { replyBlocks, visualMarker } from '../inline'
 import { parseType } from '../codec'
@@ -57,8 +57,8 @@ export function respond(
       let noMatch = false
       let failedDirectory = false
       const retrying = new Set<string>()
-      const grounding: unknown[] = []
-      const links = citationStream(question, () => webSources(grounding)?.links ?? [])
+      const grounding: WebSource[] = []
+      const links = citationStream(question, () => grounding)
       const emit = (event: ChatEvent): void => {
         if ('text' in event) {
           if (!reply.text && steps.length && event.text.trim()) activity('Writing the reply')
@@ -385,8 +385,7 @@ export function respond(
         ? (lesson ? lessonTitle(lesson.id, question) : await pendingTitle)
         : undefined
       if (requestSignal.aborted) status = 'stopped'
-      const sources = webSources(grounding)
-      if (sources && !prose) visuals.push(sources)
+      if (grounding.length && !prose) visuals.push({ kind: 'webSources', links: grounding, suggestions: [] })
       if (status !== 'done') visuals = []
       try {
         let covered: number[] | undefined

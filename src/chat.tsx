@@ -27,7 +27,6 @@ import { EXAMPLE } from './ops'
 import { PeopleGallery } from './people'
 import { fromFeatured, fromRecord, sideOf } from './profile'
 import { SearchWorkspace } from './search'
-import { WebSourcesCard } from './sources'
 import { AnalyticsWorkspace } from './overview'
 import { ShareButton } from './ShareButton'
 import { HomeCards } from './HomeCards'
@@ -279,10 +278,8 @@ function Sidebar({ state, onOpen, onGo, onPick, bare = false }: { state: ChatSta
 }
 
 // What the agent chose to show under its words.
-function VisualView({ id, visual, readOnly = false }: { id: string; visual: Visual; readOnly?: boolean }) {
+function VisualView({ id, visual, readOnly = false }: { id: string; visual: Exclude<Visual, { kind: 'webSources' }>; readOnly?: boolean }) {
   switch (visual.kind) {
-    case 'webSources':
-      return <WebSourcesCard visual={visual} />
     case 'results':
       return <ResultsCard id={id} page={visual.page} />
     case 'analytics':
@@ -447,7 +444,7 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
   const visuals = status === 'stopped' ? [] : (message.visuals ?? (message.visual ? [message.visual] : []))
   // Each card keeps its own name within the reply, so what is open in one is not open in another.
   const card = (n: number) =>
-    visuals[n] && (
+    visuals[n] && visuals[n].kind !== 'webSources' && (
       <div key={`card${n}`} className={`grid min-w-0 gap-4 ${fresh ? 'animate-rise' : ''}`}>
         <VisualView id={n ? `${message.id}:${n}` : message.id} visual={visuals[n]} readOnly={readOnly} />
       </div>
