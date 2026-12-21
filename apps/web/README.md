@@ -2,14 +2,14 @@
 
 Personality Academy helps people learn Objective Personality, explore patterns in their own behavior and search a directory of recorded types. It supports guest chats and optional accounts. The website uses TanStack Start, React, Tailwind CSS 4 and Vercel UI SDK.
 
-Read the [agent brief and evaluation guide](docs/agent-quality.md) for architecture, examples and the private OPS inventory. See [AGENTS.md](AGENTS.md) for contribution rules.
+Read the [agent brief and evaluation guide](docs/agent-quality.md) for architecture, examples and the private OPS inventory. See [AGENTS.md](../../AGENTS.md) for contribution rules.
 
 ## Run locally
 
-Use Bun and Docker. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in the ignored local environment file. Use the local database for all development and verification.
+Run these commands from `apps/web` with Bun and Docker. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in the ignored local environment file. Use the local database for all development and verification.
 
 ```sh
-bun install --frozen-lockfile
+(cd ../.. && bun install --frozen-lockfile)
 bun run db:up
 bun run db:migrate
 # Only for an initial scan or refresh, using your signed-in Aside account
@@ -61,7 +61,7 @@ Use [DESIGN.md](./DESIGN.md) for visual rules. Make website changes in [src](./s
 
 ## Deploying the web root
 
-Use the repository root with Bun and Node 22. Provision Postgres with the schema and listed directory first. The build reads aggregate counts from that database and generates the logo from the same vector source as the social preview. No migration or import runs during build. On a fresh checkout run `bun db/prepare.ts` before standalone typechecks or tests. The normal build and dev scripts already do this.
+Use `apps/web` as the Vercel Root Directory with Bun and Node 22. Provision Postgres with the schema and listed directory first. The build reads aggregate counts from that database and generates the logo from the same vector source as the social preview. No migration or import runs during build. On a fresh checkout run `bun db/prepare.ts` before standalone typechecks or tests. The normal build and dev scripts already do this.
 
 - Run `bun run build` and `PORT=3287 bun run preview` with server environment variables available. Verify with `node db/verify-build.mjs`.
 - Run `bun run build:vercel` and `node db/verify-build.mjs --vercel` to exercise the production function locally. Both checks require a local database. Use Node's --env-file option if needed.
