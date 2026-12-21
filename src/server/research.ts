@@ -2,7 +2,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { generateText, tool } from 'ai'
 import { z } from 'zod'
 import { flashModel } from './provider'
-import { webSources } from './grounding'
+import { addSources, groundingMetadata, type WebSource } from './grounding'
 import type { Meter } from './guards'
 
 export function openQuery(query: string, request: string) {
@@ -13,7 +13,7 @@ export function openQuery(query: string, request: string) {
     .trim()
 }
 
-export function research(request: string, grounding: unknown[], meter?: Meter) {
+export function research(request: string, links: WebSource[], meter?: Meter) {
   let calls = 0
   return tool({
     description:
@@ -36,9 +36,8 @@ export function research(request: string, grounding: unknown[], meter?: Meter) {
       })
       const metadata = result.providerMetadata?.google?.groundingMetadata
       meter?.step(result.usage, metadata)
-      const evidence = z
-        .object({
-          groundingChunks: z.array(z.object({ web: z.object({ uri: z.string() }).nullish() })),
+      const evidence = groundingMetadata
+        .extend({
           groundingSupports: z.array(
             z.object({
               segment: z.object({ text: z.string().nullish() }).nullish(),
@@ -49,8 +48,7 @@ export function research(request: string, grounding: unknown[], meter?: Meter) {
         .safeParse(metadata)
       if (!evidence.success)
         return { error: 'No verifiable passages returned. Rephrase the public query or state the limitation.' }
-      grounding.push(metadata)
-      const links = webSources(grounding)?.links ?? []
+      await addSources(links, evidence.data, abortSignal)
       const { groundingChunks, groundingSupports } = evidence.data
       const passages = groundingSupports
         .flatMap((s) => {
@@ -62,7 +60,7 @@ export function research(request: string, grounding: unknown[], meter?: Meter) {
         })
         .slice(0, 16)
       return passages.length
-        ? { passages, sources: links.map((l, i) => ({ key: 'W' + (i + 1), title: l.title })) }
+        ? { passages, sources: links.map((l, i) => ({ key: 'W' + (i + 1), title: l.title, video: l.video })) }
         : { error: 'The results did not support a verifiable answer.' }
     },
   })

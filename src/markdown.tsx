@@ -4,6 +4,7 @@ import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { ElementContent, Root } from 'hast'
 
+import { youtube } from './youtube'
 import { hold } from './notation'
 import { notation, notationComponents } from './notation-view'
 
@@ -24,32 +25,6 @@ export function picture(url: string): boolean {
   } catch {
     return false
   }
-}
-
-// The video a YouTube address points to, or null. Only YouTube's own hosts over https count, in the
-// four shapes a video address takes, and only with an id that is exactly the eleven characters a
-// YouTube id is. `tall` is a Short, which is upright.
-export function youtube(url: string): { id: string; tall: boolean } | null {
-  let at: URL
-  try {
-    at = new URL(url)
-  } catch {
-    return null
-  }
-  if (at.protocol !== 'https:' || at.username || at.password || at.port) return null
-  const host = at.hostname.toLowerCase()
-  const parts = at.pathname.split('/').filter(Boolean)
-  const id =
-    host === 'youtu.be' && parts.length === 1
-      ? parts[0]
-      : ['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)
-        ? parts.length === 1 && parts[0] === 'watch'
-          ? at.searchParams.get('v')
-          : parts.length === 2 && (parts[0] === 'shorts' || parts[0] === 'embed')
-            ? parts[1]
-            : null
-        : null
-  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? { id, tall: parts[0] === 'shorts' } : null
 }
 
 // Only ordinary web and mail addresses become links, and only a plain https address becomes a
@@ -85,6 +60,24 @@ function Video({ id, tall, title }: { id: string; tall: boolean; title: string }
 
 // The words of a piece of the page, without its markup.
 const words = (node: ElementContent): string => (node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(words).join('') : '')
+
+// Keep links usable even when embedding is disabled. A citation and a named link
+// to the same video in one paragraph share a player. Tight lists have no paragraph.
+function players(children: ElementContent[] = []) {
+  const videos = new Map<string, { id: string; tall: boolean; title: string }>()
+  function visit(node: ElementContent) {
+    if (node.type !== 'element') return
+    if (node.tagName === 'a') {
+      const video = youtube(String(node.properties.href ?? ''))
+      if (!video || videos.has(video.id)) return
+      const label = words(node).trim()
+      const title = !label || /^(https?:\/\/|W\d+$)/i.test(label) ? 'YouTube video' : label
+      videos.set(video.id, { ...video, title })
+    } else if (['strong', 'em', 'del'].includes(node.tagName)) node.children.forEach(visit)
+  }
+  children.forEach(visit)
+  return [...videos.values()].map(video => <Video key={video.id} {...video} />)
+}
 
 // Wraps each word of a reply that is arriving in its own span, so a word fades in as it lands and the
 // text grows smoothly instead of jumping. Code is left whole. Words already on screen keep their
@@ -122,22 +115,14 @@ const COMPONENTS = {
   h4: ({ children }) => <h5 className={`${HEADING} text-[16.5px]/7`}>{children}</h5>,
   h5: ({ children }) => <h5 className={`${HEADING} text-[16.5px]/7`}>{children}</h5>,
   h6: ({ children }) => <h5 className={`${HEADING} text-[16.5px]/7`}>{children}</h5>,
-  // A YouTube link standing alone on its own line is the video itself. One inside a sentence stays a link.
-  p: ({ children, node }) => {
-    const only = node?.children.filter((child) => child.type !== 'text' || child.value.trim())
-    const link = only?.length === 1 && only[0].type === 'element' && only[0].tagName === 'a' ? only[0] : null
-    const video = link && youtube(String(link.properties.href ?? ''))
-    if (!link || !video) return <p>{children}</p>
-    const said = words(link).trim()
-    return <Video id={video.id} tall={video.tall} title={!said || /^https?:\/\//i.test(said) ? 'YouTube video' : said} />
-  },
+  p: ({ children, node }) => <><p>{children}</p>{players(node?.children)}</>,
   ul: ({ children }) => <ul className={`${LIST} list-disc marker:text-sky/70`}>{children}</ul>,
   ol: ({ children, start }) => (
     <ol start={start} className={`${LIST} list-decimal marker:font-semibold marker:text-haze marker:tabular-nums`}>
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="pl-1">{children}</li>,
+  li: ({ children, node }) => <li className="pl-1">{children}{players(node?.children)}</li>,
   strong: ({ children }) => <strong className="font-bold text-ice">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
   del: ({ children }) => <del className="text-mist line-through">{children}</del>,

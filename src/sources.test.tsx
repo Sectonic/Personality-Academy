@@ -1,95 +1,64 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MessageView } from './chat'
+import { citationStream } from './server/citations'
+import { addSources, type WebSource } from './server/grounding'
+import type { BotMessage } from './threads'
 
-import { SUGGESTION_POLICY, SUGGESTION_SANDBOX, WebSourcesCard, suggestionPage } from './sources'
+const redirect = 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc'
+const id = 'dQw4w9WgXcQ'
+const watch = 'https://www.youtube.com/watch?v=' + id
+const step = { groundingChunks: [{ web: { uri: redirect, title: 'youtube.com' } }] }
+const saved = { kind: 'webSources' as const, links: [{ title: 'youtube.com', url: redirect }], suggestions: ['<div>Search for the official video</div>'] }
 
-const chips = '<style>.chip{color:red}</style><div class="container"><a class="chip" href="https://www.google.com/search?q=OPS">OPS</a></div>'
-const card = (links: { title: string; url: string }[], suggestions: string[]) => renderToStaticMarkup(<WebSourcesCard visual={{ kind: 'webSources', links, suggestions }} />)
+function render(text: string, extra: Partial<BotMessage> = {}) {
+  const message: BotMessage = { id: 'r', role: 'bot', seq: 2, status: 'done', text, ...extra }
+  return renderToStaticMarkup(<MessageView message={message} fresh={message.status === 'streaming'} />)
+}
 
-test('a suggestion is sealed in a page that may style itself and do nothing else', () => {
-  expect(SUGGESTION_POLICY).toBe("default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'")
-  const page = suggestionPage(chips)
-  // The policy is in place before any of the supplied HTML, so it governs all of it.
-  expect(page.indexOf('Content-Security-Policy')).toBeGreaterThan(0)
-  expect(page.indexOf('Content-Security-Policy')).toBeLessThan(page.indexOf(chips))
-  expect(page).toContain(`content="${SUGGESTION_POLICY}"`)
-  expect(page).toContain('<base target="_blank">')
-  // The HTML is carried exactly as supplied, inside the body.
-  expect(page).toContain(`<body>${chips}</body>`)
-  // Even HTML that tries to close the page and start again is still after the policy.
-  const hostile = '</body></html><html><head><script>alert(1)</script></head>'
-  expect(suggestionPage(hostile).indexOf('Content-Security-Policy')).toBeLessThan(suggestionPage(hostile).indexOf(hostile))
+test('saved source cards leave no chips, suggestion iframe or empty wrapper', () => {
+  expect(render('Reply', { visual: saved })).toBe(render('Reply'))
+  expect(render('Reply', { visuals: [saved] })).toBe(render('Reply'))
 })
 
-test('each suggestion gets a frame of its own that cannot run script or act as this site', () => {
-  expect(SUGGESTION_SANDBOX).toBe('allow-popups allow-popups-to-escape-sandbox')
-  const out = card([], [chips, chips.replace('OPS', 'Animals')])
-  const frames = out.match(/<iframe[^>]*>/g)!
-  expect(frames).toHaveLength(2)
-  for (const frame of frames) {
-    expect(frame).toContain(`sandbox="${SUGGESTION_SANDBOX}"`)
-    expect(frame).not.toMatch(/allow-scripts|allow-same-origin|allow-forms|allow-top-navigation/)
-    expect(frame).toContain('title="Google Search suggestions"')
-    expect(frame).toContain('referrerPolicy="no-referrer"')
-    expect(frame).toContain('srcDoc="')
-    expect(frame).not.toMatch(/ src="/)
+test('a direct video needs no exact source match, including in a tight list', () => {
+  const text = citationStream('', () => []).push('- [Official video](' + watch + ')', true)
+  const out = render(text)
+  expect(out).toContain('href="' + watch + '"')
+  expect(out).toContain('/embed/' + id)
+  expect(out).not.toContain('unverified link omitted')
+})
+
+test('streamed direct links, Google redirects and citation keys play in chat and after reload', async () => {
+  const links: WebSource[] = []
+  const requests: string[] = []
+  await addSources(links, step, undefined, async (url, init) => {
+    requests.push(url.href + ' ' + init.redirect)
+    return Response.redirect(watch)
+  })
+  expect(requests).toEqual([redirect + ' manual'])
+  for (const url of [watch, 'https://youtu.be/' + id, redirect]) {
+    const stream = citationStream('Can you find the official music video?', () => links)
+    const input = 'Here’s [Rick Astley – Never Gonna Give You Up](' + url + ') [W1].'
+    const text = [...input].map(c => stream.push(c)).join('') + stream.push('', true)
+    for (const out of [render(text, { status: 'streaming' }), render(text, { visuals: [saved] })]) {
+      expect(out).toContain('href="' + (url === redirect ? watch : url) + '"')
+      expect(out).toContain('href="' + watch + '"')
+      expect(out.match(/<iframe/g)).toHaveLength(1)
+      expect(out).toContain('src="https://www.youtube-nocookie.com/embed/' + id + '"')
+      expect(out).not.toMatch(/unverified link omitted|srcDoc|Sources from the web|Search for the official video|vertexaisearch/)
+    }
   }
-  // The supplied HTML is only ever inside a frame's own page, escaped as an attribute. None of it is
-  // part of this page: no chip, no style and no link of Google's is an element here.
-  expect(out).not.toMatch(/<a class="chip"|<style|<div class="container"/)
-  expect(out).toContain('&lt;a class=&quot;chip&quot;')
+  expect(render(citationStream('', () => links).push('Watch it here [W1].', true))).toContain('/embed/' + id)
 })
 
-test('the pages a reply drew on are plain links that open safely, and only web addresses qualify', () => {
-  const out = card(
-    [
-      { title: 'objectivepersonality.com', url: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc' },
-      { title: '', url: 'https://www.example.test/page' },
-      { title: 'Bad', url: 'javascript:alert(1)' },
-      { title: 'Data', url: 'data:text/html,x' },
-    ],
-    [],
-  )
-  expect(out).toContain('aria-label="Sources from the web"')
-  expect(out.match(/<a /g)).toHaveLength(2)
-  expect(out).toContain('<a href="https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc" target="_blank" rel="noopener noreferrer"')
-  expect(out).toContain('>objectivepersonality.com<')
-  // A source with no title is named by its site.
-  expect(out).toContain('>example.test<')
-  expect(out).not.toMatch(/javascript:|data:text/)
-  expect(out).toContain('opens in a new tab')
-  expect(out).not.toContain('<iframe')
-})
-
-test('source links stay this site\'s own pills, lined up with Google\'s row, with no surface or frame drawn around either', () => {
-  const out = card([{ title: 'objectivepersonality.com', url: 'https://example.test/a' }], [chips])
-  // No grey of Google's is borrowed for anything of ours, and nothing is drawn around the group.
-  expect(out).not.toMatch(/#1f1f1f|#2c2c2c|#3c4043|#ffffff26/)
-  expect(/^<aside[^>]*>/.exec(out)![0]).not.toMatch(/bg-|ring|shadow|border|rounded/)
-  // Our link is the blue pill, the height of one of Google's chips, and still a real link.
-  const link = /<a [^>]*>/.exec(out)![0]
-  for (const part of ['bg-sky/8', 'inset-ring-sky/25', 'h-8', 'text-sm/5', 'target="_blank"', 'rel="noopener noreferrer"', 'href="https://example.test/a"']) expect(link).toContain(part)
-  expect(out).toContain('opens in a new tab')
-  // One mark on the left, 12 in where Google's logo sits, and the first pill 42 in: 34 of padding and 8 of margin.
-  expect(out.match(/<svg/g)).toHaveLength(1)
-  expect(out).toMatch(/<svg[^>]*class="[^"]*left-3[^"]*size-\[18px\]/)
-  expect(out).toContain('pl-[34px]')
-  expect(link).toContain('mx-2')
-  // The frame is exactly the height of Google's row, bare, and holds exactly what was supplied.
-  const frame = /<iframe[^>]*>/.exec(out)![0]
-  expect(frame).toContain('h-12')
-  expect(frame).toContain('border-0')
-  expect(frame).not.toMatch(/ring|shadow|rounded|bg-/)
-  expect(frame).toContain(`sandbox="${SUGGESTION_SANDBOX}"`)
-  expect(suggestionPage(chips)).toContain(`<body>${chips}</body>`)
-  expect(out).not.toMatch(/pointer-events-none|absolute inset-0|mask-/)
-  // With no suggestions the links look exactly the same.
-  const alone = card([{ title: 'objectivepersonality.com', url: 'https://example.test/a' }], [])
-  expect(/<a [^>]*>/.exec(alone)![0]).toBe(link)
-  expect(alone).not.toContain('<iframe')
-})
-
-test('nothing to show draws nothing', () => {
-  expect(card([], [])).toBe('')
-  expect(card([{ title: 'Bad', url: 'ftp://example.test' }], ['  '])).toBe('')
+test('failed and non-video redirects stay clickable without approving other destinations', async () => {
+  for (const request of [async () => Response.redirect('https://fake.test'), async () => { throw Error('timeout') }]) {
+    const links: WebSource[] = []
+    await addSources(links, step, undefined, request)
+    const text = citationStream('', () => links).push('[W1] https://www.youtube.com.fake.test/watch?v=' + id, true)
+    expect(render(text)).toContain('href="' + redirect + '"')
+    expect(text).toContain('[unverified link omitted]')
+    expect(render(text)).not.toContain('<iframe')
+  }
 })
