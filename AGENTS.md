@@ -1,6 +1,6 @@
 # Personality Academy
 
-The website lives in `apps/web`. Website paths below are relative to that workspace. The read-only knowledge service lives in `apps/eval-api` and its HTTP-only client in `packages/ops-cli`. Before cleanup, check `git status --short` and `git worktree list`. Other checkouts contain local-only code, private OPS material and model experiments. Preserve them. Keep private sources, credentials, transcripts and evaluation runs out of Git, public assets, prompts and logs.
+The website lives in `apps/web`. Website paths below are relative to that workspace. The session-scoped knowledge service lives under `/api/typing` in the website and its HTTP-only client in `packages/ops-cli`. Before cleanup, check `git status --short` and `git worktree list`. Other checkouts contain local-only code, private OPS material and model experiments. Preserve them. Keep private sources, credentials, transcripts and evaluation runs out of Git, public assets, prompts and logs.
 
 ## Make a change
 

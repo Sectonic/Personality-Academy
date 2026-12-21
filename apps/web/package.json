@@ -13,6 +13,7 @@
     "test": "bun test",
     "db:up": "docker compose --env-file .env.local up -d --wait",
     "db:migrate": "bun db/migrate.ts",
+    "db:import-kb": "bun db/import-kb.ts",
     "db:scan": "bun db/scan.ts",
     "db:import": "bun db/import.ts .review.local/ops.json",
     "db:verify": "bun db/verify.ts",
@@ -23,6 +24,7 @@
     "check": "bun run lint && bun run typecheck && bun test",
     "eval:run": "bun evals/run.ts",
     "check:db": "bun run db:verify && bun db/verify-catalog.ts && bun db/verify-guards.ts",
+    "check:typing": "bun db/verify-typing.ts",
     "eval:grade": "bun evals/grade.ts",
     "check:ops": "python3 scripts/verify_ops.py"
   },

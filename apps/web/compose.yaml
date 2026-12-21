@@ -1,7 +1,8 @@
 name: pa-web-design
 services:
   db:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
+    shm_size: 1gb
     environment:
       POSTGRES_USER: academy
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.local}

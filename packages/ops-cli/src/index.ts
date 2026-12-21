@@ -7,7 +7,7 @@ definitions in the glossary, then read surrounding lines and cite source IDs.
   ops-kb glossary <term> [--limit N]
   ops-kb passage <source_id> [--start N] [--end N]
 Use --json with any command. Lines are 1-based, inclusive, up to 60.
-Set OPS_API_URL and OPS_SESSION_TOKEN.`
+Set OPS_SESSION_TOKEN. OPS_API_URL defaults to http://localhost:3210.`
 
 export function parse(args: string[]) {
   const [command, ...rest] = args
@@ -25,7 +25,7 @@ export function parse(args: string[]) {
   const input = positionals.join(' ').trim()
   if (!input) throw Error('Missing input')
   const body: Record<string, string | number> = {
-    [command === 'search' ? 'query' : command === 'glossary' ? 'term' : 'source_id']: input,
+    [command === 'search' ? 'query' : command === 'glossary' ? 'term' : 'sourceId']: input,
   }
   for (const [name, value] of Object.entries(values)) {
     if (typeof value !== 'string') continue
@@ -56,9 +56,9 @@ function format(hit: Hit) {
 async function main(args: string[]) {
   if (args.includes('--help') || args.includes('-h')) return console.log(help)
   const { command, body, json } = parse(args)
-  const { OPS_API_URL: url, OPS_SESSION_TOKEN: token } = process.env
-  if (!url || !token) throw Error('Set OPS_API_URL and OPS_SESSION_TOKEN')
-  const response = await fetch(url.replace(/\/$/, '') + '/v1/' + command, {
+  const { OPS_API_URL: url = 'http://localhost:3210', OPS_SESSION_TOKEN: token } = process.env
+  if (!url || !token) throw Error('Set OPS_SESSION_TOKEN. OPS_API_URL defaults to http://localhost:3210')
+  const response = await fetch(url.replace(/\/$/, '') + '/api/typing/' + command, {
     method: 'POST',
     redirect: 'error',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

@@ -1,14 +1,13 @@
 {
   "name": "pa-workspace",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": ["apps/web", "packages/ops-cli"],
   "devDependencies": { "ops-cli": "workspace:*" },
   "scripts": {
     "lint": "bun run --workspaces lint",
     "typecheck": "bun run --workspaces typecheck",
     "test": "bun run --workspaces test",
     "check": "bun run lint && bun run typecheck && bun run test",
-    "dev:web": "bun run --cwd apps/web dev",
-    "dev:eval-api": "bun run --cwd apps/eval-api dev"
+    "dev:web": "bun run --cwd apps/web dev"
   }
 }
