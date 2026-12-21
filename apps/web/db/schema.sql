@@ -131,3 +131,41 @@ alter table person add column if not exists portrait_source text;
 -- Public-facing action labels and lesson checkpoints only. No model reasoning or raw tool inputs.
 alter table chat_turn add column if not exists details jsonb;
 alter table chat_share add column if not exists entry_context jsonb;
+
+create extension if not exists vector;
+create table if not exists kb_sources (
+  id text primary key, kind text not null, title text not null, body text not null,
+  body_tsv tsvector generated always as (to_tsvector('english', title || ' ' || body)) stored
+);
+create index if not exists kb_sources_body on kb_sources using gin(body_tsv);
+create index if not exists kb_sources_kind on kb_sources(kind);
+create table if not exists kb_chunks (
+  id integer primary key, source_id text not null references kb_sources(id) on delete cascade,
+  first_pos integer not null, last_pos integer not null, content text not null,
+  content_tsv tsvector generated always as (to_tsvector('english', content)) stored,
+  embedding halfvec(1024)
+);
+create index if not exists kb_chunks_content on kb_chunks using gin(content_tsv);
+create index if not exists kb_chunks_source on kb_chunks(source_id);
+create index if not exists kb_chunks_embedding on kb_chunks using hnsw(embedding halfvec_cosine_ops);
+create table if not exists typing_sessions (
+  id uuid primary key default gen_random_uuid(), token_hash text unique not null,
+  person_id integer references person(id) on delete set null,
+  subject_name text, eval_run_id text, label text,
+  exclude_terms text[] not null default '{}', exclude_source_ids text[] not null default '{}',
+  exclude_kinds text[] not null default '{}', created_at timestamptz not null default now()
+);
+create table if not exists typing_query_logs (
+  id bigint generated always as identity primary key,
+  session_id uuid not null references typing_sessions(id) on delete cascade,
+  endpoint text not null, args jsonb not null, mode text, hits integer not null default 0,
+  filtered integer not null default 0, blocked boolean not null default false,
+  status integer not null, latency_ms integer not null, created_at timestamptz not null default now()
+);
+create index if not exists typing_logs_session on typing_query_logs(session_id, created_at);
+
+-- Deny access through public Data API roles. The server connects as table owner.
+alter table kb_sources enable row level security;
+alter table kb_chunks enable row level security;
+alter table typing_sessions enable row level security;
+alter table typing_query_logs enable row level security;

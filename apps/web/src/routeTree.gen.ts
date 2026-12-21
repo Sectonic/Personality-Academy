@@ -27,6 +27,7 @@ import { Route as ChatChar123PageChar125RouteImport } from './routes/chat.{-$pag
 import { Route as OgImageRouteImport } from './routes/og.$image'
 import { Route as ShareShareIdRouteImport } from './routes/share.$shareId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
+import { Route as ApiTypingSplatRouteImport } from './routes/api.typing.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -118,6 +119,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTypingSplatRoute = ApiTypingSplatRouteImport.update({
+  id: '/api/typing/$',
+  path: '/api/typing/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/typing/$': typeof ApiTypingSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/typing/$': typeof ApiTypingSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/typing/$': typeof ApiTypingSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/og/$image'
     | '/share/$shareId'
     | '/api/auth/$'
+    | '/api/typing/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/og/$image'
     | '/share/$shareId'
     | '/api/auth/$'
+    | '/api/typing/$'
   id:
     | '__root__'
     | '/'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/og/$image'
     | '/share/$shareId'
     | '/api/auth/$'
+    | '/api/typing/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -257,6 +269,7 @@ export interface RootRouteChildren {
   OgImageRoute: typeof OgImageRoute
   ShareShareIdRoute: typeof ShareShareIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiTypingSplatRoute: typeof ApiTypingSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -387,6 +400,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/typing/$': {
+      id: '/api/typing/$'
+      path: '/api/typing/$'
+      fullPath: '/api/typing/$'
+      preLoaderRoute: typeof ApiTypingSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -422,6 +442,7 @@ const rootRouteChildren: RootRouteChildren = {
   OgImageRoute: OgImageRoute,
   ShareShareIdRoute: ShareShareIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiTypingSplatRoute: ApiTypingSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
