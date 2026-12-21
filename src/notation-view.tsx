@@ -98,7 +98,7 @@ const SIGN = 'text-xl/none font-bold text-haze'
 function Combine({ parts: written, className }: { parts: readonly [Token, Token]; className: string }) {
   const [turns, setTurns] = useState<readonly [number, number]>([0, 0])
   const parts = written.map((part, i) => (turns[i] % 2 ? opposite(part)! : part))
-  const result = combine(parts[0], parts[1])!
+  const result = combine(parts[0], parts[1])
   return (
     <div role="group" aria-label={`${say(written[0])} and ${say(written[1])} combined`} className={`flex flex-wrap items-center gap-x-2.5 gap-y-2 ${FIGURE} ${className}`}>
       {parts.map((part, i) => (
@@ -118,7 +118,9 @@ function Combine({ parts: written, className }: { parts: readonly [Token, Token]
       <span aria-hidden="true" className={SIGN}>=</span>
       {/* The widest result is an Animal's name. Its room is kept, so turning a part moves nothing. */}
       <output className="flex min-h-11 min-w-[116px] items-center">
-        <Mark key={turns[0] + turns[1]} token={result} size="lg" className={turns[0] + turns[1] ? 'animate-word' : ''} />
+        {result ? (
+          <Mark key={turns[0] + turns[1]} token={result} size="lg" className={turns[0] + turns[1] ? 'animate-word' : ''} />
+        ) : <span className="text-sm">Modalities must match</span>}
       </output>
     </div>
   )
@@ -147,7 +149,7 @@ export const notationComponents = {
   }, (a, b) => a.kind === b.kind && a.arg === b.arg && a.className === b.className),
 }
 
-type Node = { type: string; value?: string; children?: Node[]; data?: unknown }
+type Node = { type: string; value?: string; children?: Node[]; data?: { hName: string; hProperties: { kind: string; arg: string } } }
 // Words inside these are never read for marks: code, raw HTML, and anything that is or names a link.
 const CLOSED = new Set(['code', 'inlineCode', 'html', 'link', 'linkReference', 'definition', 'image', 'imageReference', 'footnoteReference'])
 
@@ -195,6 +197,36 @@ function read(parent: Node): Node {
   return parent
 }
 
-// Reads a reply's marks and figures out of its Markdown, once the Markdown itself has been read. It
-// only ever sees plain words, so code, links, addresses and raw HTML keep every character they had.
-export const notation = () => (tree: unknown) => void read(tree as Node)
+// Give the diagram priority even when prose comes first. Keep the written
+// words, including emphasis, and never remove controls from a second figure.
+function simplifyMarks(tree: Node) {
+  const seen = new Set<string>()
+  const marks: Node[] = []
+  function collect(node: Node) {
+    if (node.type === 'opsMark') marks.push(node)
+    if (node.type === 'opsFigure') {
+      const { kind, arg } = node.data!.hProperties
+      const figure = isFigure(kind) && readFigure(kind, arg)
+      if (figure && figure.kind === 'combine') {
+        for (const token of [...figure.parts, figure.result]) seen.add(token.kind + ':' + say(token))
+      }
+      if (figure && figure.kind === 'axis') {
+        for (const token of figure.axes.flat()) seen.add(token.kind + ':' + say(token))
+      }
+    }
+    node.children?.forEach(collect)
+  }
+  collect(tree)
+  for (const node of marks) {
+    const { kind, arg } = node.data!.hProperties
+    const key = kind + ':' + arg
+    if (seen.has(key)) {
+      node.type = 'text'
+      node.value = arg
+      delete node.data
+    }
+    seen.add(key)
+  }
+}
+
+export const notation = () => (tree: unknown) => simplifyMarks(read(tree as Node))

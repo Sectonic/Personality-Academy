@@ -46,7 +46,7 @@ test('the ranking sits on a bell curve: symmetric, dense in the middle, with PB/
   expect(pct).toEqual([...pct].reverse().map((v) => -v))
   expect(new Set(pct).size).toBe(16)
   const gaps = pct.slice(1).map((v, i) => v - pct[i])
-  expect(gaps.slice(0, 7)).toEqual([...gaps.slice(0, 7)].sort((a, b) => b - a))
+  expect(gaps.slice(0, 7)).toEqual(gaps.slice(0, 7).sort((a, b) => b - a))
   expect(Math.min(...gaps)).toBe(gaps[7])
   expect(spectrumAt('SCBP')).toBe(0)
   expect(spectrumAt('PBCS')).toBe(100)

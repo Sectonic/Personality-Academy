@@ -221,7 +221,7 @@ const Glyph = ({ state, n }: { state: State; n: number }) =>
   )
 
 const TONES = ['amber', 'violet']
-const POSES = [<Inspecting />, <Juggling />]
+const POSES = [<Inspecting key="inspect" />, <Juggling key="juggle" />]
 const STATUS: Record<State, string> = { done: ', completed', current: ', in progress', todo: '' }
 
 export function Fieldwork({ onLesson }: { onLesson: (id: string) => void }) {

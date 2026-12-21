@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 
-import { COINS, matchesOf, settled, shapeOf, summaryOf, traitRows } from './coins'
+import { COINS, matchesOf, settled, shapeOf, summaryOf } from './coins'
+import { axes, requestedRows } from './traits'
 import type { Coin, Selection, Shape } from './coins'
 import { AnimalRow, Spectra } from './diagrams'
 import type { EntryContext } from './entry'
@@ -262,15 +263,14 @@ export function ChartWorkspace({ onContext, initial }: ChartProps) {
   const [selection, setSelection] = useState<Selection>(initial ?? {})
   const matches = useMemo(() => matchesOf(selection), [selection])
   const shape = useMemo(() => shapeOf(matches), [matches])
-  const traits = useMemo(() => initial ? null : traitRows([{ label: 'This chart', matches }]), [matches, initial])
+  const traits = useMemo(() => initial ? null : requestedRows(axes, [{ label: 'This chart', matches }]), [matches, initial])
   const chosen = Object.keys(selection).length > 0
 
   // Only a change of state is reported. A parent that passes a new function on every render must not
   // be told again.
-  const report = useRef(onContext)
-  report.current = onContext
+  const report = useEffectEvent((summary: string) => onContext?.({ kind: 'chart', summary }))
   const summary = useMemo(() => initial ? null : summaryOf(selection), [selection, initial])
-  useEffect(() => { if (summary) report.current?.({ kind: 'chart', summary }) }, [summary])
+  useEffect(() => { if (summary) report(summary) }, [summary])
 
   return (
     <div className="@container mx-auto grid w-full max-w-[760px] gap-3">

@@ -18,7 +18,13 @@
     "db:verify": "bun db/verify.ts",
     "build:vercel": "NITRO_PRESET=vercel bun run build",
     "portraits:stage": "bun db/portraits.ts",
-    "portraits:sync": "bun db/r2.ts"
+    "portraits:sync": "bun db/r2.ts",
+    "lint": "oxlint --deny-warnings src db evals vite.config.ts",
+    "check": "bun run lint && bun run typecheck && bun test",
+    "eval:run": "bun evals/run.ts",
+    "check:db": "bun run db:verify && bun db/verify-catalog.ts && bun db/verify-guards.ts",
+    "eval:grade": "bun evals/grade.ts",
+    "check:ops": "python3 scripts/verify_ops.py"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.146",
@@ -55,6 +61,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
+    "oxlint": "^1.98.0",
     "sharp": "^0.35.6",
     "typescript": "^6.0.2",
     "vite": "^8.0.0"

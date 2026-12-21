@@ -1,25 +1,10 @@
 import { allTypes, normalizeCode, parseType } from '../codec'
 import { ANIMALS, ORDERS, codeOf, orderCode } from '../ops'
-import type { ParsedType, SpectrumRow, Subject, TraitPole } from '../contracts'
+import type { SpectrumRow, Subject } from '../contracts'
 import { previewPeople } from './people'
-import ranks from './rank'
-
-// PA-old's TypeChart analytics, evaluated once for every canonical type. Each column
-// is a rank towards the right pole (1 = strongest). The old tables include ties.
-export const axes = ['energy', 'gathering', 'perception', 'judgment', 'modality'] as const
-type Axis = (typeof axes)[number]
-const scales: Record<Axis, [string, string, number]> = {
-  energy: ['Introversion', 'Extroversion', 512],
-  gathering: ['Organize', 'Gather', 512],
-  perception: ['Sensory', 'Intuition', 128],
-  judgment: ['Feeling', 'Thinking', 128],
-  modality: ['Feminine', 'Masculine', 512],
-}
-// Tool requests can name a pole directly. Keep axis names for general overviews.
-export const traitChoices = [...axes, 'introversion', 'extroversion', 'organize', 'gather', 'sensory', 'intuition', 'feeling', 'thinking', 'feminine', 'masculine'] as const
+import { axes, pole, scales, traitRow, type Group } from '../traits'
 
 const types = [...allTypes().values()]
-const table: Record<string, number[]> = ranks
 
 export async function resolveSubject(input: string): Promise<Subject | null> {
   const type = parseType(input)
@@ -32,7 +17,6 @@ export async function resolveSubject(input: string): Promise<Subject | null> {
   return { kind: 'person', person }
 }
 
-type Group = { label: string; matches: ParsedType[] }
 function partialGroup(input: string): Group | null | undefined {
   const code = normalizeCode(input)
   const animal = Object.entries(ANIMALS).find(([letter, a]) => letter === code || a.name.toUpperCase() === code)
@@ -62,44 +46,6 @@ export async function spectrumGroup(input: string): Promise<Group | null> {
   if (subject.kind === 'animals') return null // Complete orders were handled by partialGroup.
   if (subject.kind === 'person') return subject.person.type ? { label: subject.person.name, matches: [subject.person.type] } : null
   return { label: codeOf(subject.type), matches: [subject.type] }
-}
-
-// Reproduce getResults in PA-old. Rank one is displayed as 100 even when the
-// ordinary formula would round down. Keep the upper endpoint in the final bin.
-function percentage(rank: number, total: number) {
-  return rank === 1 ? 100 : Math.round((100 - (rank / total) * 100 + Number.EPSILON) * 10) / 10
-}
-
-function pole(values: number[], total: number): TraitPole {
-  const best = Math.min(...values)
-  const worst = Math.max(...values)
-  const bins = new Set(values.map((r) => Math.min(15, Math.floor(percentage(r, total) / 6.25))))
-  return { best, worst, total, low: percentage(worst, total), high: percentage(best, total), bins: [...bins].sort((a, b) => a - b) }
-}
-
-export function requestedRows(requested: (typeof traitChoices)[number][], groups: Group[]) {
-  const rows = new Map<Axis, SpectrumRow>()
-  for (const key of requested) {
-    const axis = axes.find((a) => a === key || scales[a][0].toLowerCase() === key || scales[a][1].toLowerCase() === key)
-    if (!axis || rows.has(axis)) continue
-    rows.set(axis, traitRow(axis, groups, scales[axis][0].toLowerCase() === key))
-  }
-  return [...rows.values()]
-}
-
-export function traitRow(axis: Axis, groups: Group[], reverse = false): SpectrumRow {
-  const [a, b, count] = scales[axis]
-  const [left, right] = reverse ? [b, a] : [a, b]
-  const index = axes.indexOf(axis)
-  const points = groups.map(({ label, matches }) => {
-    const values = matches.map((t) => table[normalizeCode(codeOf(t))][index])
-    const direct = pole(values, count)
-    // The two ranks sum to total + 1. Inverting the displayed percentage loses a rank.
-    const inverse = pole(values.map((rank) => count + 1 - rank), count)
-    const [leftPole, rightPole] = reverse ? [direct, inverse] : [inverse, direct]
-    return { label, low: rightPole.low, high: rightPole.high, leftPole, rightPole }
-  })
-  return { left, right, points }
 }
 
 // Saved replies used 0–100 coordinates scaled by (total - 1). Recover exact ranks

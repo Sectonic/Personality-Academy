@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { entryContext } from './entry'
-import { conversation, modelMessages } from './server/agent'
+import { conversation, modelMessages } from './server/turn'
 import { history } from './transport'
 import { createChat } from './threads'
 

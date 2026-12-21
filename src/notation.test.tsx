@@ -23,7 +23,7 @@ test('a mark names only what is real, and anything else is refused', () => {
   expect(token('animal', '(consume)')).toEqual({ kind: 'animal', animal: 'C', last: true })
   expect(token('social', '3')).toEqual({ kind: 'social', level: 3 })
   expect(token('family', 'NF')).toEqual({ kind: 'family', letters: ['N', 'F'] })
-  for (const [name, arg] of [['letter', 'Q'], ['letter', 'f'], ['letter', 'xF'], ['function', 'ni'], ['function', 'Nx'], ['function', 'mmNi'], ['need', 'Oo'], ['need', 'Ni'], ['animal', 'Dog'], ['animal', '(Blast'], ['social', '5'], ['social', '0'], ['family', 'FN'], ['family', 'NS'], ['function', 'Ni" onload="x'], ['letter', '']] as const)
+  for (const [name, arg] of [['letter', 'Q'], ['letter', 'f'], ['letter', 'xF'], ['function', 'ni'], ['function', 'Nx'], ['function', 'mmNi'], ['need', 'Oo'], ['need', 'Ni'], ['animal', 'Dog'], ['animal', 'constructor'], ['animal', '(Blast'], ['social', '5'], ['social', '0'], ['family', 'FN'], ['family', 'NS'], ['function', 'Ni" onload="x'], ['letter', '']] as const)
     expect(readToken(name, arg)).toBeNull()
 })
 
@@ -142,10 +142,10 @@ test('a mark that is still arriving never shows its colons or brackets', () => {
   // A reply read back from history is taken as written.
   expect(words(html('Ends with :fun'))).toBe('Ends with :fun')
   // Marks and figures arrive like the words around them, and are still when read back.
-  const live = html('A :function[Ni]\n\n::axis[Ni,Se]', { live: true })
+  const live = html('A :function[Ni]\n\n::axis[Ti,Fe]', { live: true })
   expect(live).toMatch(/aria-label="introverted Intuition \(Ni\)" class="[^"]*animate-word/)
   expect(live).toMatch(/aria-label="Axis:[^"]*" class="[^"]*animate-rise/)
-  expect(html('A :function[Ni]\n\n::axis[Ni,Se]')).not.toMatch(/animate-/)
+  expect(html('A :function[Ni]\n\n::axis[Ti,Fe]')).not.toMatch(/animate-/)
 })
 
 test('pieces reads a run of words into words, marks and figures', () => {
@@ -195,4 +195,30 @@ test('editable checklists accept partial evidence, refuse contradictions, and su
   expect(out).toContain('FF Ni/Te BP/C(S)')
   expect(out).not.toContain('Extroversion')
   expect(html('~~~\n::checklist[blank]\n~~~')).not.toContain('fieldset')
+})
+
+test('one interactive combination owns its symbols in nearby prose, even for saved replies', () => {
+  for (const props of [{}, { streaming: true, live: true }]) {
+    const out = html('**:animal[P]** uses :function[Se] and :function[Te].\n\n::combine[Se,Te]\n\nThis is :animal[Play], not :animal[(Play)].', props)
+    expect(labels(out).filter(label => label === 'Play')).toHaveLength(1)
+    expect(labels(out).filter(label => label === 'extroverted Sensory (Se)')).toHaveLength(1)
+    expect(labels(out)).toContain('Play, the last Animal')
+    expect(words(out)).toContain('Play uses Se and Te.')
+    expect(out.match(/Show the opposite/g)).toHaveLength(2)
+  }
+})
+
+test('distinct combinations may share a function and separate replies may reuse marks', () => {
+  const out = html('::combine[Se,Te]\n\n::combine[Ni,Te]')
+  expect(labels(out).filter(label => label === 'extroverted Thinking (Te)')).toHaveLength(2)
+  expect(labels(html(':animal[P] then :animal[Play]'))).toEqual(['Play'])
+  expect(labels(html(':animal[Play]'))).toEqual(['Play'])
+})
+
+test('turning one of two matching modalities temporarily leaves no valid function', () => {
+  const letter = token('letter', 'mN')
+  const need = token('need', 'mOi')
+  expect(say(combine(letter, need)!)).toBe('mNi')
+  expect(combine(opposite(letter)!, need)).toBeNull()
+  expect(say(combine(opposite(letter)!, opposite(need)!)!)).toBe('fSe')
 })

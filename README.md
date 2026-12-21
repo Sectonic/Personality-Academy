@@ -1,13 +1,15 @@
 # Personality Academy
 
-An anonymous guide to Objective Personality built with TanStack Start, React, Tailwind CSS 4 and Vercel UI SDK.
+Personality Academy helps people learn Objective Personality, explore patterns in their own behavior and search a directory of recorded types. It supports guest chats and optional accounts. The website uses TanStack Start, React, Tailwind CSS 4 and Vercel UI SDK.
+
+Read the [agent brief and evaluation guide](docs/agent-quality.md) for architecture, examples and the private OPS inventory. See [AGENTS.md](AGENTS.md) for contribution rules.
 
 ## Run locally
 
 Use Bun and Docker. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in the ignored local environment file. Use the local database for all development and verification.
 
 ```sh
-bun install
+bun install --frozen-lockfile
 bun run db:up
 bun run db:migrate
 # Only for an initial scan or refresh, using your signed-in Aside account
@@ -47,12 +49,13 @@ Run `bun run db:migrate` before starting the updated server. The Postgres databa
 ## Check changes
 
 ```sh
-bun run typecheck
-bun test
-bun run db:verify
-bun db/verify-guards.ts
+bun db/prepare.ts
+bun run check
+bun run check:db
 bun run build
 ```
+
+The checks run lint, strict TypeScript and the offline tests, then local Postgres integration tests. Use `bun run check:ops` to verify the separate private sources when available. See the [evaluation guide](docs/agent-quality.md) before running paid model calls.
 
 Use [DESIGN.md](./DESIGN.md) for visual rules. Make website changes in [src](./src/).
 
@@ -83,7 +86,7 @@ The agent can choose a visual from the question and previous results. A follow-u
 - `spectrum` takes one to four subjects and one to five trait axes. The server resolves named people, full codes and groups of possible types. Each pole uses PA-old’s percentages and ranks. A partial code highlights only bands containing legal completions. A single Animal means all types leading with it. Positions describe Academy rankings, not measurements or population percentiles.
 - `practice` creates a short exercise from the current conversation. Each step has an observation, question, options, answer and explanation. The original homepage example remains fixed.
 
-The legacy TypeChart scoring rules in `src/server/rank.ts` calculate all five ranks for each of the 512 types, including ties.
+The legacy TypeChart scoring rules in `src/rank.ts` calculate all five ranks for each of the 512 types, including ties.
 
 Each histogram uses 16 equal bands. Each listed person contributes once to each pole. Bar heights are normalized to the busiest band across all ten poles. The directory import refreshes the aggregate counts in `src/trait-counts.json`. Run `bun db/trait-counts.ts` to refresh them separately before building. The displayed rank uses all possible codes, independent of how many people are listed.
 
@@ -99,11 +102,11 @@ Run `bun db/verify-share.ts 3271` against a local server on that port using the 
 
 Run `bun run db:migrate` and then `bun db/catalog.ts <stage-1-root> <absolute-path-to-ops.sqlite>` to provision a fresh database. The importer uses that checkout’s Python environment and read-only training reader. It replaces the local search corpus transactionally. Run `bun db/verify-catalog.ts` to check the import. Keep the source material in the private server database. Runtime queries need only Postgres.
 
-The model has one read-only OPS reference tool, `searchKnowledge`. It returns passages directly. PostgreSQL handles glossary aliases, source-specific verification and fallback when semantic retrieval has no results. The import excludes held-out recordings and teaching answers. 
+The model has one read-only OPS reference tool, `searchKnowledge`. It returns passages directly. PostgreSQL handles glossary aliases, source-specific verification and fallback when semantic retrieval has no results. The import excludes held-out recordings and teaching answers.
 
 ## Supermemory
 
-Set PA_SUPERMEMORY_READ_KEY to a read-only key scoped to `sujal-personality-academy-v2`. Run `bun run db:migrate` before upgrading to add the per-turn recall keys. For conversational retrieval, the server sends the latest question and up to two preceding messages to Supermemory as a bounded search query. It removes serialized cards, URLs, emails and long numbers. Personal details may remain. Supermemory rewrites the query and ranks generated memories and document chunks from `ops-curated-v1`. Connections between ranked matches help select up to five results. Inferences are marked tentative. The server records result IDs and text hashes in Postgres to skip repeats across the current turn and seven prior completed exchanges. The agent can call `searchKnowledge` for related concepts or request original passages from the Postgres catalog. Directory records and analytics stay in Postgres. Chat never writes to the namespace.
+Set PA_SUPERMEMORY_READ_KEY to a read-only key scoped to `sujal-personality-academy-v2`. Run `bun run db:migrate` before upgrading to add the per-turn recall keys. Automatic retrieval uses OPS terms or workspace context and skips recognized personal stories, chart entries, explicit source requests, focused tool requests and no-lookup turns. For conversational retrieval, the server sends the latest question and up to two preceding messages to Supermemory as a bounded search query. It removes serialized cards, URLs, emails and long numbers. Personal details may remain. Supermemory rewrites the query and ranks generated memories and document chunks from `ops-curated-v1`. Connections between ranked matches help select up to five results. Inferences are marked tentative. The server records result IDs and text hashes in Postgres to skip repeats across the current turn and seven prior completed exchanges. The agent can call `searchKnowledge` for related concepts or request original passages from the Postgres catalog. Directory records and analytics stay in Postgres. Chat never writes to the namespace.
 
 The offline sync requires the private, evidence-checked SQLite export at `.review.local/knowledge/knowledge.sqlite` and namespace keys in `~/.config/personality-academy/`. Keep the export and write key off the web server. Run `python3 db/knowledge-sync.py` with read-v2.key to compare inventory. Use `--apply` with write-v2.key to upload missing documents in source order. After an interrupted write, check inventory before resuming. Reposting an existing document can append content.
 

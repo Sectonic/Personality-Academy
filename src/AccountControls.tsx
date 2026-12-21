@@ -178,6 +178,7 @@ export function SavePrompt() {
   const [visible, show] = useState(false)
   useEffect(() => {
     try {
+      // oxlint-disable-next-line react/set-state-in-effect -- Read browser storage after hydration so the server and first render agree.
       show(!localStorage.getItem('pa:dismiss-save'))
     } catch {
       show(true)

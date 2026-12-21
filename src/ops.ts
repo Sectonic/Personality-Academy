@@ -60,6 +60,8 @@ export function chartOf(t: TypeSpec): { corners: readonly [Fn, Fn, Fn, Fn]; side
 export const stackOf = (t: TypeSpec) => [...chartOf(t).sides].sort((x, y) => x.rank - y.rank)
 
 export const orderCode = (o: Order) => `${o[0]}${o[1]}/${o[2]}(${o[3]})`
+export const possibleOrders = (types: readonly Pick<TypeSpec, 'order'>[]) =>
+  [...new Set(types.map(t => orderCode(t.order)))].sort()
 export const codeOf = (t: TypeSpec) => `${t.mod} ${t.saviors[0]}/${t.saviors[1]} ${orderCode(t.order)}`
 
 // A stack is legal when the lead function sits in the first Animal and the first two Animals

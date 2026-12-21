@@ -26,7 +26,7 @@ export const filters = z
       .string()
       .trim()
       .regex(/^(?:[CPBS]{1,4}|[CPBS]{2}\/ ?[CPBS](?:[CPBS]|\([CPBS]\))?|[CPBS]{3}\([CPBS]\))$/i)
-      .transform((value) => value.toUpperCase().replace(/[\/() ]/g, ''))
+      .transform((value) => value.toUpperCase().replace(/[/() ]/g, ''))
       .optional()
       .describe('Animal order or prefix, e.g. CP, CPSB or CP/S(B)'),
     social: z

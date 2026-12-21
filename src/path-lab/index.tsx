@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Fieldwork } from './Fieldwork'
 import { Observatory } from './Observatory'
@@ -30,11 +31,10 @@ export function PathSwitch({ selected }: { selected: string }) {
 
 export function PathExample({ selected, onLesson }: LessonProps & { selected: string }) {
   const name = concepts.find(value => value.toLowerCase() === selected)
-  const Example = name && examples[name]
   return (
     <div className="mx-auto w-full max-w-[680px]" data-path-example={selected}>
       <span className="mb-4 block text-center text-sm font-semibold text-mist min-[440px]:hidden">{name}</span>
-      {Example && <Example onLesson={onLesson} />}
+      {name && createElement(examples[name], { onLesson })}
     </div>
   )
 }

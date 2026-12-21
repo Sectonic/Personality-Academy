@@ -1,6 +1,7 @@
 import { checkpoint } from './server/inkling'
 import { expect, test } from 'bun:test'
-import { respond, type ChatEvent } from './server/agent'
+import { respond } from './server/agent'
+import { type ChatEvent } from './server/turn'
 
 // Exercise the SDK loop with deterministic Inkling responses and no external requests.
 test('a rejected quiz returns to Inkling while the successful diagram stays in the response', async () => {

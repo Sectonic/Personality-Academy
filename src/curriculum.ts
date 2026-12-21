@@ -35,7 +35,7 @@ export const chapters: Chapter[] = [
           'Separate the creators’ claims from independent evidence',
           'Test a possible type against repeated behavior',
         ],
-        cue: 'Welcome the learner to the Academy. Speak directly to a beginner in short sentences. Avoid jargon, stereotypes and dramatic language like obsess or spiral. Introduce Objective Personality (OPS) as a model for noticing patterns in what people repeatedly do. Explain why a coin helps: two observers can check one either/or question instead of guessing a whole type. Walk through Lead BEFORE any chart. A team misses deadlines. Does someone repeatedly check missing information (Observer) or who feels let down (Decider)? Choosing Observer as a hypothesis leaves 256 of 512 types. The chart has ten coins, nine independent because one Animal choice follows from others.',
+        cue: 'Welcome the learner to the Academy. Speak directly to a beginner in short sentences. Avoid jargon, stereotypes and dramatic language like obsess or spiral. Introduce Objective Personality (OPS) as a proposed model for noticing patterns in what people repeatedly do. Distinguish its claims from independently validated findings. Explain why a coin helps: two observers can check one either/or question instead of guessing a whole type. Walk through Lead BEFORE any chart. A team misses deadlines. Does someone repeatedly check missing information (Observer) or who feels let down (Decider)? Choosing Observer as a hypothesis leaves 256 of 512 types. The chart has ten coins, nine independent because one Animal choice follows from others.',
         sources: ['Introduction'],
       },
       {

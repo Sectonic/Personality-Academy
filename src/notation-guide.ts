@@ -16,7 +16,7 @@ Figures stand alone on their own line, with two colons and a blank line before a
 ::axis[Oi,Oe,Di,De] two axes: the outer pair first, then the doubled middle pair. This one is a double decider. ::axis[Ti,Fe,Ne,Si] is a double observer
 ::combine[N,Oe,Ne] two parts and what they make: a letter and a need make a function, ::combine[Ni,Te,Blast] or ::combine[Oi,De,Blast] an observer and a decider make an Animal, ::combine[N,F,NF] two letters make a family. The result may be left out: ::combine[Ni,Te]. The reader can press a part to see its opposite
 ::spectrum[PBCS] the energy spectrum with one Animal order selected
-::checklist[blank] editable Type Chart. Preselect only known coins: ::checklist[Oi,De] or ::checklist[Ni/Te] or ::checklist[FF Ni/Te BP/C(S)]. Use for trying changes, not static diagrams. Give one switch to try and what to watch. Edits stay local; ask what they picked before assuming.
+::checklist[blank] editable Type Chart. Preselect only known coins: ::checklist[Oi,De] or ::checklist[Ni/Te] or ::checklist[FF Ni/Te BP/C(S)]. Use for trying changes, not static diagrams. Suggest a switch only if asked to guide an experiment. Edits stay local; ask what they picked before assuming.
 
 Limits:
 - Names and values are case sensitive and come only from the lists above. Anything else is shown as plain words.

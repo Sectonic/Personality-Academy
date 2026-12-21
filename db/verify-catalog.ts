@@ -1,4 +1,6 @@
-import { respond, type Conversation } from '../src/server/agent'
+import './require-local'
+import { respond } from '../src/server/agent'
+import { type Conversation } from '../src/server/turn'
 import { strict as assert } from 'node:assert'
 import { localPassages } from '../src/server/catalog'
 import { db } from '../src/server/db'

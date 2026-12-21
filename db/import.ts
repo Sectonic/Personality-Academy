@@ -28,7 +28,7 @@ const records = scan.map((row) => {
   const type = parseType(code)
   const name = lines.join(' ').trim()
   if (!type || !name) throw Error('Check archive entry ' + row.text)
-  const links = row.links.filter((url) => /^https:\/\//.test(url)).map((url) => ({ name: new URL(url).hostname, url }))
+  const links = row.links.filter((url) => url.startsWith('https://')).map((url) => ({ name: new URL(url).hostname, url }))
   return { archive_id: row.id, name, type_code: codeOf(type), social: type.social, image: row.image, links, archive_page: row.page }
 })
 const sql = db()

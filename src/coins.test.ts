@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { COINS, TYPES, checklistSeed, matchesOf, settled, shapeOf, summaryOf, traitRows } from './coins'
+import { COINS, TYPES, checklistSeed, matchesOf, settled, shapeOf, summaryOf } from './coins'
+import { axes, requestedRows } from './traits'
 import type { Selection } from './coins'
 import type { ParsedType } from './contracts'
 import { entryContext } from './entry'
@@ -53,13 +54,14 @@ test('the summary carries the whole state and fits the entry contract', () => {
   expect(partial).toContain('Coins selected (2): Lead = Decider; Decider letter = Thinking.')
   expect(partial).toContain('Coins still unknown (8)')
   expect(summaryOf({})).toContain('Coins still unknown (10)')
+  expect(summaryOf({ observing: 'Oi', deciding: 'De' })).toContain('Only possible Animal orders: BP/C(S), BP/S(C), BS/C(P), BS/P(C).')
   const few = summaryOf({ ...full, sensory: undefined, de: undefined })
   expect(few).toContain('Possible types: FF Ti/Ne CP/S(B), FM Ti/Ne CP/S(B), MF Ti/Ne CP/S(B), MM Ti/Ne CP/S(B).')
   for (const summary of [resolved, partial, few, summaryOf({})]) expect(entryContext.parse({ kind: 'chart', summary }).kind).toBe('chart')
 })
 
 test('traits give one place for a type and a range for a partial chart', () => {
-  const [energy, , perception] = traitRows([{ label: 'One', matches: [typeOf('FF Fi/Si SC/B(P)')] }, { label: 'Any', matches: TYPES }])
+  const [energy, , perception] = requestedRows(axes, [{ label: 'One', matches: [typeOf('FF Fi/Si SC/B(P)')] }, { label: 'Any', matches: TYPES }])
   const [one, any] = energy.points
   expect(one.rightPole!.best).toBe(one.rightPole!.worst)
   expect(one.rightPole!.bins).toHaveLength(1)

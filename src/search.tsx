@@ -72,6 +72,7 @@ export function SearchWorkspace({ onContext }: { onContext: (entry: EntryContext
     setPending(null)
   }
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Initialize the loading state and measure the mounted grid before the first fetch.
     if (!kept.pages.has(kept.page)) void go(kept.page, false)
     return () => {
       want.current = null

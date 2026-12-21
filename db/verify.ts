@@ -1,3 +1,4 @@
+import './require-local'
 import { recentRecall } from '../src/server/supermemory'
 import { titleContext, acceptedTitle } from '../src/server/titles'
 import { manageShares, snapshot } from '../src/server/sharing'
@@ -7,12 +8,13 @@ import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { directoryTraitCounts } from './trait-counts'
 import { traitCounts } from '../src/trait-heights'
-import { visualTools } from '../src/server/agent'
+import { visualTools } from '../src/server/visual-tools'
 import { analyze, directoryOverview } from '../src/server/analytics'
 import { db } from '../src/server/db'
 import { beginTurn, chats, editThread, readRun, turns } from '../src/server/chats'
 import { limit, networkLimit, usage } from '../src/server/quota'
-import { axes, resolveSubject, spectrumGroup, traitRow } from '../src/server/spectra'
+import { axes, traitRow } from '../src/traits'
+import { resolveSubject, spectrumGroup } from '../src/server/spectra'
 import { previewPeople, search } from '../src/server/people'
 
 const id = randomUUID()
@@ -253,7 +255,8 @@ try {
   assert.equal(historyWithLesson.threads.find(t => t.lessonId === 'claims')?.id, lessonThread)
   assert.equal(historyWithLesson.threads.filter(t => !t.lessonId && !t.pinned).length, 25)
   const lessonPage = await turns(id, lessonThread)
-  assert.deepEqual(lessonPage.entry, origin)
+  assert.deepEqual(lessonPage.entry, { ...origin, covered: [0, 1] })
+  assert.deepEqual(historyWithLesson.threads.find(t => t.id === lessonThread)?.entry, lessonPage.entry)
   const answer = lessonPage.messages.at(-1)
   assert.ok(answer?.role === 'bot')
   assert.deepEqual(answer.covered, details.covered)
