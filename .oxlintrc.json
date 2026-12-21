@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    "src/routeTree.gen.ts"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-console": [
+      "error",
+      {
+        "allow": [
+          "info",
+          "warn",
+          "error"
+        ]
+      }
+    ],
+    "no-debugger": "error",
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "react/rules-of-hooks": "error",
+    "react/jsx-key": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "db/**",
+        "evals/**"
+      ],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ],
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "react"
+  ]
+}

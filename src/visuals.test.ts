@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { allTypes } from './codec'
 import { codeOf } from './ops'
-import { axes, requestedRows, resolveSubject, restoreSpectrum, spectrumGroup, traitRow } from './server/spectra'
+import { axes, requestedRows, traitRow } from './traits'
+import { resolveSubject, restoreSpectrum, spectrumGroup } from './server/spectra'
 import { exerciseFrom, practiceSchema, wantsPractice } from './server/practice'
 import { history } from './transport'
 
@@ -82,7 +83,7 @@ test('a longer second-step option keeps its complete answer and does not reject 
 })
 
 test('a single type tool handles one or many subjects, without assuming a pair', async () => {
-  const { visualTools } = await import('./server/agent')
+  const { visualTools } = await import('./server/visual-tools')
   const shown: import('./contracts').AgentVisual[] = []
   const tools = visualTools((visual) => shown.push(visual))
   expect(Object.keys(tools).sort()).toEqual(['analytics', 'practice', 'searchPeople', 'showTypes', 'spectrum'])
@@ -98,7 +99,7 @@ test('a single type tool handles one or many subjects, without assuming a pair',
 })
 
 test('spectra can show overlaps and preserve subject order across traits', async () => {
-  const { visualTools } = await import('./server/agent')
+  const { visualTools } = await import('./server/visual-tools')
   const shown: import('./contracts').AgentVisual[] = []
   const tools = visualTools((visual) => shown.push(visual))
   await tools.spectrum.execute!(
@@ -116,7 +117,7 @@ test('spectra can show overlaps and preserve subject order across traits', async
 })
 
 test('a conceptual check needs no behavior label, and its choices survive a round trip', async () => {
-  const { visualTools } = await import('./server/agent')
+  const { visualTools } = await import('./server/visual-tools')
   const shown: import('./contracts').AgentVisual[] = []
   const tools = visualTools((visual) => shown.push(visual))
   await tools.practice.execute!(
@@ -204,7 +205,7 @@ test('analytics accepts directory filters and rejects invented counts and unsupp
 })
 
 test('visual context goes with the next question without becoming example assistant prose', async () => {
-  const { modelMessages } = await import('./server/agent')
+  const { modelMessages } = await import('./server/turn')
   const messages = modelMessages([
     { role: 'assistant', content: 'The top three stacks.\nDisplayed: ["CP/B(S)"]' },
     { role: 'user', content: 'Who has the first?' },
@@ -212,4 +213,13 @@ test('visual context goes with the next question without becoming example assist
   expect(messages[0].content).toBe('The top three stacks.')
   expect(messages[1].content).toContain('CP/B(S)')
   expect(messages[1].content).toEndWith('Who has the first?')
+})
+
+test('the agent sees the legal Animal orders for an incomplete spectrum subject', async () => {
+  const { visualTools } = await import('./server/visual-tools')
+  const tool = visualTools(() => {}).spectrum
+  const result = await tool.execute!({ axes: ['gathering'], subjects: ['Ni/Te'] },
+    { toolCallId: 'partial', messages: [], context: {} })
+  expect(result).toMatchObject({ partialTypes: [{ label: 'Ni/Te', count: 16,
+    orders: ['BP/C(S)', 'BP/S(C)', 'BS/C(P)', 'BS/P(C)'] }] })
 })

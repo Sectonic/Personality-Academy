@@ -26,3 +26,20 @@ public/logo.svg
 public/logo.png
 src/server/trait-ranks.json
 src/trait-counts.json
+
+# Private OPS material and local experiment outputs
+/data/
+/media/
+.audit/
+.venv/
+__pycache__/
+.ruff_cache/
+*.parquet
+*.flac
+*.safetensors
+*.ckpt
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.mp4

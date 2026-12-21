@@ -37,7 +37,8 @@ test('the card for a link is one bold face, the right size, and safe whatever th
   expect([...new Set([...card.matchAll(/font-family="([^"]*)"/g)].map((m) => m[1]))]).toEqual(['Manrope'])
   expect([...new Set([...card.matchAll(/font-weight="([^"]*)"/g)].map((m) => m[1]))]).toEqual(['700'])
   // A title is text, never markup, and characters XML cannot hold are dropped.
-  expect(card).not.toMatch(/<b>|<script|\u0000/)
+  expect(card).not.toMatch(/<b>|<script/)
+  expect(card).not.toContain('\u0000')
   expect(card).toContain('&lt;b&gt;tags&lt;/b&gt;')
   expect(card).toContain('&amp;')
   expect(card).toContain('Shared to you')

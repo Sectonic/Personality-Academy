@@ -1,3 +1,4 @@
+import './require-local'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { db } from '../src/server/db'

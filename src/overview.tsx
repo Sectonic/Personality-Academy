@@ -27,7 +27,6 @@ export function AnalyticsWorkspace({ onContext }: { onContext: (entry: EntryCont
   const [charts, setCharts] = useState(kept)
   const [failed, setFailed] = useState(false)
   const load = () => {
-    setFailed(false)
     fetchCharts().then(
       (found) => setCharts((kept = found)),
       () => setFailed(true),
@@ -48,7 +47,7 @@ export function AnalyticsWorkspace({ onContext }: { onContext: (entry: EntryCont
     return (
       <p role="status" className="mx-auto flex max-w-[720px] flex-wrap items-center gap-x-2 rounded-[20px] bg-sky/8 px-4 py-3 text-mist inset-ring inset-ring-sky/20">
         These did not load.
-        <Button onClick={load} className="min-h-11 rounded-full px-3 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:text-ice">
+        <Button onClick={() => { setFailed(false); load() }} className="min-h-11 rounded-full px-3 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:text-ice">
           Try again
         </Button>
       </p>

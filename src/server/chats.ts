@@ -86,7 +86,7 @@ function lessonEntry(sql: ReturnType<typeof db>) {
     ))) end`
 }
 
-type Summary = Pick<Thread, 'id' | 'title' | 'pinned' | 'renamed'> & { activity: string; lessonId?: string | null }
+type Summary = Pick<Thread, 'id' | 'title' | 'pinned' | 'renamed' | 'entry'> & { activity: string; lessonId?: string | null }
 export type RecentPage = { threads: Summary[]; next?: string; selected?: TurnPage }
 export type TurnPage = { entry?: EntryContext; messages: Message[]; before?: string }
 

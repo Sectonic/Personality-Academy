@@ -1,4 +1,4 @@
-import type { ChatEvent, Conversation } from './server/agent'
+import type { ChatEvent, Conversation } from './server/turn'
 import type { Subject, Usage } from './contracts'
 import { codeOf } from './ops'
 import type { Visual } from './script'

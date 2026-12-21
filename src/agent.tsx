@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Pagination, PaginationEllipsis, PaginationItem, PaginationLink, PaginationList, PaginationNext, PaginationPrevious } from '@ui-sdk/react/pagination'
@@ -166,9 +166,11 @@ export function ResultsCard({ id, page: found }: { id: string; page: Page }) {
     timer.current = window.setTimeout(close, CLOSE)
   }
   const owner = thread?.owner
-  useEffect(() => {
+  const closeOther = useEffectEvent(() => {
     if (thread && owner !== id && (view.full || pending !== null) && clip === null) less(false)
-  }, [owner])
+  })
+  // oxlint-disable-next-line react/set-state-in-effect -- Collapse the previous results when another card claims the shared view.
+  useEffect(() => closeOther(), [owner])
 
   return (
     <section ref={section} aria-label={`${count(found.total)} found${filters ? ` for ${filters}` : ''}`} className="@container grid gap-3">

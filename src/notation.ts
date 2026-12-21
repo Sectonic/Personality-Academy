@@ -51,7 +51,8 @@ const READ: Record<MarkName, (arg: string) => Token | null> = {
   animal: (arg) => {
     const m = /^(\(?)([A-Za-z]+)(\)?)$/.exec(arg)
     if (!m || !m[1] !== !m[3]) return null
-    const animal = ANIMAL_BY_NAME[m[2]] ?? ANIMAL_BY_NAME[m[2].toLowerCase()]
+    const key = m[2].length === 1 ? m[2] : m[2].toLowerCase()
+    const animal = Object.hasOwn(ANIMAL_BY_NAME, key) && ANIMAL_BY_NAME[key]
     return animal ? { kind: 'animal', animal, last: !!m[1] } : null
   },
   social: (arg) => (/^[1-4]$/.test(arg) ? { kind: 'social', level: Number(arg) as 1 | 2 | 3 | 4 } : null),

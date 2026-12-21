@@ -1,5 +1,5 @@
 import { parseType } from '../src/codec'
-import { axes, traitRow } from '../src/server/spectra'
+import { axes, traitRow } from '../src/traits'
 import { db } from '../src/server/db'
 
 export async function directoryTraitCounts() {

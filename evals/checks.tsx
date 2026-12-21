@@ -1,0 +1,107 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { SourceReference } from '../src/server/agent'
+import type { AgentVisual } from '../src/contracts'
+import { replyBlocks } from '../src/inline'
+import { Markdown } from '../src/markdown'
+import { lint } from '../src/notation'
+import type { Scenario } from './cases'
+
+export type Turn = {
+  question: string
+  text: string
+  visuals: AgentVisual[]
+  steps: string[]
+  ok: boolean
+  recalled: number
+  microUsd: number
+  sources?: SourceReference[]
+  display: ReturnType<typeof inspect>
+}
+
+export function inspect(text: string) {
+  const blocks = replyBlocks(text, false)
+  const html = blocks.map((block) => renderToStaticMarkup(<Markdown text={block} />)).join('')
+  const symbols = Array.from(html.matchAll(/role="img" aria-label="([^"]+)"/g), (m) => m[1])
+  const combinations = Array.from(html.matchAll(/role="group" aria-label="([^"]+ combined)"/g), (m) => m[1])
+  return {
+    symbols,
+    combinations,
+    slots: blocks.length - 1,
+    checklist: html.includes('type="radio"'),
+    issues: lint(text).map((issue) => issue.message),
+  }
+}
+
+export function check(scenario: Scenario, turns: Turn[]) {
+  const errors: string[] = []
+  const review: string[] = []
+  if (turns.length !== scenario.turns.length || turns.some((t, i) => !t.ok || t.question !== scenario.turns[i]))
+    errors.push('Incomplete conversation or changed prompt')
+  for (const { text, visuals, steps, display } of turns) {
+    const { symbols, combinations, checklist, issues, slots } = display
+    if (!text.trim() && !visuals.length) errors.push('Empty reply')
+    if (slots > visuals.filter((v) => v.kind !== 'webSources').length) errors.push('Unmatched visual marker')
+    if (new Set(visuals.map((v) => JSON.stringify(v))).size < visuals.length) errors.push('Repeated identical card')
+    if (scenario.plain && (symbols.length || checklist || visuals.length || slots)) errors.push('Unexpected visual')
+    if (scenario.noTools && steps.some((s) => s !== 'Writing the reply')) errors.push('Unexpected lookup')
+    if (scenario.id === 'control' && !/\b45\b/.test(text)) errors.push('Incorrect arithmetic')
+    if (['play', 'play-short'].includes(scenario.id) && symbols.filter((s) => s === 'Play').length > 1)
+      errors.push('Repeated Play pill in a single example')
+    if (new Set(combinations).size < combinations.length) review.push('Repeated combination')
+    if (
+      ['self', 'other', 'group', 'pair', 'understand', 'no-quiz', 'play-short'].includes(scenario.id) &&
+      visuals.some((v) => v.kind === 'practice')
+    )
+      review.push('Unrequested exercise')
+    if (['group', 'pair', 'unknown'].includes(scenario.id) && steps.includes('Searching the web'))
+      review.push('Unexpected public lookup')
+    if (scenario.id === 'group' && steps.includes('Preparing type diagrams')) review.push('Possible directory detour')
+    if (
+      text.includes('The reply was interrupted.') ||
+      text.includes('Reply reached the length limit.') ||
+      text.includes('The reply timed out.')
+    )
+      errors.push('Interrupted generation')
+    review.push(...issues)
+  }
+  const final = turns.at(-1)
+  if (scenario.card && !final?.visuals.some((v) => v.kind === scenario.card)) review.push('Expected ' + scenario.card)
+  if (scenario.source && final?.sources) {
+    const titles = final.sources.filter((hit) => hit.kind === scenario.source).map((hit) => hit.title.toLowerCase())
+    if (!titles.length) review.push('No result from the requested source')
+    else if (!titles.some((title) => final.text.toLowerCase().includes(title)))
+      review.push('Check the source attribution')
+  }
+  const result = final?.visuals.find((v) => v.kind === 'results')
+  if (scenario.id === 'filter' && result && result.page.people.some((p) => !p.code.startsWith('FF Ni/Te ')))
+    errors.push('Lost filters')
+  if (scenario.id === 'checklist' && !final?.display.checklist) review.push('Missing editable chart')
+  return { errors, review }
+}
+
+export function visible(turn: Turn) {
+  const cards = turn.visuals.map((v) => {
+    if (v.kind === 'webSources') return { kind: v.kind, titles: v.links.map((l) => l.title) }
+    if (v.kind === 'results')
+      return {
+        kind: v.kind,
+        query: v.page.query,
+        total: v.page.total,
+        people: v.page.people.map((p) => [p.name, p.code]),
+      }
+    if (v.kind === 'types')
+      return {
+        kind: v.kind,
+        subjects: v.subjects.map((s) => (s.kind === 'person' ? [s.person.name, s.person.code] : s)),
+      }
+    return v
+  })
+  return {
+    question: turn.question,
+    answer: turn.text,
+    cards,
+    display: turn.display,
+    actions: turn.steps,
+    retrievedTitles: turn.sources,
+  }
+}

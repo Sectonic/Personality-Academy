@@ -153,7 +153,7 @@ test('pin, rename and delete, including a thread that is mid-reply', () => {
   time.run(5000)
   expect(chat.getState().threads.map((t) => t.id)).not.toContain(id)
   expect(active().title).toBe('MF Ti/Ne CP/S(B)')
-  for (const t of [...chat.getState().threads]) chat.remove(t.id)
+  for (const t of chat.getState().threads) chat.remove(t.id)
   expect(chat.getState().threads).toEqual([])
   expect(chat.getState().activeId).toBeNull()
   chat.send('Fresh start')

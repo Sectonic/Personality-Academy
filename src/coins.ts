@@ -1,8 +1,7 @@
 import { allTypes, normalizeCode } from './codec'
-import { ANIMALS, LETTERS, chartOf, codeOf, modalityOf } from './ops'
+import { ANIMALS, LETTERS, chartOf, codeOf, modalityOf, possibleOrders } from './ops'
 import type { Animal, Letter } from './ops'
-import type { ParsedType, SpectrumRow, TraitPole } from './contracts'
-import ranks from './server/rank'
+import type { ParsedType } from './contracts'
 
 // The ten OPS coins. Nine are free and one Animal coin always follows from the Saviors, which is
 // why they describe 512 types and not 1024. Nothing here encodes that rule: every count, implied
@@ -84,32 +83,6 @@ export function shapeOf(matches: readonly ParsedType[]) {
 }
 export type Shape = ReturnType<typeof shapeOf>
 
-// The Academy's five trait scales: left pole, right pole, and how many ranks the scale has.
-const SCALES = [['Introversion', 'Extroversion', 512], ['Organize', 'Gather', 512], ['Sensory', 'Intuition', 128], ['Feeling', 'Thinking', 128], ['Feminine', 'Masculine', 512]] as const
-const table: Record<string, number[]> = ranks
-
-// These two repeat `percentage` and `pole` in server/spectra.ts, which cannot be loaded in the
-// browser because it reaches the database. Rank one reads as 100, and 100 stays in the last bar.
-const percentage = (rank: number, total: number) => (rank === 1 ? 100 : Math.round((100 - (rank / total) * 100 + Number.EPSILON) * 10) / 10)
-function pole(values: number[], total: number): TraitPole {
-  const best = Math.min(...values)
-  const worst = Math.max(...values)
-  const bins = new Set(values.map((rank) => Math.min(15, Math.floor(percentage(rank, total) / 6.25))))
-  return { best, worst, total, low: percentage(worst, total), high: percentage(best, total), bins: [...bins].sort((a, b) => a - b) }
-}
-
-// Where each chart falls on every trait. A partial chart gives the range of the types it could be.
-export const traitRows = (groups: readonly { label: string; matches: readonly ParsedType[] }[]): SpectrumRow[] =>
-  SCALES.map(([left, right, total], axis) => ({
-    left,
-    right,
-    points: groups.map(({ label, matches }) => {
-      const values = matches.map((t) => table[normalizeCode(codeOf(t))][axis])
-      const rightPole = pole(values, total)
-      return { label, low: rightPole.low, high: rightPole.high, rightPole, leftPole: pole(values.map((rank) => total + 1 - rank), total) }
-    }),
-  }))
-
 const LISTED = 8
 
 // The chart in words, for the assistant: its code, the coins flipped, the coins that follow from
@@ -129,6 +102,7 @@ export function summaryOf(selection: Selection): string {
     `Coins selected (${flipped.length}): ${list(flipped, (c) => `${c.name} = ${selection[c.id]}`)}.`,
     `Coins that follow from those (${implied.length}): ${list(implied, (c) => `${c.name} = ${settled(matches, c)}`)}.`,
     `Coins still unknown (${open.length}): ${list(open, (c) => `${c.name} (${c.options.join(' or ')})`)}.`,
+    `Only possible Animal orders: ${possibleOrders(matches).join(', ')}.`,
     `Animal stack, first to last: ${rows.map((row) => row.animals.map((a) => ANIMALS[a].name).join(' or ')).join(', ')}.`,
     ...(matches.length > 1 && matches.length <= LISTED ? [`Possible types: ${matches.map(codeOf).join(', ')}.`] : []),
   ].join('\n').slice(0, 2500)

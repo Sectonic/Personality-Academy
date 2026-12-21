@@ -4,7 +4,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { Landing } from '../landing'
 import { parseType } from '../codec'
 import { codeOf, PEOPLE } from '../ops'
-import { requestedRows } from '../server/spectra'
+import { requestedRows } from '../traits'
 
 // Share chat's rankings without shipping the full type table to the browser.
 const exampleSpectra = createServerFn({ method: 'GET' }).handler(async () => {

@@ -1,6 +1,6 @@
 import { AccountMenu, Places, SavePrompt } from './AccountControls'
 import { accountLink } from './account'
-import { lazy, Suspense, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useSearch } from '@tanstack/react-router'
@@ -115,17 +115,18 @@ function ThreadSkeleton() {
 
 const RETRY = 'min-h-11 rounded-full px-3 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:text-ice'
 
-// Calls `load` when `mark` comes into view inside `root`, and again whenever `deps` change while it is
+// Calls `load` when `mark` comes into view inside `root`, and again whenever the list changes while it is
 // still in view. `ready` is false while a page is on its way, after a failure, or when there is no more.
-function useReach(ready: boolean, load: () => void, deps: readonly unknown[], margin = '0px') {
+function useReach(ready: boolean, load: () => void, count: number, threadId?: string, margin = '0px') {
   const mark = useRef<HTMLDivElement>(null)
+  const request = useEffectEvent(load)
   useEffect(() => {
     const el = mark.current
     if (!el || !ready) return
-    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting && entry.intersectionRect.height > 0) && load(), { root: el.closest('[data-scroller]'), rootMargin: margin })
+    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting && entry.intersectionRect.height > 0) && request(), { root: el.closest('[data-scroller]'), rootMargin: margin })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [ready, ...deps])
+  }, [ready, count, threadId, margin])
   return mark
 }
 
@@ -202,7 +203,7 @@ function Sidebar({ state, onOpen, onGo, onPick, bare = false }: { state: ChatSta
     ['Recent', conversations.filter((t) => !t.pinned)],
   ] as const
   const { moreRecent, loadingRecent, recentError } = state
-  const more = useReach(!!moreRecent && !loadingRecent && !recentError, () => void chat.loadRecent(), [state.threads.length])
+  const more = useReach(!!moreRecent && !loadingRecent && !recentError, () => void chat.loadRecent(), state.threads.length)
   return (
     <>
       {!bare && (
@@ -528,12 +529,13 @@ export function Chat() {
   useLayoutEffect(() => {
     aim.current = goal
     if (stage === goal) return
+    // oxlint-disable-next-line react/set-state-in-effect -- Synchronize the route before paint when native transitions are unavailable.
     if (calm() || !('startViewTransition' in document)) return setStage(goal)
     // Between Home and the tools only what sits under the big composer changes. Learn or a conversation
     // arriving or leaving changes the whole middle of the page. stage.css reads this.
     document.documentElement.dataset.shift = stage !== 'thread' && goal !== 'thread' && stage !== 'learn' && goal !== 'learn' ? 'below' : 'stage'
     document.startViewTransition(() => flushSync(() => setStage(aim.current)))
-  }, [goal])
+  }, [goal, stage])
   const active = state.threads.find((t) => t.id === state.activeId)
   // A conversation chosen while a tool is still on screen is not drawn until the stage is its own.
   const thread = stage === 'thread' ? active : undefined
@@ -568,7 +570,7 @@ export function Chat() {
         redraw((n) => n + 1)
       },
     }),
-    [owner, threadId],
+    [owner, threadId, redraw],
   )
   const [drawer, setDrawer] = useState(false)
   const [target, setTarget] = useState<Target>()
@@ -703,14 +705,14 @@ export function Chat() {
       gliding.current = performance.now() + 1200
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
-  }, [thread?.id, thread?.messages])
+  }, [thread, lessonId])
   // Home and the tools open at their top, wherever the place before them had been scrolled to.
   useLayoutEffect(() => {
     if (stage !== 'thread') scroller.current!.scrollTop = 0
   }, [stage])
   // Scrolling up to the first turn on screen brings the turns before it, one page at a time.
   const { before, loading, historyError, unloaded } = thread ?? {}
-  const older = useReach(!!thread && !!before && !loading && !historyError && !unloaded, () => void chat.loadOlder(thread!.id), [thread?.id, thread?.messages.length], '240px 0px 0px 0px')
+  const older = useReach(!!thread && !!before && !loading && !historyError && !unloaded, () => void chat.loadOlder(thread!.id), thread?.messages.length ?? 0, threadId, '240px 0px 0px 0px')
   const takeOver = () => {
     touched.current = true
     gliding.current = 0
@@ -738,7 +740,11 @@ export function Chat() {
     setDrawer(false)
   }
   const [preview, setPreview] = useState<string>()
-  useEffect(() => setPreview(undefined), [goal, threadId])
+  const [previewPage, setPreviewPage] = useState(goal)
+  if (goal !== previewPage) {
+    setPreviewPage(goal)
+    setPreview(undefined)
+  }
   const openLesson = (id: string) => {
     setPreview(undefined)
     const lesson = findLesson(id)

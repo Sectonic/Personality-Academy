@@ -1,5 +1,5 @@
-import { chartOf, modalityOf, ORDERS, type TypeSpec } from '../ops'
-import { allTypes } from '../codec'
+import { chartOf, modalityOf, ORDERS, type TypeSpec } from './ops'
+import { allTypes } from './codec'
 
 // PA's legacy scoring rules. Each string orders the contributions of one coin,
 // from smallest to largest. Reversed axes mirror the within-group ordering.

@@ -1,6 +1,6 @@
 import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp'
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { privateHeaders, unlisted } from '../seo'
 import { changeSession, post, returnPath } from '../account'
 import { Aurora } from '../Aurora'
@@ -59,9 +59,10 @@ function Account() {
       }
     }
   }
+  const finishLogin = useEffectEvent(() => run(finish))
   useEffect(() => {
     if (mode === 'finish') {
-      void run(finish)
+      void finishLogin()
       return
     }
     if (mode === 'forgot') {
@@ -74,7 +75,7 @@ function Account() {
       .then((r) => r.json())
       .then(configure)
       .catch(() => configure({}))
-  }, [])
+  }, [mode])
   async function run(action: () => Promise<void>) {
     waiting(true)
     fail('')

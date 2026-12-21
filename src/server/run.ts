@@ -1,6 +1,7 @@
 import { waitUntil } from '@vercel/functions'
 import type { Visual } from '../script'
-import { respond, type ChatEvent, type Conversation } from './agent'
+import { respond } from './agent'
+import { type ChatEvent, type Conversation } from './turn'
 import { beginTurn } from './chats'
 import { costMeter, settle } from './guards'
 import { db } from './db'

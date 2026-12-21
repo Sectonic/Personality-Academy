@@ -3,8 +3,8 @@
 import { strict as assert } from 'node:assert'
 import { allTypes } from '../src/codec'
 import { stackOf } from '../src/ops'
-import ranks from '../src/server/rank'
-import { axes } from '../src/server/spectra'
+import ranks from '../src/rank'
+import { axes } from '../src/traits'
 
 const table: Record<string, number[]> = ranks
 const codes = new Map<string, string>()

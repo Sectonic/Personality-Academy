@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 
 import { chapters } from './curriculum'
 import { coveredFor, lessons } from './lessons'
@@ -15,12 +15,13 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
   const lesson = lessons[at]
   const done = coveredFor(id, progress[id] ?? [])
 
-  // What was covered when this last rendered. Only a mark that fills while the reader watches moves:
-  // opening a lesson, or jumping to another, shows it as it stands.
-  const before = useRef({ id, done })
-  useEffect(() => void (before.current = { id, done }))
+  // CSS starting styles apply only when a mark appears after opening the lesson.
+  const [initial, setInitial] = useState({ id, done })
   const [open, setOpen] = useState(false)
-  useEffect(() => setOpen(false), [id])
+  if (initial.id !== id) {
+    setInitial({ id, done })
+    setOpen(false)
+  }
   const panel = useId()
   const toggle = useRef<HTMLButtonElement>(null)
   if (!lesson) return null
@@ -28,8 +29,8 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
   const chapterAt = chapters.findIndex((chapter) => chapter.lessons.includes(lesson))
   const total = lesson.objectives.length
   const complete = total > 0 && done.length === total
-  const fresh = (i: number) => before.current.id === id && !before.current.done.includes(i)
-  const celebrate = before.current.id === id && before.current.done.length < total
+  const fresh = (i: number) => !initial.done.includes(i)
+  const celebrate = initial.done.length < total
   const next = lessons[at + 1]
 
   return (

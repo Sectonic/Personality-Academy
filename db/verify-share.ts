@@ -1,3 +1,4 @@
+import './require-local'
 // Run against a local server and its database. Only touches a disposable visitor.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
