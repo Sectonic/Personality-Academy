@@ -1,124 +1,31 @@
 # Personality Academy
 
-Personality Academy helps people learn Objective Personality, explore patterns in their own behavior and search a directory of recorded types. It supports guest chats and optional accounts. The website uses TanStack Start, React, Tailwind CSS 4 and Vercel UI SDK.
+Install Bun 1.3.13 or newer and run `bun install --frozen-lockfile` here. The [web setup](apps/web/README.md) covers Docker, local Postgres and initial data. Run web-specific commands from `apps/web`, including `bun db/prepare.ts` before the first standalone check. Keep the ignored `.env.local` and `.review.local` there. When reusing local files, use absolute symlinks and check the target database before running imports.
 
-Read the [agent brief and evaluation guide](docs/agent-quality.md) for architecture, examples and the private OPS inventory. See [AGENTS.md](AGENTS.md) for contribution rules.
+- `bun run dev:web` starts the TanStack Start app on port 3210.
+- `bun run dev:eval-api` starts the loopback API on port 3211 or `PORT`.
+- `bun run check` runs `lint`, `typecheck` and `test` across all three workspaces.
+- Deploy only `apps/web`. Set the Vercel Root Directory to `apps/web` at cutover, with access to the workspace lockfile outside that directory. Its [Vercel configuration](apps/web/vercel.json) runs `bun run build:vercel`.
 
-## Run locally
+## Local OPS evaluations
 
-Use Bun and Docker. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in the ignored local environment file. Use the local database for all development and verification.
+The API opens `OPS_SQLITE_PATH` read-only, defaulting to `/Volumes/VeneDev/Sujal/Projects/ops-kb-data/ops.sqlite`. Use a fixed index for the lifetime of the process. Restart to change indexes or clear sessions, cached vectors and private telemetry. Keep the corpus outside the repository.
 
-```sh
-bun install --frozen-lockfile
-bun run db:up
-bun run db:migrate
-# Only for an initial scan or refresh, using your signed-in Aside account
-bun run db:scan u2
-bun run db:import
-bun run dev
-```
+Set **EVAL_API_ADMIN_KEY** on the server and trusted runner whenever an agent can reach the API. Without a key, local processes can create unrestricted sessions and inspect logs. Use keyless mode only for trusted local development. Give sandboxed agents only `OPS_API_URL` and `OPS_SESSION_TOKEN`. Keep the admin key, Azure variables, server filesystem and database inaccessible to them.
 
-Open [the landing page](http://localhost:3210/) or [the app](http://localhost:3210/app). Use the port Vite prints if 3210 is occupied.
+Send JSON with `Authorization: Bearer <admin key>` (omit for keyless local use).
 
-## Live chat and directory
+- `POST /sessions` accepts an object with optional `subjectSlug`, `label`, and string arrays `excludeTerms`, `excludeKinds`, `excludeSourceIds`. It returns `sessionId` and `token`. Slug words and the full name join the case-insensitive exclusion list. A match in a title, body or any chunk removes the whole source.
+- `GET /sessions/:id/logs` returns the label and per-call logs. `filtered` counts removed candidates (unique chunks for search), `blocked` marks rejected calls. Logs include arguments and remain private to the runner.
 
-- Home at `/app` opens a fresh composer. Browse the directory at `/app/search`, build a type at `/app/chart` or explore directory analytics at `/app/analytics`. Learn at `/app/learn` offers 40 lessons across 11 chapters. Previewing a lesson is free. Start lesson sends the opening request and uses one message. Continue and Revisit reopen the lesson from Learn, outside the Recent list. Lesson conversations stay on their topic across reloads. The browser remembers visits and covered objectives in local storage. Coverage measures what the tutor explained, never learner mastery.
-- The chat activity disclosure shows application events and safe tool labels. Public snapshots include only the displayed workspace label and detail. The underlying starting context, activity and objective indices stay private. Run `bun run db:migrate` before rollout so the starting page or chart selections survive reloads in `chat_thread.entry_context`.
-- Directory analytics accepts named categories or a range. For positions 6–9 by frequency, use `top: 4` and `offset: 5`. Ties break alphabetically. Percentages always use the full filtered population, including omitted categories.
+Use the session token as the bearer credential for the following POSTs. Run the CLI from the root with `bun run ops-kb` or put `node_modules/.bin` on PATH.
 
-- TanStack Start streams Gemini or Inkling through the Vercel AI SDK. Gemini 3.8 Flash is the default with `GEMINI_API_KEY`. Set `PA_CHAT_PROVIDER=inkling` and supply `TINKER_API_KEY` to opt into Tinker Serving. Inkling selects voice-recovery-292 unless `TINKER_MODEL` specifies a different full serving ID. Gemini 3.1 Flash-Lite names new chats. On follow-ups, Gemini Decision 2 chooses whether to keep or rename the chat. Flash-Lite writes a replacement only when the Decisions API chooses rename. The decision considers the current title, opening question and up to eight recent exchanges. Manual renames disable automatic titles. Each request includes up to 15 recent messages. The assistant can search older messages in that same conversation in pages of five excerpts. The server scopes each search to the visitor, thread and turns before the current request.
-- The assistant can ask Gemini 3.8 Flash for Google-grounded passages. The server resolves citation keys against the returned URLs. Chat shows inline citations without a source list or Google suggestions.
-- Markdown images load directly from public HTTPS hosts. The host sees the browser request and full image URL, with no page referrer. A YouTube link in its own paragraph embeds a privacy-enhanced player. Links inside prose stay clickable.
-- Postgres saves accepted questions, replies, inline visuals, titles and pins. Guests use an anonymous HttpOnly cookie. Verified users load history from their account. The URL `/app/<threadId>` selects the open conversation, while `/app` starts a new one. The ID alone does not grant access. Clearing the guest cookie loses access to unsaved threads. Deleting a chat removes its turns. Unsent queued messages do not survive a reload.
-- Accepted generations run on the server. Run `bun run db:migrate` before upgrading for the run ID and lease columns. Refresh reconnects to saved progress without a second model request. Explicit Stop clears the lease. Retry sends the original question as a new message and uses one allowance. Automatic tool corrections stay within the current message.
-- The worker uses Vercel waitUntil and a three-minute generation deadline. Configure the host to allow that duration. An interrupted server process cannot resume inference. Its unfinished turn becomes stopped after the four-minute lease expires.
-- Recent loads 25 summaries at a time by last activity. The first page also includes pinned titles and the selected chat, even when it is older. Opening a saved chat loads its last 20 turns. Scrolling up fetches earlier turns by ID. Run `bun run db:migrate` when upgrading an existing database to backfill the activity index without reimporting the directory.
-- At midnight UTC both daily allowances reset. Each accepted send counts against 20 per guest when accounts are enabled, 50 per account and 125 per shared IP. Only a keyed digest of the IP is stored. On Vercel the server uses the platform’s client address header. For local runs without a client address all requests share the loopback bucket. Clearing cookies does not reset the network counter.
-- The Aside scan reads the OPS Celebrity Archive into `.review.local/ops.json`. Keep this file local. Import validates the codes against 512 types and upserts people. Missing Social Types stay unknown. Portraits load from Wix. The archive cards provide no individual profile URLs.
-- The agent selects directory filters. Search shows four people initially. Show more opens numbered pages of up to twelve matches from `/api/people`. Show less restores the original four. Paging does not spend a message.
+| Command | Endpoint | JSON fields |
+| --- | --- | --- |
+| `ops-kb search "social types" --kind library --limit 5` | `/v1/search` | `query`, optional `kind`, `limit` |
+| `ops-kb glossary Play` | `/v1/glossary` | `term`, optional `limit` |
+| `ops-kb passage <source_id> --start 1 --end 20` | `/v1/passage` | `source_id`, optional inclusive one-based `start`, `end` |
 
-## Abuse and spending controls
+Append `--json` for raw responses. Search and glossary return up to 12 hits. Passage returns up to 60 lines. Blocked and missing direct reads return the same 404. Search uses FTS5 BM25. With `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY`, the server sends the query to Azure for a 1024-dimensional text-embedding-3-large vector and fuses semantic and lexical ranks. Embedding failures fall back to FTS.
 
-Run `bun run db:migrate` before starting the updated server. The Postgres database is the shared ledger for all instances. Chat history has no automatic expiry.
-
-- Admission stops at 10,000 accepted messages or a $300 estimated budget each UTC day, whichever comes first. Set `PA_DAILY_BUDGET_USD` to lower the budget, including zero to disable paid requests. Each new reply must have $1.50 available. Reservations, 50/125 counters and concurrency checks commit together. Two simultaneous replies per visitor and four per network are allowed.
-- Completed replies release unused funds based on estimated Inkling, Flash and Flash-Lite token costs and reported Google Search queries. Failure or interruption retains at least the reservation. A lost worker releases its concurrency slot after four minutes. The app cannot guarantee the provider invoice. Prices, delayed billing, unreported usage and other clients sharing the key can differ. Review [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and set a separate [provider spend cap](https://ai.google.dev/gemini-api/docs/billing#project-spend-caps) where available.
-- Each fixed minute allows 10 chat requests, 40 directory searches or pages and 20 analytics queries per browser cookie. Shared network limits are 25, 100 and 50 respectively. Network-only limits are 20 sharing requests, 120 history or usage requests and 360 reconnect polls. Request counts include rejected attempts. Only temporary accounting rows are pruned.
-- Chat silently checks same-origin JSON requests and a signed, short-lived HttpOnly session cookie from the usage endpoint. The browser renews it once if needed. This checks session continuity, not human identity. No CAPTCHA or third-party verification script runs.
-
-## Check changes
-
-```sh
-bun db/prepare.ts
-bun run check
-bun run check:db
-bun run build
-```
-
-The checks run lint, strict TypeScript and the offline tests, then local Postgres integration tests. Use `bun run check:ops` to verify the separate private sources when available. See the [evaluation guide](docs/agent-quality.md) before running paid model calls.
-
-Use [DESIGN.md](./DESIGN.md) for visual rules. Make website changes in [src](./src/).
-
-## Deploying the web root
-
-Use the repository root with Bun and Node 22. Provision Postgres with the schema and listed directory first. The build reads aggregate counts from that database and generates the logo from the same vector source as the social preview. No migration or import runs during build. On a fresh checkout run `bun db/prepare.ts` before standalone typechecks or tests. The normal build and dev scripts already do this.
-
-- Run `bun run build` and `PORT=3287 bun run preview` with server environment variables available. Verify with `node db/verify-build.mjs`.
-- Run `bun run build:vercel` and `node db/verify-build.mjs --vercel` to exercise the production function locally. Both checks require a local database. Use Node's --env-file option if needed.
-- Configure DATABASE_URL, PA_NETWORK_SECRET and the selected chat provider credentials in the deployment environment. Enable PA_SUPERMEMORY_READ_KEY for retrieval. The separate import credential stays off the web server.
-
-## Portrait staging and cutover
-
-The featured examples use the same directory images as search. Run `bun run portraits:stage` against local Postgres. The excluded staging directory holds originals and three WebP sizes. Reruns skip completed files. The staging tool never contacts R2.
-
-Run `bun run portraits:sync --dry-run` to decode and verify every listed variant locally. Only `--apply` uploads. The upload machine needs R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_PUBLIC_BASE_URL. Set R2_PUBLIC_BASE_URL on the web server as well. The sync checks every public object byte for byte before switching the database in one transaction. Changing a source filename or unsetting the public base restores the original Wix URL. Keep the original filename intact on reimport.
-
-## Agent visuals
-
-Assistant messages are stored as Markdown. A standalone `<!--visual-->` line places the saved visual between blocks. Only the server can supply the typed visual payload. The marker cannot run a query or load arbitrary components. Markers consume the ordered list of visuals one at a time. Any remaining visuals follow the text. Legacy replies containing a single visual still load.
-
-The agent can choose a visual from the question and previous results. A follow-up can switch from a chart to profiles or from a comparison to a spectrum.
-
-- `analytics` counts listed profiles using the same filters as search. Each group has its own denominator, including when only the top results are shown. Use `match` with `anyOf` for overlapping groups counted once. NF and SF refer to the two Savior letters in either order. Missing Social Types appear as Unrecorded. Use `top` for most common or `bottom` for least common (1–12 examples). Rankings skip unrepresented categories unless `includeZero` is set with `bottom`. If a tie extends beyond the rows shown, the tool reports the full tie size.
-
-- `searchPeople` looks up directory records. A single match opens the same type view as a named person.
-- `showTypes` presents one to six subjects in the same view. A subject can be a name, full OPS code or Animal order. Missing information stays unknown.
-- `spectrum` takes one to four subjects and one to five trait axes. The server resolves named people, full codes and groups of possible types. Each pole uses PA-old’s percentages and ranks. A partial code highlights only bands containing legal completions. A single Animal means all types leading with it. Positions describe Academy rankings, not measurements or population percentiles.
-- `practice` creates a short exercise from the current conversation. Each step has an observation, question, options, answer and explanation. The original homepage example remains fixed.
-
-The legacy TypeChart scoring rules in `src/rank.ts` calculate all five ranks for each of the 512 types, including ties.
-
-Each histogram uses 16 equal bands. Each listed person contributes once to each pole. Bar heights are normalized to the busiest band across all ten poles. The directory import refreshes the aggregate counts in `src/trait-counts.json`. Run `bun db/trait-counts.ts` to refresh them separately before building. The displayed rank uses all possible codes, independent of how many people are listed.
-
-## Sharing
-
-Opening Share creates a public, read-only snapshot of the title and completed exchanges. Closing the menu leaves that snapshot accessible by link. Reopening Share reuses an unchanged snapshot. A changed conversation gets a new link and older links keep their original contents. Deleting the chat invalidates its links. Copies or cached previews can persist elsewhere.
-
-The production origin for canonical links, cards and the sitemap is `https://personality.academy`. Only the homepage is listed. Chats and snapshots send `noindex`. The public share ID is distinct from the private thread ID. Keep request logs private as they may contain share links.
-
-Run `bun db/verify-share.ts 3271` against a local server on that port using the same database to check sharing, metadata, PNG sizing and revocation with disposable test data.
-
-## OPS catalog
-
-Run `bun run db:migrate` and then `bun db/catalog.ts <stage-1-root> <absolute-path-to-ops.sqlite>` to provision a fresh database. The importer uses that checkout’s Python environment and read-only training reader. It replaces the local search corpus transactionally. Run `bun db/verify-catalog.ts` to check the import. Keep the source material in the private server database. Runtime queries need only Postgres.
-
-The model has one read-only OPS reference tool, `searchKnowledge`. It returns passages directly. PostgreSQL handles glossary aliases, source-specific verification and fallback when semantic retrieval has no results. The import excludes held-out recordings and teaching answers.
-
-## Supermemory
-
-Set PA_SUPERMEMORY_READ_KEY to a read-only key scoped to `sujal-personality-academy-v2`. Run `bun run db:migrate` before upgrading to add the per-turn recall keys. Automatic retrieval uses OPS terms or workspace context and skips recognized personal stories, chart entries, explicit source requests, focused tool requests and no-lookup turns. For conversational retrieval, the server sends the latest question and up to two preceding messages to Supermemory as a bounded search query. It removes serialized cards, URLs, emails and long numbers. Personal details may remain. Supermemory rewrites the query and ranks generated memories and document chunks from `ops-curated-v1`. Connections between ranked matches help select up to five results. Inferences are marked tentative. The server records result IDs and text hashes in Postgres to skip repeats across the current turn and seven prior completed exchanges. The agent can call `searchKnowledge` for related concepts or request original passages from the Postgres catalog. Directory records and analytics stay in Postgres. Chat never writes to the namespace.
-
-The offline sync requires the private, evidence-checked SQLite export at `.review.local/knowledge/knowledge.sqlite` and namespace keys in `~/.config/personality-academy/`. Keep the export and write key off the web server. Run `python3 db/knowledge-sync.py` with read-v2.key to compare inventory. Use `--apply` with write-v2.key to upload missing documents in source order. After an interrupted write, check inventory before resuming. Reposting an existing document can append content.
-
-Indexing and automatic memory processing finish separately. The [extraction guide](docs/ops-memory.md) records the earlier raw-source pilot for comparison.
-
-## Optional accounts
-
-Keep the existing guest-only behavior until the database and at least one sign-in method are ready. Use a strong random `BETTER_AUTH_SECRET` and set `BETTER_AUTH_URL` to the origin serving the app. Use a separate secret and database in development. Run `bun db/auth-migrate.ts` against the intended `DATABASE_URL` after the ordinary migration and before enabling sign-in. This creates Better Auth tables, an internal owner mapping and a record of retired guest IDs.
-
-- Email uses `RESEND_API_KEY` and `RESEND_FROM` with a verified sending domain. Signup and password reset use six-digit codes valid for ten minutes.
-- Google uses `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact callback path `/api/auth/callback/google` on the app origin.
-- Discord uses `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. Register `/api/auth/callback/discord` on the same origin.
-- For local testing only, set `BETTER_AUTH_URL` to http://localhost:3272 and `PA_AUTH_TEST_DIR` to a fresh private temporary directory outside the project. Run `bun run dev --host localhost --port 3272 --strictPort` and `bun db/verify-accounts.ts`. The local mail sink replaces Resend and is disabled in production and on Vercel. Remove the temporary directory after testing.
-
-Signing in imports this browser’s guest history, shares, lesson progress and daily usage. Overlapping lessons use the account thread. Each guest can be claimed once. The daily limit totals 50 messages including guest use. Logging out returns to a fresh guest. Workspace shortcuts stay in the browser.
+Tests use the real index when present. Set `OPS_SQLITE_PATH` explicitly to require it. Live Azure calls are opt-in and billable. With both Azure variables exported, run `OPS_TEST_AZURE=1 bun run test`. See [AGENTS.md](AGENTS.md) for contribution rules.

@@ -18,14 +18,14 @@ todos.json
 .vercel/
 build/
 coverage/
-public/people/
-src/fonts/
+apps/web/public/people/
+apps/web/src/fonts/
 *.tsbuildinfo
 
-public/logo.svg
-public/logo.png
-src/server/trait-ranks.json
-src/trait-counts.json
+apps/web/public/logo.svg
+apps/web/public/logo.png
+apps/web/src/server/trait-ranks.json
+apps/web/src/trait-counts.json
 
 # Private OPS material and local experiment outputs
 /data/
@@ -43,3 +43,8 @@ __pycache__/
 *.m4a
 *.webm
 *.mp4
+
+*.sqlite
+*.sqlite-*
+/apps/web/data/
+/apps/web/media/
