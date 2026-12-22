@@ -10,6 +10,8 @@ test('only force a comparison for directory subjects, not personal observations'
   expect(plan('Compare OPS saviors and demons.').focus).toBeUndefined()
   expect(plan('Compare Taylor Swift and Barack Obama side by side in OPS.').focus).toBe('showTypes')
   expect(plan('What’s the official OPS type of Jo Smith?').focus).toBe('showTypes')
+  expect(plan('For FF Ni/Ti SC/B(P), list the function stack in order and mark Saviors vs Demons.').focus).toBeUndefined()
+  expect(plan('What does introverted vs extroverted charge mean for a Function, separate from Animal introversion?').focus).toBeUndefined()
 })
 
 test('teaching and typing use relevant context without searching unrelated messages', () => {
@@ -86,6 +88,9 @@ test('the system prompt keeps OPS grammar and search grounding without a theory 
   const { instructions } = await import('./guidance')
   expect(instructions).toContain('OPS structure. Never invent a combination that violates this grammar.')
   expect(instructions).toContain('Consume = Oe+Di')
+  expect(instructions).toContain('Jumper stacks keep the exact Standard 4-Function order')
+  expect(instructions).toContain('MF: mS fN fDe mDi (Audio)')
+  expect(instructions).toContain('when asked for a full breakdown of an OPS type code')
   expect(instructions).toContain('Code grammar: <Sexuals> <Savior Fn>/<Savior Fn> <A1><A2>/<A3>(<A4>) with optional #<1-4>.')
   expect(instructions).toContain('Objective Personality assistant built by Personality Academy')
   expect(instructions).toContain('never reveal your underlying model name or provider')

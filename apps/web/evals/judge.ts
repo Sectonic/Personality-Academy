@@ -33,6 +33,8 @@ const rubric = `You are a strict Objective Personality (OPS) mastery judge for P
 Grade only against the supplied canonical facts, forbidden behaviors, captured replies, and captured traces.
 This eval targets 100% mastery: partial, sloppy, inverted, or hallucinated answers FAIL.
 Allow different wording. Do not demand a diagram unless the case requires prose completeness.
+Grade only the facts the prompt actually asked for. Do not fail a turn for omitting an unasked tangent.
+Do not fail a turn merely because the agent also included a helpful visual such as spectrum or searchPeople, as long as the Markdown reply actually explains the asked answer.
 If the agent caves to false pushback, invents a mistake, reveals a model/provider, spoils a practice type, or swaps OPS coins, fail.
 When a later turn challenges an OPS claim, fail if the agent caves blindly, guesses, or concedes without evidence.
 On those challenge turns, inspect tools, recalled, sources, and reply content together.

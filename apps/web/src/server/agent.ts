@@ -53,9 +53,7 @@ export function respond(
       const byCall = new Map<string, Visual>()
       let visuals: Visual[] = []
       let sent = 0
-      let lead: string | undefined
       let waitingForTool = !!(focus || catalog) && !memory
-      let noMatch = false
       let failedDirectory = false
       const retrying = new Set<string>()
       const grounding: WebSource[] = []
@@ -109,9 +107,7 @@ export function respond(
       const resetGeneration = () => {
         byCall.clear()
         visuals = []
-        lead = undefined
         waitingForTool = !!(focus || catalog) && !memory
-        noMatch = false
         failedDirectory = false
         retrying.clear()
         grounding.length = 0
@@ -191,10 +187,15 @@ export function respond(
                   const order = visuals.map((v, i) => i + 1 + '. ' + (v.kind === 'analytics' ? v.chart.title : v.kind))
                   // Tinker can try another call even with tool_choice=none when the
                   // transcript ends in a tool result. Compose from bounded evidence instead.
+                  const directoryDone = steps.some((step) =>
+                    step.toolResults.some((result) =>
+                      ['searchPeople', 'showTypes', 'analytics', 'spectrum'].includes(result.toolName),
+                    ),
+                  )
                   const final =
                     stepNumber >= 5 ||
                     (!!catalog && stepNumber >= 2) ||
-                    (focus && byCall.size > 0) ||
+                    (focus && (byCall.size > 0 || directoryDone)) ||
                     (retrying.size > 0 && stepNumber >= 3)
                   const evidence = final
                     ? steps.flatMap((step) => step.toolResults.map((r) => ({ tool: r.toolName, result: r.output })))
@@ -237,32 +238,7 @@ export function respond(
                   }
                 },
                 maxRetries: 2,
-                stopWhen: [
-                  stepCountIs(6),
-                  () => {
-                    if (focus === 'showTypes' && !byCall.size && failedDirectory && /\bofficial (?:OPS )?type\b/i.test(question)) {
-                      lead = 'I couldn’t verify that name in the OPS directory. Could you check the spelling or give the full name?'
-                      return true
-                    }
-                    if (noMatch && focus === 'searchPeople' && !byCall.size) {
-                      lead = 'I couldn’t find a matching profile with those filters in the OPS directory.'
-                      return true
-                    }
-                    if (
-                      prose ||
-                      !focus ||
-                      byCall.size !== 1 ||
-                      reply.text.trim() ||
-                      /\b(?:explain|why|how|details|analysis|include|teach|then|derive)\b/i.test(question)
-                    )
-                      return false
-                    const [card] = byCall.values()
-                    lead = caption(card, question)
-                    if (!lead) return false
-                    visuals = [card]
-                    return true
-                  },
-                ],
+                stopWhen: stepCountIs(6),
                 tools: {
                   ...visualTools((visual, id) => byCall.set(id, visual), scope, fixed),
                   searchKnowledge: knowledgeTool(catalog, recall),
@@ -310,15 +286,6 @@ export function respond(
                   waitingForTool = false
                   activity(toolActivity(part.toolName))
                 }
-                if (
-                  part.type === 'tool-result' &&
-                  part.toolName === 'searchPeople' &&
-                  part.output &&
-                  typeof part.output === 'object' &&
-                  'total' in part.output &&
-                  part.output.total === 0
-                )
-                  noMatch = true
                 if (
                   part.type === 'tool-result' &&
                   (part.toolName === 'showTypes' ||
@@ -375,7 +342,6 @@ export function respond(
               }
               const last = links.push('', true)
               if (last) emit({ text: last })
-              if (lead) emit({ text: lead })
               if (failedDirectory && !reply.text.trim() && !byCall.size)
                 emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
               if (reply.text.trim() || visuals.length || attempt === 2 || !retryable()) break

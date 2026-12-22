@@ -39,7 +39,9 @@ export function typeSearch(messages: { role: string; content: string }[]): Searc
   )
     return
   const twins = asksForTwins(text)
-  const lookup = /\b(?:who|people|profiles|matches|celebrities|type twins?|anyone|search|find|list)\b/i.test(text)
+  const lookup =
+    /\b(?:who|people|profiles|matches|celebrities|type twins?|anyone|search|find)\b/i.test(text) ||
+    (/\blist\b/i.test(text) && /\b(?:people|profiles|celebrities|directory|matches)\b/i.test(text))
   // A code on its own answers the previous directory request. Use the user's
   // intent, never the assistant's explanation of what constitutes a match.
   const previousUser = messages

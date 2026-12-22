@@ -104,6 +104,13 @@ test('Animal order illustrations can be written directly without forcing a data 
   expect(requestedView('Show the distribution of OPS Animal stacks')).toBe('analytics')
 })
 
+test('conceptual stack and charge questions do not force directory or spectrum tools', () => {
+  expect(requestedView('List the 4-Function stack for an Ni/Ti INFJ Jumper')).toBeUndefined()
+  expect(requestedView('For FF Ni/Ti SC/B(P), list the function stack in order and mark Saviors vs Demons.')).toBeUndefined()
+  expect(requestedView('What does introverted vs extroverted charge mean for a Function, separate from Animal introversion?')).toBeUndefined()
+  expect(typeSearch([{ role: 'user', content: 'For FF Ni/Ti SC/B(P), list the function stack in order and mark Saviors vs Demons.' }])).toBeUndefined()
+})
+
 test('text-only questions can still look up facts without a gallery', () => {
   expect(textOnly('Show me INTJs, no cards or images. Just tell me how many.')).toBe(true)
   expect(textOnly('Only the count please')).toBe(true)

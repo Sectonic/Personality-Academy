@@ -26,6 +26,7 @@ test('canonical trap facts match Personality Academy OPS math', () => {
   expect(factsOf('MF Ti/Ne CP/S(B)')).toMatchObject({ jumper: false, glassLizard: false, family: 'NT', quadra: 'Alpha' })
   expect(factsOf('FM Ti/Ne CS/B(P) #4').social).toBe(4)
   expect(factsOf('FM Ti/Ne CS/B(P)').modalities.Ti).toBe('F')
+  expect(factsOf('MF Ti/Ne CP/S(B)').modalities.Ti).toBe('M')
   expect(factsOf('MM Te/Se PB/S(C)').primaryModality).toBe('Kinesthetic')
   expect(parseType('PS/C(B)')).toBeNull()
   expect(extractCodes('Break down FM Ti/Ne CS/B(P) #4 please')[0]).toContain('FM')
