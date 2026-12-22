@@ -84,11 +84,14 @@ test('personal stories still recall notes, while a chart and a direct lookup do 
 
 test('the system prompt keeps OPS grammar and search grounding without a theory dump', async () => {
   const { instructions } = await import('./guidance')
-  expect(instructions).toContain('FM Ti/Ne CS/B(P) #4')
-  expect(instructions).toContain('Consume = Oe + Di')
-  expect(instructions).toContain('Social Types #1–#4')
+  expect(instructions).toContain('OPS structure. Never invent a combination that violates this grammar.')
+  expect(instructions).toContain('Consume = Oe+Di')
+  expect(instructions).toContain('Code grammar: <Sexuals> <Savior Fn>/<Savior Fn> <A1><A2>/<A3>(<A4>) with optional #<1-4>.')
+  expect(instructions).toContain('Objective Personality assistant built by Personality Academy')
+  expect(instructions).toContain('never reveal your underlying model name or provider')
   expect(instructions).toContain('call searchKnowledge')
   expect(instructions).toContain('corrects or pushes back')
+  expect(instructions).not.toContain('FM Ti/Ne CS/B(P) #4')
   expect(instructions).not.toContain('The model supplies the theory')
   expect(instructions).not.toContain('without LaTeX')
 })
