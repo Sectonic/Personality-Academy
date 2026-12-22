@@ -29,12 +29,13 @@ const result = z.object({
 })
 
 export function conversationQuery(messages: { role: string; content: string }[]) {
-  // Give follow-ups a referent without submitting the entire thread or serialized UI.
-  return messages
+  // Search from the user's words only. A wrong assistant reply must not steer the next recall.
+  const users = messages.filter((message) => message.role === 'user')
+  return users
     .slice(-3)
-    .map(({ role, content }, i, turns) => {
+    .map(({ content }, i, turns) => {
       const text = content.split('\nDisplayed: ')[0].replace(/https?:\/\/\S+|\S+@\S+|\b\d{7,}\b/g, '[redacted]')
-      return role + ': ' + text.slice(0, i === turns.length - 1 ? 800 : 350)
+      return text.slice(0, i === turns.length - 1 ? 800 : 350)
     })
     .join('\n')
 }

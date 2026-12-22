@@ -151,7 +151,7 @@ export const notationComponents = {
 
 type Node = { type: string; value?: string; children?: Node[]; data?: { hName: string; hProperties: { kind: string; arg: string } } }
 // Words inside these are never read for marks: code, raw HTML, and anything that is or names a link.
-const CLOSED = new Set(['code', 'inlineCode', 'html', 'link', 'linkReference', 'definition', 'image', 'imageReference', 'footnoteReference'])
+const CLOSED = new Set(['code', 'inlineCode', 'html', 'link', 'linkReference', 'definition', 'image', 'imageReference', 'footnoteReference', 'math', 'inlineMath'])
 
 const drawn = (piece: Piece): Node =>
   typeof piece === 'string'

@@ -117,13 +117,10 @@ export function planTurn(body: Conversation) {
       /\b(?:OPS|objective personality|saviors?|animals?|modalities|typ(?:e|ing) (?:people|someone|a friend))\b/i.test(
         question,
       ))
-  const aboutOps =
-    /\b(?:OPS|objective personality|saviors?|demons?|modalities|typing|type (?:me|myself|my|us))\b/i.test(question) ||
-    /\b(?:[NSFT][ei]|[OD][ei]|Blast|Play|Sleep|Consume|Animals?)\b/.test(question)
   // A chart already supplies its legal choices. General teaching notes can
-  // drown out those constraints or encourage guessing about a private story.
-  const autoRecall =
-    !memory && !catalog && !focus && body.entry?.kind !== 'chart' && !personal && (opsContext || aboutOps)
+  // drown out those constraints. Direct lookups never call the model.
+  const greeting = /^(?:hi|hello|hey)(?:\s+there)?[!.?\s]*$/i.test(question)
+  const autoRecall = !memory && !direct && !greeting && body.entry?.kind !== 'chart'
   return {
     question,
     entry: body.entry,

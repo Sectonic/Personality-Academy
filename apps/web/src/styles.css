@@ -1,6 +1,7 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "./stage.css";
+@import "katex/dist/katex.min.css";
 
 /* Latin subsets, SIL Open Font License 1.1. Licenses ship with Fontsource. */
 @font-face { font-family: 'Manrope'; font-weight: 200 800; font-style: normal; font-display: block; src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); }
@@ -235,3 +236,7 @@
 main:has(nav[aria-label="Lesson"] [aria-expanded="true"]) [role="log"] {
   mask-image: linear-gradient(black calc(100% - 36px), transparent calc(100% - 14px));
 }
+
+/* KaTeX draws with its own fonts; keep math the same colour as the surrounding reply. */
+.katex, .katex-display { color: inherit; }
+.katex-display { overflow-x: auto; overflow-y: hidden; }

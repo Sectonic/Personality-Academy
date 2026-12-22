@@ -25,6 +25,18 @@ test('a plain reply with no Markdown in it reads as it always did', () => {
   expect(html('A plain answer.\n\nA second paragraph.')).toMatch(/<p>A plain answer\.<\/p>\s*<p>A second paragraph\.<\/p>/)
 })
 
+test('inline LaTeX such as $\\rightarrow$ renders as math instead of raw markup', () => {
+  const out = html('Saviors $\\rightarrow$ Demons, and $$E = mc^2$$ on its own line.')
+  expect(out).toContain('class="katex"')
+  expect(out).toContain('→')
+  expect(out).not.toContain('$\\rightarrow$')
+  const live = html('Saviors $\\rightarrow$ Demons.', { live: true })
+  expect(live).toContain('class="katex"')
+  expect(live).toContain('→')
+  expect(live).not.toContain('$\\rightarrow$')
+  expect(html('Keep `$\\rightarrow$` as code.')).toContain('$\\rightarrow$')
+})
+
 test('links go to web and mail addresses only, and open safely', () => {
   const out = html('[Site](https://example.test/a) and [mail](mailto:a@example.test) and [bad](javascript:alert(1)) and [data](data:text/html,x) and https://example.test/auto')
   expect(out).toContain('<a href="https://example.test/a" target="_blank" rel="noopener noreferrer"')

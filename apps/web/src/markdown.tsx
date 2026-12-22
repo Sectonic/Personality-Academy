@@ -2,6 +2,8 @@ import { memo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
 import type { ElementContent, Root } from 'hast'
 
 import { youtube } from './youtube'
@@ -86,6 +88,9 @@ function fadeWords() {
   const walk = (node: { children: ElementContent[] }) => {
     node.children = node.children.flatMap((child): ElementContent[] => {
       if (child.type === 'element' && (child.tagName === 'code' || child.tagName === 'pre')) return [child]
+      const className = child.type === 'element' ? child.properties?.className : undefined
+      const classes = Array.isArray(className) ? className.join(' ') : String(className ?? '')
+      if (child.type === 'element' && (/\bkatex/.test(classes) || child.tagName === 'math')) return [child]
       // A mark fades in whole, as a word does. A figure rises into place, as a card does.
       if (child.type === 'element' && child.tagName.startsWith('ops-')) return [{ ...child, properties: { ...child.properties, className: [child.tagName === 'ops-figure' ? 'animate-rise' : 'animate-word'] } }]
       if (child.type === 'element') walk(child)
@@ -171,7 +176,7 @@ const COMPONENTS = {
 export const Markdown = memo(function Markdown({ text, live = false, streaming = false }: { text: string; live?: boolean; streaming?: boolean }) {
   return (
     <div data-live-reply={live || undefined} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 text-[16.5px]/7 [overflow-wrap:anywhere]">
-      <ReactMarkdown remarkPlugins={[remarkGfm, notation]} rehypePlugins={live ? [fadeWords] : []} components={COMPONENTS} urlTransform={safe}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, notation]} rehypePlugins={live ? [rehypeKatex, fadeWords] : [rehypeKatex]} components={COMPONENTS} urlTransform={safe}>
         {streaming ? settle(hold(text)) : text}
       </ReactMarkdown>
     </div>
