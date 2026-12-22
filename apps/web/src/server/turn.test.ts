@@ -13,14 +13,17 @@ test('only force a comparison for directory subjects, not personal observations'
 })
 
 test('teaching and typing use relevant context without searching unrelated messages', () => {
-  expect(plan('What is 18% of 250?').autoRecall).toBe(false)
+  expect(plan('What is 18% of 250?').autoRecall).toBe(true)
   expect(plan('No tools. What is OPS?').autoRecall).toBe(false)
-  expect(plan('Show me INTJs').autoRecall).toBe(false)
+  expect(plan('Show me INTJs').autoRecall).toBe(true)
   expect(plan('What does Se do in Play?').autoRecall).toBe(true)
-  expect(plan('Can you type me?').autoRecall).toBe(false)
-  expect(plan('Can you play some music?').autoRecall).toBe(false)
+  expect(plan('Can you type me?').autoRecall).toBe(true)
+  expect(plan('Can you play some music?').autoRecall).toBe(true)
   expect(plan('Tell me about the OPS animals.').autoRecall).toBe(true)
+  expect(plan('hi').autoRecall).toBe(false)
+  expect(plan('Hello there!').autoRecall).toBe(false)
   expect(plan('Use the OPS ebook to explain Sleep.').catalog).toBe('ebook')
+  expect(plan('Use the OPS ebook to explain Sleep.').autoRecall).toBe(true)
   expect(plan('Walk me through typing my friend in OPS.').practice).toBe(false)
   expect(plan('Give me a quiz on OPS Animals.').practice).toBe(true)
 })
@@ -28,7 +31,7 @@ test('teaching and typing use relevant context without searching unrelated messa
 test('a request for reflection stays conversational', () => {
   const intent = plan('Help me understand this OPS pattern without typing me.')
   expect(intent.prose).toBe(true)
-  expect(intent.autoRecall).toBe(false)
+  expect(intent.autoRecall).toBe(true)
   expect(intent.practice).toBe(false)
 })
 
@@ -56,13 +59,36 @@ test('typing practice does not force a directory type card, while direct lookups
   expect(plan('Kanye West OPS type').focus).toBeUndefined()
 })
 
-test('a chart and a story about someone else do not trigger automatic retrieval', () => {
-  expect(plan('Is my roommate Sleep last?').autoRecall).toBe(false)
+test('personal stories still recall notes, while a chart and a direct lookup do not', () => {
+  expect(plan('Is my roommate Sleep last?').autoRecall).toBe(true)
+  expect(
+    planTurn({
+      threadId: crypto.randomUUID(),
+      messages: [
+        { role: 'user', content: 'Can you type me?' },
+        { role: 'assistant', content: 'Tell me about a recent decision.' },
+        { role: 'user', content: 'I usually wait until I have more details.' },
+      ],
+    }).autoRecall,
+  ).toBe(true)
   const intent = planTurn({
     threadId: crypto.randomUUID(),
     entry: { kind: 'chart', summary: 'Oi and De' },
     messages: [{ role: 'user', content: 'What is fixed here?' }],
   })
   expect(intent.autoRecall).toBe(false)
+  expect(plan('Who shares my type? My OPS type is FF Ti/Se CS/P(B)').direct).toBe('lookup')
+  expect(plan('Who shares my type? My OPS type is FF Ti/Se CS/P(B)').autoRecall).toBe(false)
   expect(plan('Check the OPS glossary for my friend.').catalog).toBe('glossary')
+})
+
+test('the system prompt keeps OPS grammar and search grounding without a theory dump', async () => {
+  const { instructions } = await import('./guidance')
+  expect(instructions).toContain('FM Ti/Ne CS/B(P) #4')
+  expect(instructions).toContain('Consume = Oe + Di')
+  expect(instructions).toContain('Social Types #1–#4')
+  expect(instructions).toContain('call searchKnowledge')
+  expect(instructions).toContain('corrects or pushes back')
+  expect(instructions).not.toContain('The model supplies the theory')
+  expect(instructions).not.toContain('without LaTeX')
 })
