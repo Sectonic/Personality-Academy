@@ -145,6 +145,13 @@ export async function streamReply(
         patch({ ...next, status: 'error', text: event.error })
         return
       }
+      if ('reset' in event) {
+        text = ''
+        visuals.length = 0
+        next.text = ''
+        next.visuals = []
+        next.status = 'thinking'
+      }
       if ('steps' in event) next.steps = event.steps
       if ('covered' in event) next.covered = event.covered
       if ('notice' in event) next.notice = event.notice

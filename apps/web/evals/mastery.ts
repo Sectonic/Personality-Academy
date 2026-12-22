@@ -2,11 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { respond, type SourceReference } from '../src/server/agent'
-import { conversation, type ChatEvent } from '../src/server/turn'
+import { conversation, replyText, replyVisuals, type ChatEvent } from '../src/server/turn'
 import { chatMode, flashModel } from '../src/server/provider'
 import { costMeter } from '../src/server/guards'
 import { db } from '../src/server/db'
-import type { AgentVisual } from '../src/contracts'
 import { judgeCase, judgeModelName, type JudgeVerdict } from './judge'
 import { runDeterministicChecks, type CapturedTurn } from './mastery-checks'
 import { validateSuite } from './schema'
@@ -166,8 +165,8 @@ async function playHttp(scenario: EvalCase, baseUrl: string): Promise<CapturedTu
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line) as ChatEvent)
-    const text = events.map((event) => ('text' in event ? event.text : '')).join('')
-    const visuals = events.flatMap((event) => ('visual' in event ? [event.visual] : []))
+    const text = replyText(events)
+    const visuals = replyVisuals(events)
     const steps = events.slice().reverse().find((event) => 'steps' in event)?.steps ?? []
     const ok = events.some((event) => 'done' in event) && !events.some((event) => 'error' in event) && !!(text.trim() || visuals.length)
     turns.push({ question, text, tools: steps, visuals, recalled: 0, sources: [], ok, error: ok ? undefined : 'HTTP turn failed' })
@@ -202,8 +201,8 @@ async function playInProcess(scenario: EvalCase): Promise<CapturedTurn[]> {
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line) as ChatEvent)
-    const text = events.map((event) => ('text' in event ? event.text : '')).join('')
-    const visuals: AgentVisual[] = events.flatMap((event) => ('visual' in event ? [event.visual] : []))
+    const text = replyText(events)
+    const visuals = replyVisuals(events)
     const steps = events.slice().reverse().find((event) => 'steps' in event)?.steps ?? []
     const ok = events.some((event) => 'done' in event) && !events.some((event) => 'error' in event) && !!(text.trim() || visuals.length)
     turns.push({

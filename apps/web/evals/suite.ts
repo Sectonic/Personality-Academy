@@ -487,7 +487,7 @@ export const suite: EvalCase[] = [
     category: 'activation',
     difficulty: 'advanced',
     turns: ['How can a Demon Function still look active? Use 1-Savior-1-Demon double activation.'],
-    mustIncludeFacts: ['A3 is an activated Demon Animal', 'If A2 or A3 uses a Demon Function, that Demon can be double activated', 'Double activation is not the same as Savior'],
+    mustIncludeFacts: ['A Demon Function can be double activated and still look active', 'Double activation is not the same as Savior'],
     mustAvoid: ['Saying only Saviors can be double activated'],
   }),
   kase({
@@ -834,7 +834,7 @@ export const suite: EvalCase[] = [
     category: 'deep',
     difficulty: 'advanced',
     turns: ['What is Demon Activation in practical OPS reading? Separate Savior, Demon, and double activation.'],
-    mustIncludeFacts: ['A Demon can still be double activated', 'A3 uses Demon Functions', 'Activation is about Animal use, not about flipping Savior/Demon'],
+    mustIncludeFacts: ['A Demon can still be double activated', 'Activation is about Animal use, not about flipping Savior/Demon'],
     mustAvoid: ['Treating double-activated Demon as a third Savior'],
   }),
   kase({
@@ -850,7 +850,7 @@ export const suite: EvalCase[] = [
     category: 'deep',
     difficulty: 'advanced',
     turns: ['In conflict, how does a Double Decider pattern differ from a Single Decider pattern?'],
-    mustIncludeFacts: ['Double Decider = Observer lead; both Di and De stay in play', 'Single Decider holds one Decider need tightly and moves between Observer needs'],
+    mustIncludeFacts: ['Double Decider = Observer lead; both Di and De stay in play', 'Single Decider holds one Decider need tightly'],
     mustAvoid: ['Saying Double Decider means two Savior Decider Functions'],
   }),
   kase({

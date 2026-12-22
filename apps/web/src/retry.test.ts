@@ -40,7 +40,7 @@ async function collect(signal: AbortSignal = new AbortController().signal) {
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line) as ChatEvent)
-  return { events, saved, text: events.flatMap((event) => ('text' in event ? [event.text] : [])).join('') }
+  return { events, saved, text: events.reduce((text, event) => ('reset' in event ? '' : 'text' in event ? text + event.text : text), '') }
 }
 
 async function withInkling(run: () => Promise<void>) {
@@ -120,6 +120,28 @@ test('an aborted request does not retry', async () => {
     expect(calls).toBe(1)
     expect(saved[0]?.status).toBe('stopped')
     expect(events.some((event) => 'error' in event)).toBe(false)
+  })
+})
+
+test('a content-filter stub retries once and keeps the second answer', async () => {
+  await withInkling(async () => {
+    let calls = 0
+    globalThis.fetch = (async (_url: RequestInfo | URL) => {
+      calls++
+      if (calls === 1) {
+        const data = { choices: [{ index: 0, delta: { content: 'Here is the complete' }, finish_reason: 'content_filter' }] }
+        return new Response('data: ' + JSON.stringify(data) + '\n\ndata: [DONE]\n\n', {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      }
+      return sse('Consume, Play, Sleep, then Blast last.')
+    }) as typeof fetch
+    const { events, saved, text } = await collect()
+    expect(calls).toBe(2)
+    expect(text).toBe('Consume, Play, Sleep, then Blast last.')
+    expect(text).not.toContain('Here is the complete')
+    expect(events.some((event) => 'reset' in event)).toBe(true)
+    expect(saved).toEqual([{ status: 'done', text: 'Consume, Play, Sleep, then Blast last.' }])
   })
 })
 

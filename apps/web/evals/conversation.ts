@@ -3,13 +3,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { inspect, type Turn } from './checks'
 import { cases, type Scenario } from './cases'
 import { respond, type SourceReference } from '../src/server/agent'
-import { conversation, type ChatEvent } from '../src/server/turn'
+import { conversation, replyText, replyVisuals, type ChatEvent } from '../src/server/turn'
 import { chatMode, flashModel } from '../src/server/provider'
 import { costMeter } from '../src/server/guards'
 import { db } from '../src/server/db'
 import { history } from '../src/transport'
 import type { Message } from '../src/threads'
-import type { AgentVisual } from '../src/contracts'
 
 const [label, ...ids] = process.argv.slice(2)
 if (!label || !/^[a-z0-9_-]+$/i.test(label) || ids.some((id) => !cases.some((c) => c.id === id)))
@@ -57,8 +56,8 @@ async function play(scenario: Scenario) {
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line))
-    const text = events.map((e) => ('text' in e ? e.text : '')).join('')
-    const visuals: AgentVisual[] = events.flatMap((e) => ('visual' in e ? [e.visual] : []))
+    const text = replyText(events)
+    const visuals = replyVisuals(events)
     const steps =
       events
         .slice()

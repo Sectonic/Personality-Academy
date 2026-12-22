@@ -107,11 +107,15 @@ export function respond(
       const resetGeneration = () => {
         byCall.clear()
         visuals = []
+        sent = 0
+        reply.text = ''
         waitingForTool = !!(focus || catalog) && !memory
         failedDirectory = false
         retrying.clear()
         grounding.length = 0
         links = citationStream(question, () => grounding)
+        steps.length = 0
+        emit({ reset: true })
         if (noticed) emit({ notice: '' })
       }
       try {
@@ -149,6 +153,7 @@ export function respond(
           const instructions = systemPrompt(plan, sources)
           for (let attempt = 1; attempt <= 2; attempt++) {
             try {
+              let filtered = false
               const result = streamText({
                 model: gemini
                   ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(flashModel)
@@ -339,9 +344,26 @@ export function respond(
                   interrupted = true
                   emit({ text: '\n\n*Reply reached the length limit. Ask me to continue.*' })
                 }
+                if (part.type === 'finish' && part.finishReason === 'content-filter') filtered = true
               }
               const last = links.push('', true)
               if (last) emit({ text: last })
+              if (filtered) {
+                if (attempt === 1 && !requestSignal.aborted && !deadline.aborted) {
+                  logServerError('[chat] generation failed', Error('Content filter'), {
+                    route: '/api/chat',
+                    model,
+                    elapsedMs: Date.now() - started,
+                    prepared: byCall.size,
+                    sent,
+                    attempt: 1,
+                    retrying: true,
+                  })
+                  resetGeneration()
+                  continue
+                }
+                throw Error('Empty response')
+              }
               if (failedDirectory && !reply.text.trim() && !byCall.size)
                 emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
               if (reply.text.trim() || visuals.length || attempt === 2 || !retryable()) break
