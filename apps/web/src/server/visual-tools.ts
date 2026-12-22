@@ -28,7 +28,7 @@ export function visualTools(
   return {
     analytics: tool({
       description:
-        'Plot counts and shares of people from the OPS directory. type = full 512 code, pair = ordered Savior functions, family = NF/NT/SF/ST, stack = full Animal order, firstAnimal/secondAnimal/thirdAnimal/lastAnimal = position, first/second = Savior functions, lead = Observer vs Decider, social includes unrecorded. Prefer categories for shares of a common total. Use cohorts only to restrict the denominator. Use bottom for least common, top for most common. For a specific rank use offset = rank minus one and top 1. For a named category use categories directly. Ties are ordered alphabetically. When comparing cohorts categories are ordered by summed counts across cohorts. Never generate numbers yourself.',
+        'Renders a visible bar/distribution chart of OPS directory counts and shares, unless display is false, which returns numbers only with no card. Plot counts and shares of people from the OPS directory. type = full 512 code, pair = ordered Savior functions, family = NF/NT/SF/ST, stack = full Animal order, firstAnimal/secondAnimal/thirdAnimal/lastAnimal = position, first/second = Savior functions, lead = Observer vs Decider, social includes unrecorded. Prefer categories for shares of a common total. Use cohorts only to restrict the denominator. Use bottom for least common, top for most common. For a specific rank use offset = rank minus one and top 1. For a named category use categories directly. Ties are ordered alphabetically. When comparing cohorts categories are ordered by summed counts across cohorts. Never generate numbers yourself.',
       inputSchema: analyticsInput,
       execute: async ({ display, ...query }, { toolCallId }) => {
         if (scope && !(await rate(scope.network, 'analytics', scope.visitor)).allowed)
@@ -59,7 +59,7 @@ export function visualTools(
     }),
     searchPeople: tool({
       description:
-        'Display a filtered OPS Celebrity Archive gallery or a single matching profile. Use first and second for an ordered function pair. For MBTI shorthand search the corresponding pair (INTJ: first Ni, second Te) and label it as an approximation. Omit unspecified filters. A full 512 lookup uses mod, first, second and animals. Only filter social if the user explicitly requests it.',
+        'Renders a visible OPS Celebrity Archive gallery or single profile card showing each person\'s name, photo, and full OPS type code directly to the user. Never call searchPeople when coaching spoiler-free or keeping someone\'s type hidden. Display a filtered OPS Celebrity Archive gallery or a single matching profile. Use first and second for an ordered function pair. For MBTI shorthand search the corresponding pair (INTJ: first Ni, second Te) and label it as an approximation. Omit unspecified filters. A full 512 lookup uses mod, first, second and animals. Only filter social if the user explicitly requests it.',
       inputSchema: fixed ? z.object({}) : filters,
       execute: async (input, { toolCallId }) => {
         if (scope && !(await rate(scope.network, 'people', scope.visitor)).allowed)
@@ -84,7 +84,7 @@ export function visualTools(
     }),
     showTypes: tool({
       description:
-        'Display one to six subjects together, in the order requested. Each subject can be a real full name, a full OPS code including modality (optionally social), or a four-letter Animal stack. Never fill in missing coins of a person.',
+        'Renders a visible card showing each subject\'s full OPS type code (Modalities, Savior Functions, Animal order, Social Type if present), full 4-Function diagram, and Animal stack directly to the user. Never call showTypes when keeping a person\'s type hidden or coaching spoiler-free; it will immediately reveal their type on screen. Display one to six subjects together, in the order requested. Each subject can be a real full name, a full OPS code including modality (optionally social), or a four-letter Animal stack. Never fill in missing coins of a person.',
       inputSchema: z.object({ subjects: z.array(subjectInput).min(1).max(6) }),
       execute: async ({ subjects }, { toolCallId }) => {
         const resolved = await Promise.all(subjects.map(resolveSubject))
@@ -104,7 +104,7 @@ export function visualTools(
     }),
     spectrum: tool({
       description:
-        'For Animal stack energy order alone, write ::spectrum directly instead of calling this tool. Place up to four subjects on Academy trait axes. energy = Introversion to Extroversion, gathering = Organize to Gather, perception = Sensory to Intuition, judgment = Feeling to Thinking, modality = Feminine to Masculine. For a specific pole use its name (e.g. introversion) so that card opens first. Use the five general axes for a trait overview. Subjects may be archive names, complete OPS codes, Animal orders like CPBS, individual Animals (lead), function pairs like Ni/Te, lead functions, modalities or partial codes like Ni/Te BP or MF CP. Copy partial pairs literally as a single subject such as Ni/Te, without adding words, wildcards, modality or stacks. Never supply scores.',
+        'Renders a visible trait-axis spectrum chart plotting each subject\'s range/position on the selected axes. For Animal stack energy order alone, write ::spectrum directly instead of calling this tool. Place up to four subjects on Academy trait axes. energy = Introversion to Extroversion, gathering = Organize to Gather, perception = Sensory to Intuition, judgment = Feeling to Thinking, modality = Feminine to Masculine. For a specific pole use its name (e.g. introversion) so that card opens first. Use the five general axes for a trait overview. Subjects may be archive names, complete OPS codes, Animal orders like CPBS, individual Animals (lead), function pairs like Ni/Te, lead functions, modalities or partial codes like Ni/Te BP or MF CP. Copy partial pairs literally as a single subject such as Ni/Te, without adding words, wildcards, modality or stacks. Never supply scores.',
       inputSchema: z.object({
         axes: z.array(z.enum(traitChoices)).min(1).max(5),
         subjects: z.array(subjectInput).min(1).max(4),
@@ -139,7 +139,7 @@ export function visualTools(
     }),
     practice: tool({
       description:
-        'Create an interactive lesson, quiz or typing exercise tailored to this request. For typing, invent one realistic fictional case with 2–3 distinct observations. Progress from noticing a pattern to testing a competing explanation. For other topics, create relevant examples and options. Prefer short answer choices under 90 characters. Keep observations, questions, explanations and the takeaway under 240 characters each. Keep options equally plausible. Avoid caricatures and absolutes. Use observable actions in clues. Test alternatives instead of revealing the answer through terminology. For advanced practice include mixed evidence, prompted versus unprompted behavior and tests that could disprove a hypothesis. Do not infer a complete type from a single anecdote.',
+        'Renders an interactive quiz/typing exercise card with hidden answers until the user submits. Create an interactive lesson, quiz or typing exercise tailored to this request. For typing, invent one realistic fictional case with 2–3 distinct observations. Progress from noticing a pattern to testing a competing explanation. For other topics, create relevant examples and options. Prefer short answer choices under 90 characters. Keep observations, questions, explanations and the takeaway under 240 characters each. Keep options equally plausible. Avoid caricatures and absolutes. Use observable actions in clues. Test alternatives instead of revealing the answer through terminology. For advanced practice include mixed evidence, prompted versus unprompted behavior and tests that could disprove a hypothesis. Do not infer a complete type from a single anecdote.',
       inputSchema: practiceSchema,
       execute: async (input, { toolCallId }) => {
         const exercise = exerciseFrom(input)

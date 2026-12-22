@@ -8,6 +8,7 @@
     "typecheck": "bun run --workspaces typecheck",
     "test": "bun run --workspaces test",
     "check": "bun run lint && bun run typecheck && bun run test",
-    "dev:web": "bun run --cwd apps/web dev"
+    "dev:web": "bun run --cwd apps/web dev",
+    "eval": "bun run --cwd apps/web eval"
   }
 }

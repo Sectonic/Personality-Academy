@@ -14,6 +14,7 @@ todos.json
 
 .env*
 .review.local/
+apps/web/evals/results/
 .r2-staging/
 .vercel/
 build/

@@ -35,7 +35,26 @@ export type ChatEvent =
   | { text: string }
   | { visual: Visual }
   | { error: string }
+  | { reset: true }
   | { done: true }
+
+export function replyText(events: ChatEvent[]) {
+  let text = ''
+  for (const event of events) {
+    if ('reset' in event) text = ''
+    else if ('text' in event) text += event.text
+  }
+  return text
+}
+
+export function replyVisuals(events: ChatEvent[]) {
+  let visuals: Visual[] = []
+  for (const event of events) {
+    if ('reset' in event) visuals = []
+    else if ('visual' in event) visuals.push(event.visual)
+  }
+  return visuals
+}
 
 // Keep visual metadata out of examples of how the assistant speaks. Otherwise
 // the model sometimes appends the raw result to its answer on the next turn.

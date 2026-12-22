@@ -54,6 +54,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
             // respond enqueues exactly one complete event per chunk.
             const event: ChatEvent = JSON.parse(decoder.decode(value))
             if ('done' in event) complete = true
+            if ('reset' in event) { text = ''; visuals.length = 0; steps = []; dirty = true }
             if ('steps' in event) { steps = event.steps; dirty = true }
             if ('text' in event) { text += event.text; dirty = true }
             if ('visual' in event) { visuals.push(event.visual); dirty = true }

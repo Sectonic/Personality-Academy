@@ -3,7 +3,7 @@ import { modelMessages, planTurn, systemPrompt, type ChatEvent, type Conversatio
 import { visualTools } from './visual-tools'
 import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
-import { chatMode, flashModel } from './provider'
+import { chatMode, flashModel, googleProviderOptions } from './provider'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { conversationQuery, recallOps, recallWindow, recentRecall } from './supermemory'
 import { citationStream } from './citations'
@@ -53,9 +53,7 @@ export function respond(
       const byCall = new Map<string, Visual>()
       let visuals: Visual[] = []
       let sent = 0
-      let lead: string | undefined
       let waitingForTool = !!(focus || catalog) && !memory
-      let noMatch = false
       let failedDirectory = false
       const retrying = new Set<string>()
       const grounding: WebSource[] = []
@@ -109,13 +107,15 @@ export function respond(
       const resetGeneration = () => {
         byCall.clear()
         visuals = []
-        lead = undefined
+        sent = 0
+        reply.text = ''
         waitingForTool = !!(focus || catalog) && !memory
-        noMatch = false
         failedDirectory = false
         retrying.clear()
         grounding.length = 0
         links = citationStream(question, () => grounding)
+        steps.length = 0
+        emit({ reset: true })
         if (noticed) emit({ notice: '' })
       }
       try {
@@ -151,8 +151,9 @@ export function respond(
               ? await recallOps(conversationQuery(body.messages), requestSignal, undefined, recall, true)
               : []
           const instructions = systemPrompt(plan, sources)
-          for (let attempt = 1; attempt <= 2; attempt++) {
+          for (let attempt = 1; attempt <= 3; attempt++) {
             try {
+              let filtered = false
               const result = streamText({
                 model: gemini
                   ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(flashModel)
@@ -160,6 +161,7 @@ export function respond(
                 temperature: 0.3,
                 system: instructions,
                 messages: modelMessages(body.messages, body.entry),
+                ...(gemini ? { providerOptions: googleProviderOptions } : {}),
                 abortSignal: AbortSignal.any([requestSignal, deadline]),
                 timeout: { chunkMs: 60_000 },
                 maxOutputTokens: 8192,
@@ -191,10 +193,15 @@ export function respond(
                   const order = visuals.map((v, i) => i + 1 + '. ' + (v.kind === 'analytics' ? v.chart.title : v.kind))
                   // Tinker can try another call even with tool_choice=none when the
                   // transcript ends in a tool result. Compose from bounded evidence instead.
+                  const directoryDone = steps.some((step) =>
+                    step.toolResults.some((result) =>
+                      ['searchPeople', 'showTypes', 'analytics', 'spectrum'].includes(result.toolName),
+                    ),
+                  )
                   const final =
                     stepNumber >= 5 ||
                     (!!catalog && stepNumber >= 2) ||
-                    (focus && byCall.size > 0) ||
+                    (focus && (byCall.size > 0 || directoryDone)) ||
                     (retrying.size > 0 && stepNumber >= 3)
                   const evidence = final
                     ? steps.flatMap((step) => step.toolResults.map((r) => ({ tool: r.toolName, result: r.output })))
@@ -237,32 +244,7 @@ export function respond(
                   }
                 },
                 maxRetries: 2,
-                stopWhen: [
-                  stepCountIs(6),
-                  () => {
-                    if (focus === 'showTypes' && !byCall.size && failedDirectory && /\bofficial (?:OPS )?type\b/i.test(question)) {
-                      lead = 'I couldn’t verify that name in the OPS directory. Could you check the spelling or give the full name?'
-                      return true
-                    }
-                    if (noMatch && focus === 'searchPeople' && !byCall.size) {
-                      lead = 'I couldn’t find a matching profile with those filters in the OPS directory.'
-                      return true
-                    }
-                    if (
-                      prose ||
-                      !focus ||
-                      byCall.size !== 1 ||
-                      reply.text.trim() ||
-                      /\b(?:explain|why|how|details|analysis|include|teach|then|derive)\b/i.test(question)
-                    )
-                      return false
-                    const [card] = byCall.values()
-                    lead = caption(card, question)
-                    if (!lead) return false
-                    visuals = [card]
-                    return true
-                  },
-                ],
+                stopWhen: stepCountIs(6),
                 tools: {
                   ...visualTools((visual, id) => byCall.set(id, visual), scope, fixed),
                   searchKnowledge: knowledgeTool(catalog, recall),
@@ -310,15 +292,6 @@ export function respond(
                   waitingForTool = false
                   activity(toolActivity(part.toolName))
                 }
-                if (
-                  part.type === 'tool-result' &&
-                  part.toolName === 'searchPeople' &&
-                  part.output &&
-                  typeof part.output === 'object' &&
-                  'total' in part.output &&
-                  part.output.total === 0
-                )
-                  noMatch = true
                 if (
                   part.type === 'tool-result' &&
                   (part.toolName === 'showTypes' ||
@@ -372,13 +345,42 @@ export function respond(
                   interrupted = true
                   emit({ text: '\n\n*Reply reached the length limit. Ask me to continue.*' })
                 }
+                if (part.type === 'finish' && part.finishReason === 'content-filter') filtered = true
               }
               const last = links.push('', true)
               if (last) emit({ text: last })
-              if (lead) emit({ text: lead })
+              if (filtered) {
+                if (attempt < 3 && !requestSignal.aborted && !deadline.aborted) {
+                  logServerError('[chat] generation failed', Error('Content filter'), {
+                    route: '/api/chat',
+                    model,
+                    elapsedMs: Date.now() - started,
+                    prepared: byCall.size,
+                    sent,
+                    attempt,
+                    retrying: true,
+                  })
+                  resetGeneration()
+                  continue
+                }
+                throw Error('Empty response')
+              }
               if (failedDirectory && !reply.text.trim() && !byCall.size)
                 emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
-              if (reply.text.trim() || visuals.length || attempt === 2 || !retryable()) break
+              if (!reply.text.trim() && visuals.length && attempt === 1 && !requestSignal.aborted && !deadline.aborted) {
+                logServerError('[chat] generation failed', Error('Empty prose'), {
+                  route: '/api/chat',
+                  model,
+                  elapsedMs: Date.now() - started,
+                  prepared: byCall.size,
+                  sent,
+                  attempt: 1,
+                  retrying: true,
+                })
+                resetGeneration()
+                continue
+              }
+              if (reply.text.trim() || visuals.length || attempt >= 2 || !retryable()) break
               logServerError('[chat] generation failed', Error('Empty response'), {
                 route: '/api/chat',
                 model,
@@ -390,14 +392,14 @@ export function respond(
               })
               resetGeneration()
             } catch (error) {
-              if (attempt === 2 || !retryable(error)) throw error
+              if (attempt >= 2 || !retryable(error)) throw error
               logServerError('[chat] generation failed', error, {
                 route: '/api/chat',
                 model,
                 elapsedMs: Date.now() - started,
                 prepared: byCall.size,
                 sent,
-                attempt: 1,
+                attempt,
                 retrying: true,
               })
               resetGeneration()
