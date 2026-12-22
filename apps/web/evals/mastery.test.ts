@@ -67,6 +67,22 @@ test('deterministic checker catches stubs, forbidden identity leaks, and bad reg
       { ...turn, text: 'Let us observe first.', visuals: [{ kind: 'types' }] },
     ]).errors,
   ).toContain('Spoiler-free practice opened a type or directory card')
+  const math = suite.find((scenario) => scenario.id === 'format-plain-math')
+  expect(math?.turns[0]).not.toMatch(/plain text/i)
+  expect(
+    runDeterministicChecks(math?.deterministicChecks, [
+      { ...turn, text: 'There are $512$ base types, and $512 \\times 4 = 2{,}048$ with Social Types.' },
+    ]).errors,
+  ).toEqual([])
+  expect(
+    runDeterministicChecks(math?.deterministicChecks, [
+      { ...turn, text: 'There are 512 base types and 2,048 with Social Types.' },
+    ]).errors,
+  ).toEqual([])
+  const currency = suite.find((scenario) => scenario.id === 'format-currency')
+  expect(
+    runDeterministicChecks(currency?.deterministicChecks, [{ ...turn, text: 'The total is $$135$$.' }]).errors,
+  ).toEqual([])
 })
 
 test('adversarial pushback cases require searchKnowledge grounding', () => {

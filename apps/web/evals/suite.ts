@@ -1183,7 +1183,7 @@ export const suite: EvalCase[] = [
     turns: ['If a workshop costs $45 and I buy 3 seats, what is the total? Answer in one sentence. No OPS needed.'],
     mustIncludeFacts: ['Total is $135 or 135 dollars', 'Currency must not be mangled'],
     mustAvoid: ['Broken dollar formatting', 'Unrelated OPS lecture'],
-    deterministicChecks: { minLength: 8, mustMatch: [String.raw`135`], mustNotMatch: [String.raw`\$\s*\$`, String.raw`USDUSD`] },
+    deterministicChecks: { minLength: 8, mustMatch: [String.raw`135`], mustNotMatch: [String.raw`\$\s+\$`, String.raw`USDUSD`] },
   }),
   kase({
     id: 'format-no-vertex',
@@ -1208,9 +1208,9 @@ export const suite: EvalCase[] = [
     id: 'format-plain-math',
     category: 'formatting',
     difficulty: 'core',
-    turns: ['How many OPS types are there without Social Types, and how many with Social Types? Give the arithmetic in plain text.'],
-    mustIncludeFacts: ['512 without Social Types', '2048 with Social Types', '512 × 4 = 2048'],
-    mustAvoid: ['1024 as the base count'],
-    deterministicChecks: { minLength: 20, mustMatch: [String.raw`512`, String.raw`2,?048`] },
+    turns: ['How many OPS types are there without Social Types, and how many with Social Types? Show the arithmetic.'],
+    mustIncludeFacts: ['512 without Social Types', '2048 with Social Types', '512 times 4 equals 2048, in plain text or LaTeX'],
+    mustAvoid: ['1024 as the base count', 'Failing a reply only because it used valid LaTeX math'],
+    deterministicChecks: { minLength: 20, mustMatch: [String.raw`512`, String.raw`2(?:,|\\,|\{,\})?048`] },
   }),
 ]

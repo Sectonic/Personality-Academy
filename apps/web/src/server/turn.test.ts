@@ -102,4 +102,6 @@ test('the system prompt keeps OPS grammar and search grounding without a theory 
   expect(instructions).not.toContain('FM Ti/Ne CS/B(P) #4')
   expect(instructions).not.toContain('The model supplies the theory')
   expect(instructions).not.toContain('without LaTeX')
+  expect(instructions).not.toContain('Write arithmetic in plain text')
+  expect(instructions).toContain('LaTeX math such as $...$, $$...$$, and \\times is allowed')
 })
