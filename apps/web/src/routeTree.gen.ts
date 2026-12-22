@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiOverviewRouteImport } from './routes/api.overview'
 import { Route as ApiPeopleRouteImport } from './routes/api.people'
@@ -42,6 +43,11 @@ const AccountRoute = AccountRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSplatRoute = ApiSplatRouteImport.update({
+  id: '/api/$',
+  path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/app': typeof AppRouteWithChildren
+  '/api/$': typeof ApiSplatRoute
   '/api/chat': typeof ApiChatRoute
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/app': typeof AppRouteWithChildren
+  '/api/$': typeof ApiSplatRoute
   '/api/chat': typeof ApiChatRoute
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/app': typeof AppRouteWithChildren
+  '/api/$': typeof ApiSplatRoute
   '/api/chat': typeof ApiChatRoute
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/app'
+    | '/api/$'
     | '/api/chat'
     | '/api/overview'
     | '/api/people'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/app'
+    | '/api/$'
     | '/api/chat'
     | '/api/overview'
     | '/api/people'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/app'
+    | '/api/$'
     | '/api/chat'
     | '/api/overview'
     | '/api/people'
@@ -259,6 +271,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   AppRoute: typeof AppRouteWithChildren
+  ApiSplatRoute: typeof ApiSplatRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiOverviewRoute: typeof ApiOverviewRoute
   ApiPeopleRoute: typeof ApiPeopleRoute
@@ -293,6 +306,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/$': {
+      id: '/api/$'
+      path: '/api/$'
+      fullPath: '/api/$'
+      preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -432,6 +452,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   AppRoute: AppRouteWithChildren,
+  ApiSplatRoute: ApiSplatRoute,
   ApiChatRoute: ApiChatRoute,
   ApiOverviewRoute: ApiOverviewRoute,
   ApiPeopleRoute: ApiPeopleRoute,

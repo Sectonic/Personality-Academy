@@ -1,8 +1,11 @@
 import { setResponseHeaders } from '@tanstack/react-start/server'
 
-export function browserPolicy() {
-  const nonce = crypto.randomUUID()
-  const policy = [
+// Analytics injects /_vercel/insights/script.js without a nonce. Production keeps
+// 'self' in script-src and connect-src so that first-party script and beacons load
+// while nonce still gates inline scripts. Development loads the debug script from
+// va.vercel-scripts.com.
+export function contentSecurityPolicy(nonce: string, dev = import.meta.env.DEV) {
+  return [
     "default-src 'self'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -12,12 +15,16 @@ export function browserPolicy() {
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     `frame-src 'self' https://www.youtube-nocookie.com`,
-    `connect-src 'self'${import.meta.env.DEV ? ' ws: wss:' : ''}`,
-    `script-src 'self' ${import.meta.env.DEV ? "'unsafe-inline'" : "'nonce-" + nonce + "'"}`,
-  ]
+    `connect-src 'self'${dev ? ' ws: wss:' : ''}`,
+    `script-src 'self' ${dev ? "'unsafe-inline' https://va.vercel-scripts.com" : "'nonce-" + nonce + "'"}`,
+  ].join('; ')
+}
+
+export function browserPolicy() {
+  const nonce = crypto.randomUUID()
   setResponseHeaders(
     new Headers({
-      'Content-Security-Policy': policy.join('; '),
+      'Content-Security-Policy': contentSecurityPolicy(nonce),
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',

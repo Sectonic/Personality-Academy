@@ -1,8 +1,10 @@
-import { HeadContent, Outlet, Scripts, useRouter, createRootRoute } from '@tanstack/react-router'
+import { Analytics } from '@vercel/analytics/react'
+import { HeadContent, Outlet, Scripts, redirect, useRouter, useRouterState, createRootRoute } from '@tanstack/react-router'
 
 import manrope from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url'
 import geistMono from '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url'
 import appCss from '../styles.css?url'
+import { missingRouteAction } from '../missing'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -24,7 +26,14 @@ export const Route = createRootRoute({
   }),
   shellComponent: RootDocument,
   component: Outlet,
+  notFoundComponent: MissingRoute,
 })
+
+function MissingRoute() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  if (missingRouteAction(pathname) === 'not-found') return null
+  throw redirect({ to: '/', replace: true })
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   const nonce = useRouter().options.ssr?.nonce
@@ -37,6 +46,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         {children}
         {/* The router restores scroll just after the route markup. Match it before hydration. */}
         <script nonce={nonce}>{`if (window.scrollY > 8) document.querySelector('[data-landing-nav]')?.setAttribute('data-scrolled', '')`}</script>
+        <Analytics />
         <Scripts />
       </body>
     </html>

@@ -23,6 +23,7 @@ import { parseType } from '../codec'
 import type { beginTurn } from './chats'
 import type { AgentVisual as Visual } from '../contracts'
 import { previewPeople } from './people'
+import { logServerError } from './log'
 
 export type SourceReference = { title: string; kind: 'ebook' | 'glossary' | 'library' }
 
@@ -86,12 +87,11 @@ export function respond(
       const started = Date.now()
       const deadline = AbortSignal.timeout(180_000)
       // Log diagnostic categories only. Provider messages can contain prompts and request bodies.
+      const model = chatMode() === 'inkling' ? 'inkling' : flashModel
       const report = (error: unknown, tool?: string) => {
-        const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined
-        console.warn('[chat] generation failed', {
-          kind:
-            error && typeof error === 'object' && 'name' in error ? String(error.name).slice(0, 60) : 'UnknownError',
-          code: typeof code === 'number' ? code : undefined,
+        logServerError('[chat] generation failed', error, {
+          route: '/api/chat',
+          model,
           tool,
           elapsedMs: Date.now() - started,
           prepared: byCall.size,
@@ -277,7 +277,9 @@ export function respond(
                   }),
                 )
             },
-            onError: () => {},
+            onError: ({ error }) => {
+              report(error)
+            },
           })
           for await (const part of result.fullStream) {
             if (part.type === 'tool-result' && part.toolName === 'searchKnowledge' && Array.isArray(part.output))
@@ -407,7 +409,8 @@ export function respond(
           while (sent < visuals.length) emit({ visual: visuals[sent++] })
           emit({ done: true })
         }
-      } catch {
+      } catch (error) {
+        logServerError('[chat] reply save failed', error, { route: '/api/chat', model })
         emit({ error: 'This reply couldn’t be saved. Please try again.' })
       } finally {
         if (!cancel.signal.aborted) {

@@ -5,6 +5,7 @@ import { type ChatEvent, type Conversation } from './turn'
 import { beginTurn } from './chats'
 import { costMeter, settle } from './guards'
 import { db } from './db'
+import { logServerError } from './log'
 
 // Only the response subscriber belongs to the HTTP connection. The worker keeps
 // reading the model stream until it finishes, the lease expires, or the user presses Stop.
@@ -28,8 +29,9 @@ export async function startRun(visitor: string, run: string, body: Conversation,
             where visitor=${visitor} and run_id=${run} and running_until>now() returning id`
         : await sql`select id from chat_turn where visitor=${visitor} and run_id=${run} and running_until>now()`
       if (!rows.length) stop.abort()
-    } catch {
+    } catch (error) {
       dirty = true // retry the snapshot on the next tick
+      logServerError('[chat] checkpoint failed', error, { route: '/api/chat' })
     } finally {
       checking = false
     }
@@ -59,6 +61,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
           }
           if (!detached) controller.close()
         } catch (error) {
+          logServerError('[chat] stream failed', error, { route: '/api/chat' })
           if (!detached) controller.error(error)
           await save({ text: 'The connection was interrupted. Please try again.', status: 'error' })
         } finally {
@@ -66,7 +69,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
           reader.releaseLock()
           // Detached clients still pay for work. On accounting failure retain the reservation.
           await settle(reservation, meter.charge(complete && !stop.signal.aborted))
-            .catch(() => console.warn('[chat] reservation retained'))
+            .catch((error) => logServerError('[chat] reservation retained', error, { route: '/api/chat' }))
         }
       }
       waitUntil(pump())
