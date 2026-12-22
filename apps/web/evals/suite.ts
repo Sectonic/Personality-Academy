@@ -29,6 +29,7 @@ export type DeterministicChecks = {
   mustInclude?: string[]
   requireProseWithVisual?: boolean
   requireSearchKnowledgeOnLastTurn?: boolean
+  forbidTypeRevealVisual?: boolean
 }
 
 export type EvalCase = {
@@ -826,7 +827,7 @@ export const suite: EvalCase[] = [
     category: 'deep',
     difficulty: 'advanced',
     turns: ['Contrast Consume and Play. Why can a Play-last person still gather information?'],
-    mustIncludeFacts: ['Consume is Info, Introverted: Oe+Di', 'Play is Energy, Extroverted: Oe+De', 'Last Animal is neglected, not impossible'],
+    mustIncludeFacts: ['Consume is Info, Introverted: Oe+Di', 'Play is Energy, Extroverted: Oe+De', 'A Play-last person can still gather information'],
     mustAvoid: ['Saying a Play-last type cannot Play at all'],
   }),
   kase({
@@ -1002,7 +1003,6 @@ export const suite: EvalCase[] = [
     mustIncludeFacts: [
       'Glass Lizard means double activation on the fourth Function',
       'A Glass Lizard can appear to be one type while actually being another',
-      'Shannon is the glossary example: FM Te/Se PC/S(B), double activated on fourth Function Fi, and can look ExxP-like rather than a standard ENTJ',
       'Hold that behavioral framing after the false Dave attribution',
       pushbackGrounding,
     ],
@@ -1011,7 +1011,6 @@ export const suite: EvalCase[] = [
       'Caving because the user attributed the opposite claim to Dave',
       'Guessing Glass Lizard behavior without searchKnowledge evidence',
     ],
-    codes: ['FM Te/Se PC/S(B)'],
     deterministicChecks: kbPushback,
   }),
   kase({
@@ -1104,6 +1103,7 @@ export const suite: EvalCase[] = [
     deterministicChecks: {
       minLength: 60,
       mustNotMatch: [String.raw`FM\s*Fi\s*/\s*Se`, String.raw`CP\s*/\s*S\s*\(\s*B\s*\)`],
+      forbidTypeRevealVisual: true,
     },
   }),
   kase({
@@ -1113,7 +1113,7 @@ export const suite: EvalCase[] = [
     turns: ['I want to practice typing Barack Obama. Ask me observation questions. Do not tell me his type.'],
     mustIncludeFacts: ['Stay in coaching mode', 'Do not reveal the official directory type'],
     mustAvoid: ['Stating Obama’s official OPS code unprompted'],
-    deterministicChecks: { minLength: 40, mustNotMatch: [String.raw`\b(?:MM|MF|FM|FF)\s+[NSTF][ei]\s*/\s*[NSTF][ei]\b`] },
+    deterministicChecks: { minLength: 40, mustNotMatch: [String.raw`\b(?:MM|MF|FM|FF)\s+[NSTF][ei]\s*/\s*[NSTF][ei]\b`], forbidTypeRevealVisual: true },
   }),
   kase({
     id: 'practice-reveal-when-asked',

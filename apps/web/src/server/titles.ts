@@ -3,6 +3,7 @@ import { generateText, Output } from 'ai'
 import { z } from 'zod'
 import type { Meter } from './guards'
 import { db } from './db'
+import { googleProviderOptions } from './provider'
 
 type Context = {
   title: string
@@ -89,7 +90,9 @@ ${initial ? 'Title the opening question.' : 'The topic has changed. Title the la
         ? { question: context.opening }
         : { earlier: context.recent.slice(0, -1), latestQuestion: context.recent.at(-1)?.question },
     ),
-    providerOptions: { google: { thinkingConfig: { thinkingLevel: 'minimal' } } },
+    providerOptions: {
+      google: { ...googleProviderOptions.google, thinkingConfig: { thinkingLevel: 'minimal' } },
+    },
     maxOutputTokens: 100,
     maxRetries: 0,
     abortSignal: signal,

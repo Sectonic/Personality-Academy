@@ -49,6 +49,12 @@ export function runDeterministicChecks(checks: DeterministicChecks | undefined, 
     const searched = last.tools.some((step) => /Searching OPS material/i.test(step))
     if (!searched) errors.push('Pushback turn did not call searchKnowledge')
   }
+  if (checks?.forbidTypeRevealVisual) {
+    const revealed = turns.some((turn) =>
+      turn.visuals.some((visual) => visual && typeof visual === 'object' && 'kind' in visual && (visual.kind === 'types' || visual.kind === 'results')),
+    )
+    if (revealed) errors.push('Spoiler-free practice opened a type or directory card')
+  }
   if (!errors.length) notes.push('Deterministic checks passed')
   return { errors, notes }
 }

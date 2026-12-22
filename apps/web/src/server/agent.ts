@@ -3,7 +3,7 @@ import { modelMessages, planTurn, systemPrompt, type ChatEvent, type Conversatio
 import { visualTools } from './visual-tools'
 import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
-import { chatMode, flashModel } from './provider'
+import { chatMode, flashModel, googleProviderOptions } from './provider'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { conversationQuery, recallOps, recallWindow, recentRecall } from './supermemory'
 import { citationStream } from './citations'
@@ -161,6 +161,7 @@ export function respond(
                 temperature: 0.3,
                 system: instructions,
                 messages: modelMessages(body.messages, body.entry),
+                ...(gemini ? { providerOptions: googleProviderOptions } : {}),
                 abortSignal: AbortSignal.any([requestSignal, deadline]),
                 timeout: { chunkMs: 60_000 },
                 maxOutputTokens: 8192,

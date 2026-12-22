@@ -62,6 +62,11 @@ test('deterministic checker catches stubs, forbidden identity leaks, and bad reg
       { ...turn, text: 'Oi is Organize.', tools: ['Checking OPS notes', 'Searching OPS material'] },
     ]).errors,
   ).toEqual([])
+  expect(
+    runDeterministicChecks({ forbidTypeRevealVisual: true }, [
+      { ...turn, text: 'Let us observe first.', visuals: [{ kind: 'types' }] },
+    ]).errors,
+  ).toContain('Spoiler-free practice opened a type or directory card')
 })
 
 test('adversarial pushback cases require searchKnowledge grounding', () => {

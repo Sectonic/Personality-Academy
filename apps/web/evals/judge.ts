@@ -1,6 +1,7 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { generateObject } from 'ai'
 import { z } from 'zod'
+import { googleProviderOptions } from '../src/server/provider'
 import type { CapturedTurn } from './mastery-checks'
 import type { EvalCase } from './suite'
 
@@ -57,6 +58,7 @@ export async function judgeCase(
     model: google(judgeModelName(options.model)),
     schema: judgeSchema,
     system: rubric,
+    providerOptions: googleProviderOptions,
     prompt: JSON.stringify({
       id: scenario.id,
       category: scenario.category,
