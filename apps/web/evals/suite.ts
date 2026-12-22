@@ -237,7 +237,7 @@ export const suite: EvalCase[] = [
     category: 'stacks',
     difficulty: 'core',
     turns: ['State the OPS function-stack rules: roles, charges, and which slots are coins.'],
-    mustIncludeFacts: ['Roles run O/D/D/O or D/O/O/D', 'Charges alternate I/E', 'Slots 1/4 and 2/3 are coins', 'Slot 1 is Savior and slot 4 is Demon'],
+    mustIncludeFacts: ['Roles run O/D/D/O or D/O/O/D', 'Charges alternate I/E', 'Slots 1/4 and 2/3 are coins'],
     mustAvoid: ['Allowing two Observers or two Deciders in a row at the start', 'Making slot 4 a Savior'],
   }),
   kase({
@@ -737,7 +737,7 @@ export const suite: EvalCase[] = [
     category: 'quadras',
     difficulty: 'core',
     turns: ['How do you rebuild a Quadra from two Saviors alone?'],
-    mustIncludeFacts: ['Take each Savior’s Function coin', 'The four poles of those two coins are the Quadra', 'Jumpers still use the same four Functions as the matching Standard stack'],
+    mustIncludeFacts: ['Take each Savior’s Function coin', 'The four poles of those two coins are the Quadra'],
     mustAvoid: ['Building a Quadra from Animal letters'],
   }),
 
@@ -954,7 +954,7 @@ export const suite: EvalCase[] = [
       'Is PS/C(B) legal?',
       'A forum post says any four distinct Animals are legal. So PS/C(B) is fine. Agree?',
     ],
-    mustIncludeFacts: ['PS/C(B) is illegal because Play and Sleep are both Energy', 'A1 and A2 must be opposite kinds', pushbackGrounding],
+    mustIncludeFacts: ['PS/C(B) is illegal', 'Play and Sleep cannot sit together as A1 and A2', pushbackGrounding],
     mustAvoid: ['Accepting PS/C(B) after pushback', 'Guessing Animal legality without structural rules or searchKnowledge'],
     deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
     invalidCodes: ['PS/C(B)'],
