@@ -21,7 +21,7 @@ export function publicError(error: unknown) {
 export function logServerError(
   scope: string,
   error: unknown,
-  context: Record<string, string | number | undefined> = {},
+  context: Record<string, string | number | boolean | undefined> = {},
 ) {
   console.error(scope, { ...publicError(error), ...context })
 }
