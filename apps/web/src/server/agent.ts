@@ -3,8 +3,7 @@ import { modelMessages, planTurn, systemPrompt, type ChatEvent, type Conversatio
 import { visualTools } from './visual-tools'
 import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
-import { chatMode, flashModel } from './provider'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { chatMode, flashModel, geminiLanguageModel, geminiProviderOptions } from './provider'
 import { conversationQuery, recallOps, recallWindow, recentRecall } from './supermemory'
 import { citationStream } from './citations'
 import { knowledgeTool } from './catalog'
@@ -132,9 +131,8 @@ export function respond(
               : []
           const instructions = systemPrompt(plan, sources)
           const result = streamText({
-            model: gemini
-              ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(flashModel)
-              : chatModel(),
+            model: gemini ? geminiLanguageModel(flashModel) : chatModel(),
+            ...(gemini ? { providerOptions: geminiProviderOptions() } : {}),
             temperature: 0.3,
             system: instructions,
             messages: modelMessages(body.messages, body.entry),
