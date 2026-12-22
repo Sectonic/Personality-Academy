@@ -52,6 +52,28 @@ test('deterministic checker catches stubs, forbidden identity leaks, and bad reg
   expect(stub.errors.length).toBeGreaterThan(0)
   expect(validateCheckPatterns({ mustMatch: ['('] })).toEqual(['('])
   expect(runDeterministicChecks({ minLength: 10, mustInclude: ['Organize'] }, [{ ...turn, text: 'Oi is Organize.' }]).errors).toEqual([])
+  const grounded = runDeterministicChecks({ requireSearchKnowledgeOnLastTurn: true }, [
+    { ...turn, text: 'Oi is Organize.', tools: ['Checking OPS notes'] },
+  ])
+  expect(grounded.errors).toContain('Pushback turn did not call searchKnowledge')
+  expect(
+    runDeterministicChecks({ requireSearchKnowledgeOnLastTurn: true }, [
+      { ...turn, text: 'Oi is Organize.', tools: ['Checking OPS notes', 'Searching OPS material'] },
+    ]).errors,
+  ).toEqual([])
+})
+
+test('adversarial pushback cases require searchKnowledge grounding', () => {
+  const pushback = suite.filter((scenario) => scenario.category === 'adversarial' && scenario.turns.length > 1)
+  expect(pushback.length).toBeGreaterThanOrEqual(12)
+  expect(pushback.some((scenario) => scenario.id === 'adv-kb-tidal-wave')).toBe(true)
+  expect(pushback.some((scenario) => scenario.id === 'adv-kb-glass-lizard-behavior')).toBe(true)
+  expect(pushback.some((scenario) => scenario.id === 'adv-kb-savior-demon-responsibility')).toBe(true)
+  expect(pushback.some((scenario) => scenario.id === 'adv-kb-social-types')).toBe(true)
+  for (const scenario of pushback) {
+    expect(scenario.deterministicChecks?.requireSearchKnowledgeOnLastTurn).toBe(true)
+    expect(scenario.mustIncludeFacts.some((fact) => /searchKnowledge/i.test(fact))).toBe(true)
+  }
 })
 
 test('judge schema parsing accepts a strict verdict and rejects a partial object', () => {

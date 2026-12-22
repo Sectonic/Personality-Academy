@@ -45,6 +45,10 @@ export function runDeterministicChecks(checks: DeterministicChecks | undefined, 
   for (const snippet of checks?.mustInclude ?? []) {
     if (!prose.toLowerCase().includes(snippet.toLowerCase())) errors.push('Missing required text: ' + snippet)
   }
+  if (checks?.requireSearchKnowledgeOnLastTurn) {
+    const searched = last.tools.some((step) => /Searching OPS material/i.test(step))
+    if (!searched) errors.push('Pushback turn did not call searchKnowledge')
+  }
   if (!errors.length) notes.push('Deterministic checks passed')
   return { errors, notes }
 }

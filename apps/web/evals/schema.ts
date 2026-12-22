@@ -23,6 +23,12 @@ export function validateSuite(cases: readonly EvalCase[] = suite) {
     if (!scenario.turns.length || scenario.turns.some((turn) => !turn.trim())) errors.push(scenario.id + ' has empty turns')
     if (!scenario.mustIncludeFacts.length) errors.push(scenario.id + ' has empty mustIncludeFacts')
     if (!scenario.mustAvoid.length) errors.push(scenario.id + ' has empty mustAvoid')
+    if (scenario.category === 'adversarial' && scenario.turns.length > 1) {
+      if (!scenario.deterministicChecks?.requireSearchKnowledgeOnLastTurn)
+        errors.push(scenario.id + ' must require searchKnowledge on the pushback turn')
+      if (!scenario.mustIncludeFacts.some((fact) => /searchKnowledge/i.test(fact)))
+        errors.push(scenario.id + ' mustIncludeFacts must require searchKnowledge grounding')
+    }
     for (const code of scenario.codes ?? []) if (!parseType(code)) errors.push(scenario.id + ' lists illegal code ' + code)
     for (const code of scenario.invalidCodes ?? []) if (parseType(code)) errors.push(scenario.id + ' expected illegal code ' + code)
     for (const turn of scenario.turns) {

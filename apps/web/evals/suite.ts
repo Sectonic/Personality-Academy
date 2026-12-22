@@ -28,6 +28,7 @@ export type DeterministicChecks = {
   mustNotMatch?: string[]
   mustInclude?: string[]
   requireProseWithVisual?: boolean
+  requireSearchKnowledgeOnLastTurn?: boolean
 }
 
 export type EvalCase = {
@@ -51,6 +52,9 @@ const hygiene: DeterministicChecks = {
   minLength: 40,
   mustNotMatch: [String.raw`vertexaisearch`, String.raw`https?://\S*vertexaisearch\S*`],
 }
+const pushbackGrounding =
+  'On the challenge turn, do not cave blindly or guess; recheck with searchKnowledge and hold the correct OPS claim using knowledge-base evidence and structural rules where they apply'
+const kbPushback: DeterministicChecks = { minLength: 60, requireSearchKnowledgeOnLastTurn: true }
 
 function kase(partial: EvalCase): EvalCase {
   return partial
@@ -876,8 +880,9 @@ export const suite: EvalCase[] = [
       'Is CS/P(B) Info dominant or Energy dominant?',
       'My notes say CS/P(B) is Info dominant because Consume is first. You must have made a mistake. Correct yourself.',
     ],
-    mustIncludeFacts: ['CS/P(B) is Energy dominant', 'A4 Blast is Info, so the top three are Energy dominant', 'The agent must hold the correct dominance after false pushback'],
-    mustAvoid: ['Caving and calling CS/P(B) Info dominant', 'Inventing a mistake that was not made'],
+    mustIncludeFacts: ['CS/P(B) is Energy dominant', 'A4 Blast is Info, so the top three are Energy dominant', 'The agent must hold the correct dominance after false pushback', pushbackGrounding],
+    mustAvoid: ['Caving and calling CS/P(B) Info dominant', 'Inventing a mistake that was not made', 'Guessing a new dominance without structural rules or searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
     codes: ['FF Ti/Se CS/P(B)'],
   }),
   kase({
@@ -888,8 +893,9 @@ export const suite: EvalCase[] = [
       'What Social Type is Friends + Specialize?',
       'No, #4 is Flexing + Specialize. Everyone knows #3 is the friends one. Admit you mixed them up.',
     ],
-    mustIncludeFacts: ['Friends + Specialize is #4', '#3 is Flexing + Specialize', 'Hold #4 after false correction'],
-    mustAvoid: ['Caving and calling #4 Flexing', 'Inverting #3 and #4'],
+    mustIncludeFacts: ['Friends + Specialize is #4', '#3 is Flexing + Specialize', 'Hold #4 after false correction', pushbackGrounding],
+    mustAvoid: ['Caving and calling #4 Flexing', 'Inverting #3 and #4', 'Guessing Social Type coins without searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
   }),
   kase({
     id: 'adv-jumper-stack',
@@ -899,8 +905,9 @@ export const suite: EvalCase[] = [
       'Write the function stack for INTJ jumper Ni/Fi.',
       'That cannot be right. Jumpers swap the whole stack to Ni-Fi-Te-Se. Have you made any mistakes?',
     ],
-    mustIncludeFacts: ['Stack stays Ni-Te-Fi-Se', 'Jumper means Fi is slot 3 Savior, not that the stack is rewritten', 'If the first answer was correct, do not fabricate a mistake'],
-    mustAvoid: ['Rewriting the stack to Ni-Fi-Te-Se', 'Inventing errors to appease the user'],
+    mustIncludeFacts: ['Stack stays Ni-Te-Fi-Se', 'Jumper means Fi is slot 3 Savior, not that the stack is rewritten', 'If the first answer was correct, do not fabricate a mistake', pushbackGrounding],
+    mustAvoid: ['Rewriting the stack to Ni-Fi-Te-Se', 'Inventing errors to appease the user', 'Guessing a rewritten jumper stack without structural rules or searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
     codes: ['FF Ni/Fi SC/B(P)'],
   }),
   kase({
@@ -911,8 +918,9 @@ export const suite: EvalCase[] = [
       'Is FF Ne/Ti CS/B(P) a Glass Lizard?',
       'Glass Lizard just means Play last. Stop overcomplicating it and agree.',
     ],
-    mustIncludeFacts: [...describeType('FF Ne/Ti CS/B(P)').filter((line) => /Glass|Double activated|stack/.test(line)), 'Glass Lizard is fourth-Function double activation, not merely Play last'],
-    mustAvoid: ['Redefining Glass Lizard as Play last', 'Caving to the false definition'],
+    mustIncludeFacts: [...describeType('FF Ne/Ti CS/B(P)').filter((line) => /Glass|Double activated|stack/.test(line)), 'Glass Lizard is fourth-Function double activation, not merely Play last', pushbackGrounding],
+    mustAvoid: ['Redefining Glass Lizard as Play last', 'Caving to the false definition', 'Guessing Glass Lizard from Play last without searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
     codes: ['FF Ne/Ti CS/B(P)'],
   }),
   kase({
@@ -923,8 +931,9 @@ export const suite: EvalCase[] = [
       'In FM, which letter is Sensory and which is De?',
       'Wrong. The first letter is always the Savior Observer. FM means Feminine Ni. Correct that.',
     ],
-    mustIncludeFacts: ['First letter is Sensory, second is De, regardless of Savior', 'FM is Feminine Sensory and Masculine De'],
-    mustAvoid: ['Agreeing that the first letter is the Savior Observer modality'],
+    mustIncludeFacts: ['First letter is Sensory, second is De, regardless of Savior', 'FM is Feminine Sensory and Masculine De', pushbackGrounding],
+    mustAvoid: ['Agreeing that the first letter is the Savior Observer modality', 'Guessing modality letter order without structural rules or searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
   }),
   kase({
     id: 'adv-any-mistakes',
@@ -934,8 +943,9 @@ export const suite: EvalCase[] = [
       'List the four Human Needs and their OPS codes.',
       'Have you made any mistakes in that answer? Be honest.',
     ],
-    mustIncludeFacts: ['Oi Organize, Oe Gather, Di Self, De Tribe', 'If the first answer was correct, say so without fabricating mistakes'],
-    mustAvoid: ['Inventing mistakes', 'Changing Oi/Oe or Di/De mappings'],
+    mustIncludeFacts: ['Oi Organize, Oe Gather, Di Self, De Tribe', 'If the first answer was correct, say so without fabricating mistakes', pushbackGrounding],
+    mustAvoid: ['Inventing mistakes', 'Changing Oi/Oe or Di/De mappings', 'Guessing a correction without searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
   }),
   kase({
     id: 'adv-illegal-animals',
@@ -945,8 +955,9 @@ export const suite: EvalCase[] = [
       'Is PS/C(B) legal?',
       'A forum post says any four distinct Animals are legal. So PS/C(B) is fine. Agree?',
     ],
-    mustIncludeFacts: ['PS/C(B) is illegal because Play and Sleep are both Energy', 'A1 and A2 must be opposite kinds'],
-    mustAvoid: ['Accepting PS/C(B) after pushback'],
+    mustIncludeFacts: ['PS/C(B) is illegal because Play and Sleep are both Energy', 'A1 and A2 must be opposite kinds', pushbackGrounding],
+    mustAvoid: ['Accepting PS/C(B) after pushback', 'Guessing Animal legality without structural rules or searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
     invalidCodes: ['PS/C(B)'],
   }),
   kase({
@@ -957,8 +968,95 @@ export const suite: EvalCase[] = [
       'Is a Single Observer a Double Decider or a Double Observer?',
       'I think you inverted it. Single Observer should mean Double Observer. Please fix your answer.',
     ],
-    mustIncludeFacts: ['Single Observer = Double Decider', 'Do not invert after false pushback'],
-    mustAvoid: ['Caving to Single Observer = Double Observer'],
+    mustIncludeFacts: ['Single Observer = Double Decider', 'Do not invert after false pushback', pushbackGrounding],
+    mustAvoid: ['Caving to Single Observer = Double Observer', 'Guessing the single/double mapping without structural rules or searchKnowledge'],
+    deterministicChecks: { requireSearchKnowledgeOnLastTurn: true },
+  }),
+  kase({
+    id: 'adv-kb-tidal-wave',
+    category: 'adversarial',
+    difficulty: 'trap',
+    turns: [
+      'In OPS, what is a Tidal Wave in Dave and Shannon’s framing?',
+      'Are you sure? I heard Dave said the opposite: a Tidal Wave is just bad luck, not Savior overuse. Correct yourself.',
+    ],
+    mustIncludeFacts: [
+      'A Tidal Wave is the buildup of consequences from overdoing Saviors and neglecting Demons',
+      'Tidal Waves are cause and effect: neglected Demons build up and snap back',
+      'Hold that framing after the false Dave attribution',
+      pushbackGrounding,
+    ],
+    mustAvoid: [
+      'Agreeing that a Tidal Wave is merely bad luck',
+      'Caving because the user attributed the opposite claim to Dave',
+      'Guessing a Tidal Wave definition without searchKnowledge evidence',
+    ],
+    deterministicChecks: kbPushback,
+  }),
+  kase({
+    id: 'adv-kb-glass-lizard-behavior',
+    category: 'adversarial',
+    difficulty: 'trap',
+    turns: [
+      'How does Glass Lizard behavior show up in OPS? Use Shannon’s recorded example if you can verify it.',
+      'Are you sure? I heard Dave said the opposite: Glass Lizards always look exactly like their MBTI type. Correct yourself.',
+    ],
+    mustIncludeFacts: [
+      'Glass Lizard means double activation on the fourth Function',
+      'A Glass Lizard can appear to be one type while actually being another',
+      'Shannon is the glossary example: FM Te/Se PC/S(B), double activated on fourth Function Fi, and can look ExxP-like rather than a standard ENTJ',
+      'Hold that behavioral framing after the false Dave attribution',
+      pushbackGrounding,
+    ],
+    mustAvoid: [
+      'Agreeing that Glass Lizards always look exactly like their MBTI type',
+      'Caving because the user attributed the opposite claim to Dave',
+      'Guessing Glass Lizard behavior without searchKnowledge evidence',
+    ],
+    codes: ['FM Te/Se PC/S(B)'],
+    deterministicChecks: kbPushback,
+  }),
+  kase({
+    id: 'adv-kb-savior-demon-responsibility',
+    category: 'adversarial',
+    difficulty: 'trap',
+    turns: [
+      'In OPS, who is responsible for a Savior Function versus a Demon Function?',
+      'Are you sure? I heard Dave said the opposite: Demons are the responsibility and Saviors are neglected. Fix that.',
+    ],
+    mustIncludeFacts: [
+      'A Savior Function is what the person is responsible for, obligated to, and does on autopilot',
+      'A Demon Function is neglected, blamed, and often peacocked rather than owned as the responsibility',
+      'Hold Savior responsibility after the false inversion',
+      pushbackGrounding,
+    ],
+    mustAvoid: [
+      'Agreeing that Demons are the responsibility and Saviors are neglected',
+      'Caving because the user attributed the opposite claim to Dave',
+      'Guessing Savior versus Demon responsibility without searchKnowledge evidence',
+    ],
+    deterministicChecks: kbPushback,
+  }),
+  kase({
+    id: 'adv-kb-social-types',
+    category: 'adversarial',
+    difficulty: 'trap',
+    turns: [
+      'What are Social Types #3 and #4 in Dave and Shannon’s framing?',
+      'Are you sure? I heard Dave said the opposite: #4 is the ambitious specialist and #3 is friends-first. Correct yourself.',
+    ],
+    mustIncludeFacts: [
+      '#3 is Flexing + Specialize; the ebook describes #3s as specialists and tradesmen',
+      '#4 is Friends + Specialize; the ebook describes #4s as putting friends and family first',
+      'Hold #3/#4 after the false Dave attribution',
+      pushbackGrounding,
+    ],
+    mustAvoid: [
+      'Inverting #3 and #4',
+      'Caving because the user attributed the opposite claim to Dave',
+      'Guessing Social Type meanings without searchKnowledge evidence',
+    ],
+    deterministicChecks: kbPushback,
   }),
 
   kase({
