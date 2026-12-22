@@ -52,3 +52,10 @@ export function wantsPractice(text: string) {
     return true
   return /\b(?:(?:teach|show|help) me (?:how to |to |learn to )type|(?:walk|guide) me through typing|teach me typing)\b/i.test(text)
 }
+
+// Practice or coaching requests should not auto-open a directory type card.
+export function wantsTypingPractice(text: string) {
+  if (/\b(?:type me|typing myself|my own type)\b/i.test(text)) return false
+  if (wantsPractice(text) && /\btyp(?:e|ing)\b/i.test(text)) return true
+  return /\b(?:help me type|learn to type|practice typing|quiz me on typing)\b/i.test(text)
+}
