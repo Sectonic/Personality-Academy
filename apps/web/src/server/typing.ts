@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { db } from './db'
 import { readJson } from './guards'
 import { allowed, embed, matcher, search, type Rules, type Source } from './typing-search'
+import { logServerError } from './log'
 
 const field = z
   .string()
@@ -183,7 +184,8 @@ export async function typing(request: Request, embedding = embed) {
   let response: Response
   try {
     response = await lookup(endpoint, args, session, log, embedding)
-  } catch {
+  } catch (error) {
+    logServerError('[typing] request failed', error, { route: '/api/typing/' + endpoint, status: 500 })
     response = json({ error: 'Request failed' }, 500)
   }
   // jsonb rejects NUL and isolated UTF-16 surrogates even in invalid requests.
