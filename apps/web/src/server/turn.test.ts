@@ -38,6 +38,24 @@ test('a partial function pair can request a spectrum but not a full diagram', ()
   expect(plan('Show me the optical spectrum.').focus).toBeUndefined()
 })
 
+test('typing practice does not force a directory type card, while direct lookups still do', () => {
+  for (const request of [
+    'I want to learn how to type Kanye West',
+    'Help me type Kanye West',
+    'I want to practice typing',
+    'quiz me on typing',
+    'Show me how to type celebrities in OPS',
+  ]) {
+    const intent = plan(request)
+    expect(intent.focus).not.toBe('showTypes')
+    expect(intent.focus).not.toBe('searchPeople')
+  }
+  expect(plan("What is Kanye West's official OPS type?").focus).toBe('showTypes')
+  expect(plan('What’s the official OPS type of Jo Smith?').focus).toBe('showTypes')
+  expect(plan('Show me Kanye West').focus).toBeUndefined()
+  expect(plan('Kanye West OPS type').focus).toBeUndefined()
+})
+
 test('a chart and a story about someone else do not trigger automatic retrieval', () => {
   expect(plan('Is my roommate Sleep last?').autoRecall).toBe(false)
   const intent = planTurn({

@@ -12,7 +12,7 @@ import {
   visualInstructions,
 } from './guidance'
 import { asksForTwins, codeSubjects, explicitFilters, typeSearch } from './views'
-import { wantsPractice } from './practice'
+import { wantsPractice, wantsTypingPractice } from './practice'
 import type { recallOps } from './supermemory'
 
 export const conversation = z
@@ -77,8 +77,11 @@ export function planTurn(body: Conversation) {
   const opsContext =
     !!body.entry || /\nDisplayed: .*"(?:code|people|query|dimension|order|points)"|\bOPS\b/.test(previous)
   const catalog = memory ? undefined : sourceRequest(question)
-  const focus =
+  const typingPractice = wantsTypingPractice(question) && !/\bofficial (?:OPS )?type\b/i.test(question)
+  const requested =
     memory || opening || catalog || editable ? undefined : fixed ? 'searchPeople' : requestedView(question, opsContext)
+  const focus =
+    typingPractice && (requested === 'showTypes' || requested === 'searchPeople') ? undefined : requested
   const codes = focus === 'showTypes' ? codeSubjects(question) : undefined
   const needsCode =
     body.entry?.kind !== 'chart' &&
@@ -168,6 +171,7 @@ export function systemPrompt(plan: ReturnType<typeof planTurn>, sources: Awaited
       : '') +
     (plan.brief
       ? '\nKeep this reply short. Use a concrete action someone could see or hear. Skip headings, preambles and follow-up questions.'
-      : '')
+      : '') +
+    '\nWhen a user wants to practice typing or get help typing a person, rather than directly asking for their type, do not reveal their official type or show their type card until they finish guessing or ask to reveal it; coach them coin-by-coin instead. If they ask to practice typing in general, pick a well-known person from the directory, show only their name and portrait via lookupPortrait, suggest pulling up an unscripted interview on YouTube, and walk through it coin-by-coin.'
   )
 }
