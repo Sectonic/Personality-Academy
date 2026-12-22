@@ -145,6 +145,27 @@ test('a content-filter stub retries once and keeps the second answer', async () 
   })
 })
 
+test('a second content-filter still retries and keeps the third answer', async () => {
+  await withInkling(async () => {
+    let calls = 0
+    globalThis.fetch = (async (_url: RequestInfo | URL) => {
+      calls++
+      if (calls < 3) {
+        const data = { choices: [{ index: 0, delta: { content: 'Here is the complete' }, finish_reason: 'content_filter' }] }
+        return new Response('data: ' + JSON.stringify(data) + '\n\ndata: [DONE]\n\n', {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      }
+      return sse('Consume, Play, Sleep, then Blast last.')
+    }) as typeof fetch
+    const { events, saved, text } = await collect()
+    expect(calls).toBe(3)
+    expect(text).toBe('Consume, Play, Sleep, then Blast last.')
+    expect(events.filter((event) => 'reset' in event)).toHaveLength(2)
+    expect(saved).toEqual([{ status: 'done', text: 'Consume, Play, Sleep, then Blast last.' }])
+  })
+})
+
 test('two failed attempts surface the same interruption error', async () => {
   await withInkling(async () => {
     let calls = 0

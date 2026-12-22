@@ -151,7 +151,7 @@ export function respond(
               ? await recallOps(conversationQuery(body.messages), requestSignal, undefined, recall, true)
               : []
           const instructions = systemPrompt(plan, sources)
-          for (let attempt = 1; attempt <= 2; attempt++) {
+          for (let attempt = 1; attempt <= 3; attempt++) {
             try {
               let filtered = false
               const result = streamText({
@@ -350,14 +350,14 @@ export function respond(
               const last = links.push('', true)
               if (last) emit({ text: last })
               if (filtered) {
-                if (attempt === 1 && !requestSignal.aborted && !deadline.aborted) {
+                if (attempt < 3 && !requestSignal.aborted && !deadline.aborted) {
                   logServerError('[chat] generation failed', Error('Content filter'), {
                     route: '/api/chat',
                     model,
                     elapsedMs: Date.now() - started,
                     prepared: byCall.size,
                     sent,
-                    attempt: 1,
+                    attempt,
                     retrying: true,
                   })
                   resetGeneration()
@@ -367,7 +367,20 @@ export function respond(
               }
               if (failedDirectory && !reply.text.trim() && !byCall.size)
                 emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
-              if (reply.text.trim() || visuals.length || attempt === 2 || !retryable()) break
+              if (!reply.text.trim() && visuals.length && attempt === 1 && !requestSignal.aborted && !deadline.aborted) {
+                logServerError('[chat] generation failed', Error('Empty prose'), {
+                  route: '/api/chat',
+                  model,
+                  elapsedMs: Date.now() - started,
+                  prepared: byCall.size,
+                  sent,
+                  attempt: 1,
+                  retrying: true,
+                })
+                resetGeneration()
+                continue
+              }
+              if (reply.text.trim() || visuals.length || attempt >= 2 || !retryable()) break
               logServerError('[chat] generation failed', Error('Empty response'), {
                 route: '/api/chat',
                 model,
@@ -379,14 +392,14 @@ export function respond(
               })
               resetGeneration()
             } catch (error) {
-              if (attempt === 2 || !retryable(error)) throw error
+              if (attempt >= 2 || !retryable(error)) throw error
               logServerError('[chat] generation failed', error, {
                 route: '/api/chat',
                 model,
                 elapsedMs: Date.now() - started,
                 prepared: byCall.size,
                 sent,
-                attempt: 1,
+                attempt,
                 retrying: true,
               })
               resetGeneration()

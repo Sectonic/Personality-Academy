@@ -99,6 +99,8 @@ test('the system prompt keeps OPS grammar and search grounding without a theory 
   expect(instructions).toContain('Modalities (also called Sexuals)')
   expect(instructions).toContain('Never call showTypes or searchPeople when coaching spoiler-free')
   expect(instructions).toContain('only admit a mistake if you actually find a real error')
+  expect(instructions).toContain('A double-activated slot 2 or slot 3 Demon is not a Glass Lizard')
+  expect(instructions).toContain('name each Function\'s M/F and the primary style')
   expect(instructions).not.toContain('FM Ti/Ne CS/B(P) #4')
   expect(instructions).not.toContain('The model supplies the theory')
   expect(instructions).not.toContain('without LaTeX')
