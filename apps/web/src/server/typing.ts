@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getRequestIP } from '@tanstack/react-start/server'
+import type { TransactionSql } from 'postgres'
 import { z } from 'zod'
 import { db } from './db'
 import { readJson } from './guards'
-import { allowed, embed, matcher, search, type Rules, type Source } from './typing-search'
+import { searchCurated } from './supermemory'
+import { allowed, curatedHits, embed, matcher, search, type Rules, type Source } from './typing-search'
 import { logServerError } from './log'
 
 const field = z
@@ -28,6 +30,7 @@ const searchInput = z.strictObject({
   query,
   limit: limit.default(8),
   kind: z.enum(['library', 'glossary', 'ebook']).optional(),
+  backend: z.enum(['postgres', 'supermemory']).default('postgres'),
 })
 const glossary = z.strictObject({ term: query, limit: limit.default(5) })
 const passage = z
@@ -84,7 +87,17 @@ async function audit(id: string) {
   return json({ session, logs })
 }
 
-type Log = { mode: string; hits: number; filtered: number; blocked: boolean }
+const sourcesFor = (sql: ReturnType<typeof db> | TransactionSql, ids: string[], withBody: boolean) =>
+  sql<Source[]>`select id source_id,title,kind,case when ${withBody} then body else '' end body
+    from kb_sources where id=any(${ids}::text[])`
+
+type Log = {
+  backend: 'postgres' | 'supermemory'
+  mode: string
+  hits: number
+  filtered: number
+  blocked: boolean
+}
 async function lookup(endpoint: string, args: unknown, session: Rules, log: Log, embedding: typeof embed) {
   const sql = db()
   const pattern = matcher(session)
@@ -129,11 +142,31 @@ async function lookup(endpoint: string, args: unknown, session: Rules, log: Log,
   }
   const input = searchInput.safeParse(args)
   if (!input.success) return invalid()
-  const { query, kind, limit } = input.data
-  log.mode = 'fts'
+  const { query, kind, limit, backend } = input.data
+  const curated = backend === 'supermemory'
+  log.backend = backend
+  log.mode = curated ? 'hybrid' : 'fts'
+  const reply = (hits: unknown[]) => {
+    log.hits = hits.length
+    return json({ ...(curated && { backend }), mode: log.mode, hits })
+  }
   if (pattern?.test(query)) {
     log.blocked = true
-    return json({ mode: log.mode, hits: [] })
+    return reply([])
+  }
+  if (curated) {
+    let found
+    try {
+      // 100 is Supermemory's maximum. It has no compound filter, so kind is applied here.
+      found = await searchCurated(query, { limit: 100, signal: AbortSignal.timeout(10_000) })
+    } catch (error) {
+      // Never substitute Postgres results: that would silently corrupt a backend comparison.
+      logServerError('[typing] Supermemory search failed', error, { route: '/api/typing/search', status: 502 })
+      return json({ error: 'Supermemory unavailable' }, 502)
+    }
+    if (kind) found = found.filter((hit) => hit.source.kind === kind)
+    const ids = [...new Set(found.map((hit) => hit.source.sourceId))]
+    return reply(curatedHits(found, await sourcesFor(sql, ids, !!pattern), limit, accept))
   }
   const vector = await embedding(query).catch(() => undefined)
   if (vector) log.mode = 'hybrid'
@@ -141,9 +174,7 @@ async function lookup(endpoint: string, args: unknown, session: Rules, log: Log,
   const { candidates, rows } = await sql.begin('isolation level repeatable read read only', async (tx) => {
     const candidates = await search(tx, query, kind, vector)
     const ids = [...new Set(candidates.map((c) => c.source_id))]
-    const rows = await tx<Source[]>`select id source_id,title,kind,
-    case when ${!!pattern} then body else '' end body from kb_sources where id=any(${ids}::text[])`
-    return { candidates, rows }
+    return { candidates, rows: await sourcesFor(tx, ids, !!pattern) }
   })
   const sources = new Map(rows.map((row) => [row.source_id, row]))
   const hits = []
@@ -159,8 +190,7 @@ async function lookup(endpoint: string, args: unknown, session: Rules, log: Log,
     })
     if (hits.length === limit) break
   }
-  log.hits = hits.length
-  return json({ mode: log.mode, hits })
+  return reply(hits)
 }
 
 export async function typing(request: Request, embedding = embed) {
@@ -179,7 +209,7 @@ export async function typing(request: Request, embedding = embed) {
     exclude_source_ids,exclude_kinds from typing_sessions where token_hash=${hash(token)}`
   if (!session) return unauthorized()
   const started = performance.now()
-  const log = { mode: 'invalid', hits: 0, filtered: 0, blocked: false }
+  const log: Log = { backend: 'postgres', mode: 'invalid', hits: 0, filtered: 0, blocked: false }
   const args = await readJson(request)
   let response: Response
   try {
@@ -192,9 +222,9 @@ export async function typing(request: Request, embedding = embed) {
   const serialized = JSON.stringify(args).replace(/\\\\|\\(?:u0000|ud[89a-f][a-f0-9]{2})/gi, (escape) =>
     escape.length === 2 ? escape : '�',
   )
-  await sql`insert into typing_query_logs(session_id,endpoint,args,mode,hits,filtered,blocked,status,latency_ms)
+  await sql`insert into typing_query_logs(session_id,endpoint,args,backend,mode,hits,filtered,blocked,status,latency_ms)
     values(${session.id},${endpoint},${serialized}::text::jsonb,
-      ${log.mode},${log.hits},${log.filtered},${log.blocked || !response.ok},${response.status},
+      ${log.backend},${log.mode},${log.hits},${log.filtered},${log.blocked || !response.ok},${response.status},
       ${Math.round(performance.now() - started)})`
   return response
 }

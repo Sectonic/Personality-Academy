@@ -1,5 +1,6 @@
 import type { TransactionSql } from 'postgres'
 import { z } from 'zod'
+import type { CuratedHit } from './supermemory'
 
 export async function embed(query: string) {
   const { AZURE_OPENAI_ENDPOINT: endpoint, AZURE_OPENAI_API_KEY: azure, OPENAI_API_KEY: key } = process.env
@@ -55,6 +56,30 @@ export function allowed(session: Rules, pattern: RegExp | undefined, source: Sou
     !pattern?.test(source.title) &&
     !pattern?.test(source.body)
   )
+}
+
+// Distilled text can name a subject that the transcript misspells, so a source is judged on its
+// original body plus everything Supermemory returned for it. Sources missing from Postgres are dropped.
+export function curatedHits(
+  found: CuratedHit[],
+  rows: Source[],
+  limit: number,
+  accept: (source: Source) => boolean,
+) {
+  const sources = new Map(rows.map((row) => [row.source_id, { ...row }]))
+  for (const { source, text } of found) {
+    const row = sources.get(source.sourceId)
+    if (row) row.body += ['', source.title, source.section, text].join('\n|\n')
+  }
+  const hits = []
+  for (const { type, text, similarity, source } of found) {
+    const row = sources.get(source.sourceId)
+    if (!row || !accept(row)) continue
+    const { sourceId, kind, title, section } = source
+    hits.push({ type, sourceId, kind, title, section, similarity, text })
+    if (hits.length === limit) break
+  }
+  return hits
 }
 
 type Candidate = { source_id: string; start: number; end: number; content: string }

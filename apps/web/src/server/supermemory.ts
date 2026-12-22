@@ -19,6 +19,7 @@ const result = z.object({
   chunk: z.string().nullish(),
   isInference: z.boolean().optional(),
   isLatest: z.boolean().optional(),
+  similarity: z.number().nullish(),
   metadata: z.unknown(),
   included: z
     .object({
@@ -65,6 +66,43 @@ export async function recentRecall(visitor: string, thread: string, run: string)
   return recallWindow(rows.flatMap((row) => row.recall_keys))
 }
 
+// Ranked, current memories and document chunks from the curated OPS collection. Throws when unavailable.
+export async function searchCurated(
+  query: string,
+  { limit, rewriteQuery = false, signal }: { limit: number; rewriteQuery?: boolean; signal: AbortSignal },
+) {
+  const key = process.env.PA_SUPERMEMORY_READ_KEY
+  if (!key) throw Error('Supermemory is not configured')
+  const res = await fetch(endpoint + '/search', {
+    method: 'POST',
+    redirect: 'error',
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query,
+      limit,
+      filter: { field: 'collection', operator: 'eq', value: collection },
+      searchMode: 'hybrid',
+      rewriteQuery,
+      include: { documents: true, related: true },
+      rerank: 'order',
+    }),
+    signal,
+  })
+  if (!res.ok) throw Error('Supermemory returned HTTP ' + res.status)
+  const data = z.object({ results: z.array(z.unknown()) }).parse(await res.json())
+  return data.results.flatMap((item) => {
+    const hit = result.safeParse(item).data
+    if (!hit || hit.isLatest === false) return []
+    const source = metadata.safeParse(hit.metadata).data ?? metadata.safeParse(hit.included?.document?.metadata).data
+    const text = (hit.memory || hit.chunk)?.trim()
+    if (!source || !text) return []
+    const type: 'memory' | 'chunk' = hit.memory ? 'memory' : 'chunk'
+    const { id, isInference, similarity, included } = hit
+    return [{ id, type, text, source, similarity, isInference, related: included?.related }]
+  })
+}
+export type CuratedHit = Awaited<ReturnType<typeof searchCurated>>[number]
+
 export async function recallOps(
   query: string,
   signal?: AbortSignal,
@@ -72,34 +110,17 @@ export async function recallOps(
   window = recallWindow(),
   automatic = false,
 ) {
-  const key = process.env.PA_SUPERMEMORY_READ_KEY
-  if (!key || !query.trim()) return []
+  if (!process.env.PA_SUPERMEMORY_READ_KEY || !query.trim()) return []
   try {
-    const res = await fetch(endpoint + '/search', {
-      method: 'POST',
-      redirect: 'error',
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query,
-        limit: 20,
-        filter: { field: 'collection', operator: 'eq', value: collection },
-        searchMode: 'hybrid',
-        rewriteQuery: automatic,
-        include: { documents: true, related: true },
-        rerank: 'order',
-      }),
+    const found = await searchCurated(query, {
+      limit: 20,
+      rewriteQuery: automatic,
       signal: AbortSignal.any([AbortSignal.timeout(4500), ...(signal ? [signal] : [])]),
     })
-    if (!res.ok) throw Error('Search unavailable')
-    const data = z.object({ results: z.array(z.unknown()) }).parse(await res.json())
-    const candidates = data.results.flatMap((item) => {
-      const hit = result.safeParse(item).data
-      if (!hit || hit.isLatest === false) return []
-      const source = metadata.safeParse(hit.metadata).data ?? metadata.safeParse(hit.included?.document?.metadata).data
-      const excerpt = (hit.memory || hit.chunk)?.trim().slice(0, 1400)
-      if (!source || (kind && source.kind !== kind) || !excerpt) return []
-      const form = hit.isInference ? 'inference' : hit.memory ? 'memory' : 'paraphrase'
-      return [{ id: hit.id, related: hit.included?.related, passage: { ...source, excerpt, form } }]
+    const candidates = found.flatMap(({ id, type, text, source, isInference, related }) => {
+      if (kind && source.kind !== kind) return []
+      const form = isInference ? 'inference' : type === 'memory' ? 'memory' : 'paraphrase'
+      return [{ id, related, passage: { ...source, excerpt: text.slice(0, 1400), form } }]
     })
     // Only follow edges to memories Supermemory also ranked for this query.
     const connected = new Set<string>()

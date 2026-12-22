@@ -166,6 +166,7 @@ create table if not exists typing_query_logs (
   filtered integer not null default 0, blocked boolean not null default false,
   status integer not null, latency_ms integer not null, created_at timestamptz not null default now()
 );
+alter table typing_query_logs add column if not exists backend text not null default 'postgres';
 create index if not exists typing_logs_session on typing_query_logs(session_id, created_at);
 
 -- Deny access through public Data API roles. The server connects as table owner.

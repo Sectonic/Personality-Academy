@@ -25,10 +25,14 @@ Use the session token as the bearer credential for the following POSTs. Run the 
 
 | Command | Endpoint | JSON fields |
 | --- | --- | --- |
-| `ops-kb search "social types" --kind library --limit 5` | `/api/typing/search` | `query`, optional `kind`, `limit` |
+| `ops-kb search "social types" --kind library --limit 5` | `/api/typing/search` | `query`, optional `kind`, `limit`, `backend` |
 | `ops-kb glossary Play` | `/api/typing/glossary` | `term`, optional `limit` |
 | `ops-kb passage <source_id> --start 1 --end 20` | `/api/typing/passage` | `sourceId`, optional inclusive one-based `start`, `end` |
 
 Append `--json` for raw responses. Search and glossary return up to 12 hits. Passage returns up to 60 lines. Blocked and missing direct reads return the same 404. Search uses PostgreSQL English full-text search. With `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY`, or alternatively `OPENAI_API_KEY`, the server sends the query to the configured provider for a 1024-dimensional text-embedding-3-large vector and fuses semantic and lexical ranks. Embedding failures fall back to FTS.
 
-The CLI defaults to `http://localhost:3210`. With the local app running on that port and the KB imported, run `bun run check:typing` from `apps/web`. It exercises the CLI, session restrictions, audit records and hybrid retrieval with a stored query vector. Leave provider keys unset for offline verification.
+Set `backend` to `supermemory` in the search body, or use `--backend supermemory` or `OPS_KB_BACKEND=supermemory` with the CLI. The default is `postgres`. The Supermemory backend needs `PA_SUPERMEMORY_READ_KEY` on the server and sends it the query. It returns `{ backend, mode, hits }`. Each hit has `type` (`memory` or `chunk`), `sourceId`, `kind`, `title`, `section`, `similarity` and `text`. Pass `sourceId` to the passage endpoint to read the original.
+
+Both backends apply the same session exclusions. For Supermemory, a source is withheld when its original body or any text returned for it matches. The server ranks 100 candidates and applies `kind` to them afterwards, so narrow kinds such as `ebook` can return fewer hits than `limit`. If Supermemory fails, the request returns 502 and never falls back to Postgres. Each log row records its `backend`. `filtered` counts the candidates removed before `limit` was reached.
+
+The CLI defaults to `http://localhost:3210`. With the local app running on that port and the KB imported, run `bun run check:typing` from `apps/web`. It exercises the CLI, session restrictions, audit records and hybrid retrieval with a stored query vector. Leave provider keys unset for offline verification. Run `bun run check:supermemory` to test the Supermemory backend against the live namespace.
