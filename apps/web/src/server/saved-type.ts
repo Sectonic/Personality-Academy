@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { parseType } from '../codec'
-import type { ParsedType, SavedType } from '../contracts'
+import type { ParsedType, SavedType, TypeStatus } from '../contracts'
 import { codeOf } from '../ops'
+import { enabled } from './auth'
 import { db } from './db'
+import type { Identity } from './identity'
 import { logServerError } from './log'
 
 // A code is accepted in any spelling parseType reads, with an optional #1-4 Social Type.
@@ -46,11 +48,12 @@ export async function editSavedType(visitor: string, change: z.output<typeof sav
   return readSavedType(visitor)
 }
 
-// The type a reply may use. A failed lookup costs the reply its personal touch, never the reply.
-export async function typeForChat(visitor: string): Promise<ParsedType | undefined> {
+// What a reply may know about the user's own type. A failed lookup costs it that, never the reply.
+export async function typeForChat({ id, email }: Pick<Identity, 'id' | 'email'>): Promise<TypeStatus | undefined> {
+  if (!email) return enabled ? { status: 'guest' } : undefined
   try {
-    const saved = await readSavedType(visitor)
-    return saved?.use ? saved.type : undefined
+    const saved = await readSavedType(id)
+    return !saved ? { status: 'unsaved' } : saved.use ? { status: 'on', type: saved.type } : { status: 'off' }
   } catch (error) {
     logServerError('[chat] saved type unavailable', error, { route: '/api/chat' })
   }

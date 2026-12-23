@@ -35,6 +35,8 @@ export function createSavedType() {
     // Set while a change is on its way. A question sent meanwhile waits for it, so it gets the choice on screen.
     pending: () => pending,
     async load() {
+      // A change on its way will bring the newer answer.
+      if (pending) return
       const mine = ++latest
       try {
         await request({ cache: 'no-store' })

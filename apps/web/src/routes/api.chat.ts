@@ -51,7 +51,7 @@ export const Route = createFileRoute('/api/chat')({
         headers.set('X-PA-Used', String(result.usage.used))
         headers.set('X-PA-Reset', result.usage.resetAt)
         const run = z.uuid().catch(() => crypto.randomUUID()).parse(request.headers.get('X-PA-Run'))
-        return new Response(await startRun(id, run, body.data, network, reservation, email ? await typeForChat(id) : undefined), { headers })
+        return new Response(await startRun(id, run, body.data, network, reservation, await typeForChat({ id, email })), { headers })
       },
     },
   },

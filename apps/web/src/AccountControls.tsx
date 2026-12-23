@@ -10,7 +10,7 @@ import {
   AlertDialogDescription,
   AlertDialogClose,
 } from '@ui-sdk/react/alert-dialog'
-import { TypeEditor, TypeSettings } from './MyType'
+import { PICKER, TypeEditor, TypeSettings } from './MyType'
 import { Icon, button, MODAL, SheetHandle, sheetNow } from './ui'
 import { useChatView } from './useChatState'
 
@@ -246,14 +246,8 @@ function Settings({ email }: { email: string }) {
         Settings
       </button>
       <Dialog presentation={mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={setOpen}>
-        <DialogContent className={`${MODAL} card:max-h-[calc(100dvh-40px)] card:overflow-y-auto`}>
+        <DialogContent className={choosing ? PICKER : MODAL}>
           <SheetHandle />
-          <div className="-mr-2 flex items-center justify-between">
-            <DialogTitle className="text-xl font-semibold">{choosing ? 'Choose your type' : 'Account settings'}</DialogTitle>
-            <DialogClose aria-label="Close settings" className={button.bare}>
-              <Icon name="close" />
-            </DialogClose>
-          </div>
           {choosing ? (
             <TypeEditor
               onDone={() => {
@@ -264,6 +258,12 @@ function Settings({ email }: { email: string }) {
             />
           ) : (
             <div ref={content} className="grid gap-4">
+              <div className="-mr-2 flex items-center justify-between">
+                <DialogTitle className="text-xl font-semibold">Account settings</DialogTitle>
+                <DialogClose aria-label="Close settings" className={button.bare}>
+                  <Icon name="close" />
+                </DialogClose>
+              </div>
               <div>
                 <p className="type-small text-mist">Email</p>
                 <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{email}</p>

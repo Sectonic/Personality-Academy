@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
+import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 
 import { CoinList } from './ChartWorkspace'
@@ -6,31 +8,42 @@ import { normalizeCode } from './codec'
 import { matchesOf } from './coins'
 import type { ParsedType } from './contracts'
 import { SocialMark, TypeId } from './diagrams'
-import { codeOf, fullCode } from './ops'
+import { fullCode } from './ops'
 import { readDraft, savedType, useSavedType } from './saved-type'
-import { button } from './ui'
+import { Icon, MODAL, SheetHandle, button, field, sheetNow } from './ui'
 
-const TRACK =
-  'inline-flex shrink-0 items-center rounded-full bg-abyss/50 inset-ring inset-ring-sky/35 transition-[background-color,box-shadow] duration-150 data-checked:bg-sky data-checked:inset-ring-transparent'
-const THUMB = 'block rounded-full bg-mist transition-[translate,background-color] duration-150 ease-strong data-checked:bg-abyss motion-reduce:transition-none'
-const use = (on: boolean) => void savedType.edit({ action: 'use', use: on })
-
-// Whether replies may use the saved type, one press from the composer. Nothing at all without a saved type.
-export function TypePill({ className = '' }: { className?: string }) {
+// Whether chat knows the saved type, one press from the composer, and what that means. It is one
+// choice for the whole account. Nothing at all without a saved type.
+export function TypePill() {
   const { saved } = useSavedType()
   if (!saved) return null
-  // The switch's own hit area covers the whole pill, 44 tall.
+  const on = saved.use
   return (
-    <label
-      title={saved.use ? 'Replies can use your type' : 'Replies ignore your type'}
-      className={`relative inline-flex min-h-[34px] max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full pr-3.5 pl-2 text-[13px]/5 font-semibold whitespace-nowrap inset-ring transition-[background-color,color,box-shadow] duration-150 select-none ${saved.use ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'bg-transparent text-haze inset-ring-sky/14 hover:text-mist'} ${className}`}
-    >
-      <Switch checked={saved.use} onCheckedChange={use} aria-label="Use my type in chat" className={`${TRACK} h-[18px] w-[30px] after:absolute after:inset-x-0 after:-inset-y-[5px]`}>
-        <SwitchThumb className={`${THUMB} size-3 translate-x-[3px] data-checked:translate-x-[15px]`} />
-      </Switch>
-      My type
-      <span className={`truncate font-mono font-medium tracking-[-0.02em] max-[359.98px]:hidden ${saved.use ? 'text-mist' : 'opacity-70'}`}>{codeOf(saved.type)}</span>
-    </label>
+    <div className={`inline-flex h-[34px] items-center rounded-full text-[13px]/5 font-semibold inset-ring transition-[background-color,color,box-shadow] duration-150 ${on ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'text-haze inset-ring-sky/14 hover:text-mist'}`}>
+      {/* The switch's own hit area covers its words too, 44 tall. */}
+      <label className="relative flex h-full cursor-pointer items-center gap-2 pl-2 whitespace-nowrap select-none">
+        <Switch
+          checked={on}
+          onCheckedChange={(use) => void savedType.edit({ action: 'use', use })}
+          aria-label="Use my type in chat"
+          className="inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-abyss/50 inset-ring inset-ring-sky/35 transition-[background-color,box-shadow] duration-150 after:absolute after:inset-x-0 after:-inset-y-[5px] data-checked:bg-sky data-checked:inset-ring-transparent"
+        >
+          <SwitchThumb className="block size-3 translate-x-[3px] rounded-full bg-mist transition-[translate,background-color] duration-150 ease-strong data-checked:translate-x-[15px] data-checked:bg-abyss motion-reduce:transition-none" />
+        </Switch>
+        My type
+      </label>
+      <Popover openOnHover delay={150} closeDelay={150}>
+        <PopoverTrigger aria-label="What My type does" className="relative grid h-full w-9 place-items-center rounded-full text-mist transition-colors duration-150 after:absolute after:-inset-y-[5px] after:right-0 after:left-0 hover:text-ice data-open:text-ice">
+          <Icon name="help" className="size-4" />
+        </PopoverTrigger>
+        <PopoverContent side="top" sideOffset={10} className="z-50 w-[250px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_24px_60px_rgb(0_0_0/0.55)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <PopoverTitle className="text-sm/5 font-semibold text-ice">{on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
+          <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">
+            {on ? 'New replies in every chat can use it, except in typing practice.' : 'New replies in every chat ignore it until you turn this on.'}
+          </PopoverDescription>
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }
 
@@ -39,44 +52,28 @@ const failure = <p role="alert" className="text-sm text-coral">Couldn’t save t
 export function TypeSettings({ onChoose }: { onChoose: () => void }) {
   const { saved, status, failed } = useSavedType()
   return (
-    <section aria-label="Your type" className="grid gap-3 border-t border-sky/15 pt-4">
-      <div>
-        <p className="type-small text-mist">Your type</p>
-        {saved ? (
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
-            <TypeId type={saved.type} />
-            <span className="-mx-3 flex">
-              <button type="button" className={`${button.link} px-3`} onClick={onChoose}>
-                Change
-              </button>
-              <button type="button" className={`${button.link} px-3 !text-mist hover:!text-ice`} onClick={() => void savedType.edit({ action: 'clear' })}>
-                Remove
-              </button>
-            </span>
-          </div>
-        ) : (
-          <p className="mt-1 text-[15px]/6">Save your OPS type so chat can explain ideas in terms of it.</p>
-        )}
-      </div>
+    <section aria-label="Your type" className="grid gap-2 border-t border-sky/15 pt-4">
+      <p className="type-small text-mist">Your type</p>
       {saved ? (
-        <label className="flex cursor-pointer items-start justify-between gap-4">
-          <span>
-            <span className="block text-[15px]/6 font-semibold">Use my type in chat</span>
-            <span id="use-type-note" className="mt-0.5 block text-sm/5 text-mist">
-              On, replies can relate ideas to your type. Turn it off to ask neutrally, such as about other people or for practice.
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <TypeId type={saved.type} />
+          <span className="-mx-3 flex">
+            <button type="button" className={`${button.link} px-3`} onClick={onChoose}>
+              Change
+            </button>
+            <button type="button" className={`${button.link} px-3 !text-mist hover:!text-ice`} onClick={() => void savedType.edit({ action: 'clear' })}>
+              Remove
+            </button>
           </span>
-          <Switch checked={saved.use} onCheckedChange={use} aria-label="Use my type in chat" aria-describedby="use-type-note" className={`${TRACK} mt-0.5 h-[26px] w-11`}>
-            <SwitchThumb className={`${THUMB} size-[18px] translate-x-1 data-checked:translate-x-[22px]`} />
-          </Switch>
-        </label>
+        </div>
       ) : status === 'unavailable' ? (
         <button type="button" className={`${button.ghost} justify-self-start`} onClick={() => void savedType.load()}>
           Didn’t load. Try again
         </button>
       ) : (
         <button type="button" disabled={status === 'loading'} className={`${button.ghost} justify-self-start disabled:opacity-50`} onClick={onChoose}>
-          Choose your type
+          <Icon name="plus" className="size-4" />
+          Add your type
         </button>
       )}
       {failed && failure}
@@ -84,24 +81,63 @@ export function TypeSettings({ onChoose }: { onChoose: () => void }) {
   )
 }
 
+// The assistant's offer to save a type, where its reply made it. Once there is one, it says so instead.
+export function TypeOffer({ onOpen }: { onOpen: () => void }) {
+  const { saved } = useSavedType()
+  if (saved)
+    return (
+      <p className="flex min-h-11 items-center gap-2 text-sm/5 font-medium text-mist">
+        <Icon name="check" className="size-4 text-sky" />
+        Your type is saved
+      </p>
+    )
+  return (
+    <button type="button" onClick={onOpen} className={`${button.ghost} justify-self-start`}>
+      Put in your type
+    </button>
+  )
+}
+
+// Wide enough on a desktop for the coins to stand in two columns, so all of it shows at once.
+export const PICKER = `${MODAL} card:!w-[min(680px,calc(100%-40px))] card:max-h-[calc(100dvh-40px)] card:overflow-y-auto sheet:!gap-2.5`
+
+// The picker on its own, for the button in a reply.
+export function TypeDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
+  // Decide between a sheet and a card each time it opens.
+  const [shown, setShown] = useState({ open, mobile: false })
+  if (shown.open !== open) setShown({ open, mobile: open ? sheetNow() : shown.mobile })
+  return (
+    <Dialog presentation={shown.mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={PICKER}>
+        <SheetHandle />
+        <TypeEditor
+          onDone={(saved) => {
+            onOpenChange(false)
+            if (saved) onSaved()
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 const LEVELS = [1, 2, 3, 4] as const
 
-// Type a code or flip the coins. Either one fills in the other.
-export function TypeEditor({ onDone }: { onDone: () => void }) {
+// Type a code or flip the coins. Either one fills in the other. It heads the dialog it is in.
+export function TypeEditor({ onDone }: { onDone: (saved: boolean) => void }) {
   const { saved, failed } = useSavedType()
   const [text, setText] = useState(saved ? fullCode(saved.type) : '')
   const [selection, setSelection] = useState(() => readDraft(text)?.selection ?? {})
   const [social, setSocial] = useState<ParsedType['social']>(saved?.type.social ?? null)
   const [busy, setBusy] = useState(false)
   const [tried, setTried] = useState(false)
-  const field = useRef<HTMLInputElement>(null)
-  // On a touch screen this would raise the keyboard over the coins.
-  useEffect(() => {
-    if (window.matchMedia('(hover: hover)').matches) field.current?.focus()
-  }, [])
+  // Start at the title, which names the dialog. No field is lit and no keyboard comes up.
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus(), [])
 
   const matches = matchesOf(selection)
   const readable = !text || !!readDraft(text)
+  const impossible = !readable && normalizeCode(text).length >= 10
   const type: ParsedType | null = matches.length === 1 && readable ? { ...matches[0], social } : null
   const flip = (next: typeof selection, level: ParsedType['social']) => {
     const left = matchesOf(next)
@@ -111,20 +147,27 @@ export function TypeEditor({ onDone }: { onDone: () => void }) {
   }
   return (
     <form
-      className="@container grid gap-4"
+      className="@container grid gap-[inherit]"
       onSubmit={async (event) => {
         event.preventDefault()
         if (!type || busy) return
         setBusy(true)
         setTried(true)
-        if (await savedType.edit({ action: 'save', code: fullCode(type) })) onDone()
+        if (await savedType.edit({ action: 'save', code: fullCode(type) })) onDone(true)
         else setBusy(false)
       }}
     >
-      <label className="grid gap-2">
+      <div className="-mr-2 flex items-center justify-between">
+        <DialogTitle ref={title} tabIndex={-1} className="text-xl font-semibold outline-none">
+          Choose your type
+        </DialogTitle>
+        <DialogClose aria-label="Close" className={button.bare}>
+          <Icon name="close" />
+        </DialogClose>
+      </div>
+      <label className="grid gap-1.5">
         <span className="type-small text-mist">Type code</span>
         <input
-          ref={field}
           value={text}
           placeholder="MF Ti/Ne CP/S(B) #3"
           autoComplete="off"
@@ -132,7 +175,7 @@ export function TypeEditor({ onDone }: { onDone: () => void }) {
           autoCorrect="off"
           spellCheck={false}
           maxLength={40}
-          aria-invalid={!readable && normalizeCode(text).length >= 10}
+          aria-invalid={impossible}
           onChange={(event) => {
             setText(event.target.value)
             const draft = readDraft(event.target.value)
@@ -140,37 +183,38 @@ export function TypeEditor({ onDone }: { onDone: () => void }) {
             setSelection(draft.selection)
             setSocial(draft.social)
           }}
-          className="min-h-12 w-full min-w-0 rounded-2xl bg-abyss px-4 font-mono text-base text-ice inset-ring inset-ring-sky/30 placeholder:text-haze focus-visible:inset-ring-2 focus-visible:inset-ring-sky focus-visible:outline-none aria-invalid:inset-ring-2 aria-invalid:inset-ring-coral"
+          className={field}
         />
       </label>
-      <CoinList selection={selection} onChange={(next) => flip(next, social)} className="grid gap-1" />
-      <fieldset>
-        <legend className="type-small text-mist">Social Type, if you know it</legend>
-        <div className="mt-2 grid grid-cols-4 gap-1.5">
+      <CoinList selection={selection} onChange={(next) => flip(next, social)} className="grid gap-px @[560px]:grid-flow-col @[560px]:grid-cols-2 @[560px]:grid-rows-5 @[560px]:gap-x-4 @[560px]:gap-y-1.5" />
+      <div role="group" aria-label="Social Type" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 @[560px]:grid-cols-2">
+        <span aria-hidden="true" className="type-small text-mist @[560px]:order-first">Social Type</span>
+        <div className="grid grid-cols-4 gap-1.5">
           {LEVELS.map((level) => (
             <button
               key={level}
               type="button"
               aria-pressed={social === level}
+              title={`Social Type ${level}`}
               onClick={() => flip(selection, social === level ? null : level)}
               className="grid min-h-11 place-items-center rounded-full bg-abyss/30 transition-[background-color,box-shadow] duration-150 hover:bg-sky/10 aria-pressed:bg-sky/20 aria-pressed:inset-ring aria-pressed:inset-ring-sky/60"
             >
-              <SocialMark level={level} />
+              <SocialMark level={level} size="lg" />
             </button>
           ))}
         </div>
-      </fieldset>
+      </div>
       {tried && failed && failure}
-      {/* Always in view, however short the screen: what will be saved, and the button that saves it. */}
-      <div className="sticky -bottom-[26px] -mx-[26px] -mb-[26px] flex items-center justify-between gap-3 border-t border-sky/15 bg-raised px-[26px] py-3.5">
+      {/* Always in view, however short the screen. */}
+      <div className="sticky -bottom-[26px] -mx-[26px] -mb-[26px] flex items-center justify-between gap-3 border-t border-sky/15 bg-raised px-[26px] py-3">
         <p role="status" className="min-w-0 text-sm/5 text-mist">
-          {!readable && normalizeCode(text).length >= 10 ? 'That code isn’t a possible type.' : type ? 'Ready to save.' : 'Set every coin to save.'}
+          {impossible && 'That code isn’t a possible type.'}
         </p>
         <span className="flex shrink-0 gap-2">
-          <button type="button" className={`${button.ghost} !px-4`} onClick={onDone}>
+          <button type="button" className={`${button.ghost} !px-4`} onClick={() => onDone(false)}>
             Cancel
           </button>
-          <button disabled={!type || busy} className={`${button.primary} disabled:opacity-40`}>
+          <button disabled={!type || busy} title={type ? undefined : 'Set every coin first'} className={`${button.primary} disabled:opacity-40`}>
             Save
           </button>
         </span>

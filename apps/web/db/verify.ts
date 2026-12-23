@@ -332,10 +332,13 @@ try {
   const savedType = await setType({ action: 'save', code: 'mf ti/ne cp/s(b) #3' })
   assert.ok(savedType?.use)
   assert.equal(fullCode(savedType.type), 'MF Ti/Ne CP/S(B) #3')
-  assert.deepEqual(await typeForChat(id), savedType.type)
-  assert.equal(await typeForChat(secondId), undefined)
+  const email = 'someone@example.test'
+  assert.deepEqual(await typeForChat({ id, email }), { status: 'on', type: savedType.type })
+  assert.deepEqual(await typeForChat({ id: secondId, email }), { status: 'unsaved' })
+  assert.notEqual((await typeForChat({ id }))?.status, 'on')
   await setType({ action: 'use', use: false })
-  assert.equal(await typeForChat(id), undefined)
+  // Off, the server says that and nothing about which type it is.
+  assert.deepEqual(await typeForChat({ id, email }), { status: 'off' })
   // Correcting the type leaves the switch where it was.
   assert.deepEqual(await setType({ action: 'save', code: 'FF Ti/Se CS/P(B)' }), { type: { mod: 'FF', saviors: ['Ti', 'Se'], order: 'CSPB', social: null }, use: false })
   assert.equal(await setType({ action: 'clear' }), null)
