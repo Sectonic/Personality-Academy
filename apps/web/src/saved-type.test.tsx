@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MessageView } from './chat'
 import { parseType } from './codec'
@@ -6,7 +7,8 @@ import { matchesOf } from './coins'
 import type { SavedType, TypeStatus } from './contracts'
 import { typeMarker } from './inline'
 import { fullCode } from './ops'
-import { createSavedType, readDraft, savedType } from './saved-type'
+import { TypeInvite, TypePill } from './MyType'
+import { createSavedType, pillState, readDraft, savedType } from './saved-type'
 import { respond } from './server/agent'
 import type { ChatEvent } from './server/turn'
 import { savedTypeEdit } from './server/saved-type'
@@ -157,6 +159,70 @@ test('an offer becomes one button for its owner, and its marker is never shown',
   for (let n = 1; n < typeMarker.length; n++) expect(view('Save it?\n\n' + typeMarker.slice(0, n), mineToo, 'streaming')).not.toMatch(/&lt;|put-in/)
   // It stands where the assistant put it, between the words around it.
   expect(view('Before it.\n\n' + typeMarker + '\n\nAfter it.', mineToo)).toMatch(/Before it\..*Put in your type.*After it\./s)
+})
+
+test('the pill follows who is here and what they saved, and waits until both are known', () => {
+  const nothing = { saved: null, status: 'loading', failed: false } as const
+  const member = { accounts: true, email: 'someone@example.com' }
+  const saved = { type: mine, use: false }
+  expect(pillState(null, nothing)).toBe('waiting')
+  // A guest's type is never asked for, so it stays loading. That must not hide the pill.
+  expect(pillState({ accounts: true }, nothing)).toBe('guest')
+  expect(pillState(member, nothing)).toBe('waiting')
+  expect(pillState(member, { ...nothing, status: 'ready' })).toBe('unsaved')
+  expect(pillState(member, { ...nothing, status: 'unavailable' })).toBe('unsaved')
+  // Switched off is still saved, and so is a type whose last refresh failed.
+  expect(pillState(member, { ...nothing, saved, status: 'ready' })).toBe('off')
+  expect(pillState(member, { ...nothing, saved, status: 'unavailable' })).toBe('off')
+  expect(pillState(member, { ...nothing, saved: { type: mine, use: true }, status: 'ready' })).toBe('on')
+  // Without accounts there is nowhere to sign in.
+  expect(pillState({}, nothing)).toBeNull()
+})
+
+const pill = (state: Parameters<typeof TypePill>[0]['state']) => renderToStaticMarkup(<TypePill state={state} onSettings={() => {}} />)
+
+test('without a saved type the pill is muted, says where to add one, and can still be pressed', () => {
+  const guest = pill('guest')
+  expect(guest).toMatch(/<a [^>]*href="\/account\?mode=login&amp;back=%2Fapp"[^>]*>.*My type<\/a>/)
+  expect(guest).toContain('Lets the chat know your type. Sign in to add yours.')
+  const unsaved = pill('unsaved')
+  expect(unsaved).toMatch(/<button [^>]*aria-haspopup="dialog"[^>]*>.*My type<\/button>/)
+  expect(unsaved).toContain('Lets the chat know your type. Add yours in Settings.')
+  for (const out of [guest, unsaved]) {
+    expect(out).toContain('role="tooltip"')
+    // Nothing to switch yet, and nothing that says it cannot be pressed.
+    expect(out).not.toMatch(/role="switch"|<input|disabled/)
+  }
+  for (const state of ['waiting', null] as const) expect(pill(state)).toBe('')
+})
+
+test('with a saved type the pill is the switch and its “?”, with no invitation', () => {
+  for (const state of ['on', 'off'] as const) {
+    const out = pill(state)
+    expect(out).toMatch(new RegExp(`<button (?=[^>]*role="switch")(?=[^>]*aria-checked="${state === 'on'}")[^>]*aria-label="Use my type in chat"`))
+    expect(out).toContain('aria-label="What My type does"')
+    expect(out).not.toMatch(/Sign in to add yours|Add yours in Settings|\/account/)
+  }
+})
+
+// The first element under `node` that answers a press.
+function pressable(node: ReactNode): ReactElement<{ onClick: () => void }> | undefined {
+  for (const child of [node].flat()) {
+    if (!isValidElement<{ onClick?: () => void; children?: ReactNode }>(child)) continue
+    if (child.props.onClick) return child as ReactElement<{ onClick: () => void }>
+    const found = pressable(child.props.children)
+    if (found) return found
+  }
+}
+
+test('pressing the muted pill opens Settings only for someone logged in', () => {
+  let opened = 0
+  const press = (state: 'guest' | 'unsaved') => pressable(TypeInvite({ state, onSettings: () => opened++ }))?.props.onClick()
+  // A guest follows the link instead.
+  press('guest')
+  expect(opened).toBe(0)
+  press('unsaved')
+  expect(opened).toBe(1)
 })
 
 const reply = (saved: SavedType | null) => Response.json({ saved })
