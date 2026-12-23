@@ -14,7 +14,8 @@ import { visualTools } from '../src/server/visual-tools'
 import { analyze, directoryOverview } from '../src/server/analytics'
 import { db } from '../src/server/db'
 import { beginTurn, chats, editThread, readRun, turns } from '../src/server/chats'
-import { limit, networkLimit, usage } from '../src/server/quota'
+import { limit } from '../src/limits'
+import { networkPool, usage } from '../src/server/quota'
 import { axes, traitRow } from '../src/traits'
 import { resolveSubject, spectrumGroup } from '../src/server/spectra'
 import { previewPeople, search } from '../src/server/people'
@@ -30,7 +31,7 @@ try {
   assert.equal(claims.filter((c) => c.allowed).length, limit)
   assert.equal((await usage(id, network, false, now)).usage.used, limit)
   const others = await Promise.all(Array.from({ length: limit * 2 }, (_, i) => usage(i % 2 ? secondId : freshId, network, true, now)))
-  assert.equal(others.filter((result) => result.allowed).length, networkLimit - limit)
+  assert.equal(others.filter((result) => result.allowed).length, networkPool(network, limit).max - limit)
   const newCookie = await usage(randomUUID(), network, true, now)
   assert.equal(newCookie.allowed, false)
   assert.equal(newCookie.usage.networkBlocked, true)

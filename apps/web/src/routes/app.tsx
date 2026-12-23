@@ -4,10 +4,15 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Chat } from '../chat'
 
 export const Route = createFileRoute('/app')({
-  validateSearch: (search): { path?: string } =>
-    import.meta.env.DEV && typeof search.path === 'string' && ['fieldwork', 'observatory', 'archipelago'].includes(search.path)
-      ? { path: search.path }
-      : {},
+  validateSearch: (search): { path?: string; settings?: 'discord'; error?: string } => ({
+    ...(import.meta.env.DEV && typeof search.path === 'string' && ['fieldwork', 'observatory', 'archipelago'].includes(search.path)
+      && { path: search.path }),
+    // Where Discord returns after connecting from Settings, with a code if it did not work.
+    ...(search.settings === 'discord' && {
+      settings: 'discord' as const,
+      ...(typeof search.error === 'string' && { error: search.error }),
+    }),
+  }),
   headers: () => privateHeaders,
   head: () => ({ meta: [{ name: 'robots', content: unlisted }, { title: 'Home' }] }),
   component: Chat,

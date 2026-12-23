@@ -1,20 +1,27 @@
 import { chatMode } from './provider'
 import { identity } from './identity'
 import { enabled } from './auth'
-import type { Usage } from '../contracts'
+import type { DiscordStanding, Usage } from '../contracts'
+import { discordLimit, guestLimit, limit } from '../limits'
 import { admit } from './guards'
 import { db } from './db'
 
-export const limit = 50
 export async function visitor(request: Request, headers: Headers) {
   return (await identity(request, headers)).id
 }
 
-export function allowance(member: boolean) {
-  return enabled && !member ? 20 : limit
+export function allowance(member: boolean, discord?: DiscordStanding, accounts = enabled) {
+  if (accounts && !member) return guestLimit
+  return member && discord === 'verified' ? discordLimit : limit
 }
 
-export const networkLimit = limit * 2.5
+// Everyone behind one address shares 125 messages. Verified Discord members share a separate 500, so
+// a member is not stopped by the people around them and cannot use up those people's messages.
+export function networkPool(network: string, cap: number) {
+  return cap > limit
+    ? { key: 'discord:' + network, max: discordLimit * 2.5 }
+    : { key: network, max: limit * 2.5 }
+}
 const exhausted = new Error('Limit reached')
 
 export async function usage(
@@ -24,9 +31,11 @@ export async function usage(
   now = new Date(),
   reservation?: string,
   cap = limit,
+  member?: string,
 ): Promise<{ allowed: boolean; usage: Usage }> {
   const sql = db()
   const day = now.toISOString().slice(0, 10)
+  const pool = networkPool(network, cap)
   let allowed = true
   let used = 0
   if (take) {
@@ -40,12 +49,22 @@ export async function usage(
           returning used`
         if (!person) throw exhausted
         const [shared] = await tx`
-          insert into network_usage as n (fingerprint, day, used) values (${network},${day},1)
+          insert into network_usage as n (fingerprint, day, used) values (${pool.key},${day},1)
           on conflict (fingerprint) do update set day=excluded.day,
             used=case when n.day < excluded.day then 1 else n.used + 1 end
-          where n.day < excluded.day or (n.day = excluded.day and n.used < ${networkLimit})
+          where n.day < excluded.day or (n.day = excluded.day and n.used < ${pool.max})
           returning used`
         if (!shared) throw exhausted // Roll back the individual charge too.
+        if (member) {
+          const [identity] = await tx`
+            insert into network_usage as n (fingerprint, day, used) values (${member},${day},1)
+            on conflict (fingerprint) do update set day=excluded.day,
+              used=case when n.day < excluded.day then 1 else n.used + 1 end
+            where n.day < excluded.day or (n.day = excluded.day and n.used < ${discordLimit})
+            returning used`
+          if (!identity) throw exhausted
+          person.used = Math.max(person.used, identity.used)
+        }
         if (reservation) await admit(tx, reservation, id, network, day)
         return person.used
       })
@@ -57,10 +76,12 @@ export async function usage(
   let networkBlocked = false
   if (!take || !allowed) {
     const [row] = await sql`
-      select coalesce((select used from daily_usage where visitor=${id} and day=${day}),0) as used,
-        coalesce((select used from network_usage where fingerprint=${network} and day=${day}),0) as shared`
+      select greatest(
+          coalesce((select used from daily_usage where visitor=${id} and day=${day}),0),
+          coalesce((select used from network_usage where fingerprint=${member ?? null} and day=${day}),0)) as used,
+        coalesce((select used from network_usage where fingerprint=${pool.key} and day=${day}),0) as shared`
     used = row.used
-    networkBlocked = used < cap && row.shared >= networkLimit
+    networkBlocked = used < cap && row.shared >= pool.max
   }
   return {
     allowed,

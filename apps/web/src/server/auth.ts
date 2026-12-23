@@ -21,8 +21,24 @@ export function createAuth() {
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: new Pool({ connectionString: env.DATABASE_URL, max: 3, allowExitOnIdle: true }),
-    user: { modelName: 'pa_user' },
-    account: { modelName: 'pa_login' },
+    user: {
+      modelName: 'pa_user',
+      // Discord accounts can hold an address nobody has confirmed. Creating a user from one would let
+      // a stranger attach their Discord login to someone else's email before its owner signs up.
+      validateUserInfo({ user, source }) {
+        if (source.oauth?.providerId === 'discord' && source.action !== 'sign-in' && !user.emailVerified)
+          return { error: 'email_not_verified' }
+      },
+    },
+    account: {
+      modelName: 'pa_login',
+      encryptOAuthTokens: true,
+      // Linking starts from a signed-in session, and a Discord email often differs. Discord stays out of
+      // trustedProviders, so signing in never joins an existing account through an unverified address.
+      accountLinking: { allowDifferentEmails: true },
+    },
+    // A lost or expired OAuth state has no page of its own to return to.
+    onAPIError: { errorURL: env.BETTER_AUTH_URL + '/account?mode=login' },
     session: { modelName: 'pa_auth_session' },
     verification: { modelName: 'pa_verification' },
     advanced: { ipAddress: { ipAddressHeaders: ['x-vercel-forwarded-for'] } },
@@ -36,7 +52,7 @@ export function createAuth() {
     emailVerification: { sendOnSignUp: true, autoSignInAfterVerification: true },
     socialProviders: {
       ...(google && { google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: google } }),
-      ...(discord && { discord: { clientId: env.DISCORD_CLIENT_ID!, clientSecret: discord } }),
+      ...(discord && { discord: { clientId: env.DISCORD_CLIENT_ID!, clientSecret: discord, scope: ['guilds'] } }),
     },
     plugins: [
       emailOTP({

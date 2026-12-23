@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { accountLink, changeSession, post } from './account'
+import { DiscordCard } from './DiscordCard'
 import { PLACES, PlaceIcon, type View } from './home'
 import { Dialog, DialogContent, DialogClose, DialogTitle } from '@ui-sdk/react/dialog'
 import {
@@ -128,7 +129,7 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
   )
 }
 
-export function AccountMenu({ email, children }: { email: string; children: ReactNode }) {
+export function AccountMenu({ email, discord, children }: { email: string; discord: boolean; children: ReactNode }) {
   const [error, setError] = useState(false)
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -159,7 +160,7 @@ export function AccountMenu({ email, children }: { email: string; children: Reac
       </button>
       <Reveal open={open}>
         {children}
-        <Settings email={email} />
+        <Settings email={email} discord={discord} />
         <button
           className="mx-1.5 flex min-h-11 w-[calc(100%-12px)] items-center gap-2 rounded-[10px] px-1.5 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
           onClick={() =>
@@ -213,11 +214,44 @@ export function SavePrompt() {
   )
 }
 
-function Settings({ email }: { email: string }) {
+function Settings({ email, discord }: { email: string; discord: boolean }) {
   const [open, setOpen] = useState(false)
-  const [mobile, setMobile] = useState(false)
-  const [confirm, setConfirm] = useState(false)
+  return (
+    <>
+      <button
+        className="mx-1.5 flex min-h-11 w-[calc(100%-12px)] items-center gap-2 rounded-[10px] px-1.5 text-[15px] font-semibold text-ice transition-colors hover:bg-sky/10"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="settings" className="size-[18px]" />
+        Settings
+      </button>
+      <SettingsDialog email={email} discord={discord} open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
+export function SettingsDialog({
+  email,
+  discord,
+  error: returned,
+  open,
+  onOpenChange,
+}: {
+  email: string
+  discord: boolean
+  error?: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  // Decide between a sheet and a card each time it opens.
+  const [shown, setShown] = useState({ open, mobile: sheetNow() })
   const [choosing, setChoosing] = useState(false)
+  if (shown.open !== open) {
+    setShown({ open, mobile: open ? sheetNow() : shown.mobile })
+    if (open) setChoosing(false)
+  }
+  const [confirm, setConfirm] = useState(false)
   const content = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -233,95 +267,82 @@ function Settings({ email }: { email: string }) {
     }
   }
   return (
-    <>
-      <button
-        className="mx-1.5 flex min-h-11 w-[calc(100%-12px)] items-center gap-2 rounded-[10px] px-1.5 text-[15px] font-semibold text-ice transition-colors hover:bg-sky/10"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setMobile(sheetNow())
-          setChoosing(false)
-          setOpen(true)
-        }}
-      >
-        <Icon name="settings" className="size-[18px]" />
-        Settings
-      </button>
-      <Dialog presentation={mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={setOpen}>
-        <DialogContent className={choosing ? PICKER : MODAL}>
-          <SheetHandle />
-          {choosing ? (
-            <TypeEditor
-              onDone={() => {
-                setChoosing(false)
-                // The button that was pressed is gone. Put the cursor where the choice now shows.
-                requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('section button')?.focus())
-              }}
-            />
-          ) : (
-            <div ref={content} className="grid gap-4">
-              <div className="-mr-2 flex items-center justify-between">
-                <DialogTitle className="text-xl font-semibold">Account settings</DialogTitle>
-                <DialogClose aria-label="Close settings" className={button.bare}>
-                  <Icon name="close" />
-                </DialogClose>
-              </div>
-              <div>
-                <p className="type-small text-mist">Email</p>
-                <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{email}</p>
-                <a className={button.link} href={accountLink('forgot')}>
-                  Forgot password?
-                </a>
-              </div>
-              <TypeSettings onChoose={() => setChoosing(true)} />
-              <div className="border-t border-sky/15 pt-2">
-                <button
-                  className="-ml-3 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
-                  onClick={() => {
-                    setError('')
-                    setConfirm(true)
-                  }}
-                >
-                  <Icon name="trash" className="size-[18px]" />
-                  Delete account
-                </button>
-              </div>
-            </div>
-          )}
-          <AlertDialog
-            open={confirm}
-            onOpenChange={(value) => {
-              if (!busy) setConfirm(value)
+    <Dialog presentation={shown.mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={choosing ? PICKER : MODAL}>
+        <SheetHandle />
+        {choosing ? (
+          <TypeEditor
+            onDone={() => {
+              setChoosing(false)
+              // The button that was pressed is gone. Put the cursor where the choice now shows.
+              requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('section button')?.focus())
             }}
-          >
-            <AlertDialogContent className={MODAL}>
-              <AlertDialogTitle className="text-xl font-semibold">Delete your account?</AlertDialogTitle>
-              <AlertDialogDescription className="text-mist">
-                This permanently deletes your chats and lesson progress. Shared links will stop working. You can’t undo
-                this.
-              </AlertDialogDescription>
-              {error && (
-                <p role="alert" className="text-sm text-coral">
-                  {error === 'login' ? (
-                    <a className="underline" href={accountLink()}>
-                      Log in again to confirm your identity.
-                    </a>
-                  ) : (
-                    'Couldn’t delete your account. Please try again.'
-                  )}
-                </p>
-              )}
-              <div className="flex flex-wrap justify-end gap-2">
-                <AlertDialogClose disabled={busy} className={button.ghost}>
-                  Cancel
-                </AlertDialogClose>
-                <button disabled={busy || error === 'login'} className={button.danger} onClick={remove}>
-                  {busy ? 'Deleting…' : 'Delete account'}
-                </button>
-              </div>
-            </AlertDialogContent>
-          </AlertDialog>
-        </DialogContent>
-      </Dialog>
-    </>
+          />
+        ) : (
+          <div ref={content} className="grid gap-4">
+            <div className="-mr-2 flex items-center justify-between">
+              <DialogTitle className="text-xl font-semibold">Account settings</DialogTitle>
+              <DialogClose aria-label="Close settings" className={button.bare}>
+                <Icon name="close" />
+              </DialogClose>
+            </div>
+            <div>
+              <p className="type-small text-mist">Email</p>
+              <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{email}</p>
+              <a className={button.link} href={accountLink('forgot')}>
+                Forgot password?
+              </a>
+            </div>
+            <TypeSettings onChoose={() => setChoosing(true)} />
+            {discord && <DiscordCard error={returned} />}
+            <div className="border-t border-sky/15 pt-2">
+              <button
+                className="-ml-3 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
+                onClick={() => {
+                  setError('')
+                  setConfirm(true)
+                }}
+              >
+                <Icon name="trash" className="size-[18px]" />
+                Delete account
+              </button>
+            </div>
+          </div>
+        )}
+        <AlertDialog
+          open={confirm}
+          onOpenChange={(value) => {
+            if (!busy) setConfirm(value)
+          }}
+        >
+          <AlertDialogContent className={MODAL}>
+            <AlertDialogTitle className="text-xl font-semibold">Delete your account?</AlertDialogTitle>
+            <AlertDialogDescription className="text-mist">
+              This permanently deletes your chats and lesson progress. Shared links will stop working. You can’t undo
+              this.
+            </AlertDialogDescription>
+            {error && (
+              <p role="alert" className="text-sm text-coral">
+                {error === 'login' ? (
+                  <a className="underline" href={accountLink()}>
+                    Log in again to confirm your identity.
+                  </a>
+                ) : (
+                  'Couldn’t delete your account. Please try again.'
+                )}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <AlertDialogClose disabled={busy} className={button.ghost}>
+                Cancel
+              </AlertDialogClose>
+              <button disabled={busy || error === 'login'} className={button.danger} onClick={remove}>
+                {busy ? 'Deleting…' : 'Delete account'}
+              </button>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DialogContent>
+    </Dialog>
   )
 }

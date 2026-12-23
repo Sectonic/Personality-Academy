@@ -1,5 +1,6 @@
 import { identity } from '../server/identity'
 import { enabled } from '../server/auth'
+import { discordStanding } from '../server/discord'
 import { rate, slowDown } from '../server/guards'
 import { issueSession, networkKey } from '../server/network'
 import { createFileRoute } from '@tanstack/react-router'
@@ -13,10 +14,11 @@ export const Route = createFileRoute('/api/usage')({
         const burst = await rate(network, 'history')
         if (!burst.allowed) return slowDown(burst.seconds)
         const headers = new Headers()
-        const { id, email } = await identity(request, headers)
-        const result = await usage(id, network, false, new Date(), undefined, allowance(!!email))
+        const { id, user, email } = await identity(request, headers)
+        const { standing: discord, member } = await discordStanding(user)
+        const result = await usage(id, network, false, new Date(), undefined, allowance(!!email, discord), member)
         issueSession(id, headers, new URL(request.url).protocol === 'https:')
-        return Response.json({ ...result.usage, accounts: enabled, email }, { headers })
+        return Response.json({ ...result.usage, accounts: enabled, email, discord }, { headers })
       },
     },
   },

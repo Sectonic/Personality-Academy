@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { db } from './db'
 import { auth, enabled } from './auth'
+import { limit } from '../limits'
 
-export type Identity = { id: string; email?: string; guest?: string }
+export type Identity = { id: string; user?: string; email?: string; guest?: string }
 
 export async function identity(request: Request, headers: Headers): Promise<Identity> {
   headers.set('Cache-Control', 'private, no-store')
@@ -21,7 +22,7 @@ export async function identity(request: Request, headers: Headers): Promise<Iden
           await sql`insert into pa_owner(user_id) values (${user})
         on conflict(user_id) do update set user_id=excluded.user_id returning owner`
         )[0].owner
-      return { id, email: session.user.email, guest }
+      return { id, user, email: session.user.email, guest }
     }
   }
   if (
@@ -90,7 +91,7 @@ export async function claim({ id, guest, email }: Identity) {
     await tx`insert into daily_usage as u(visitor,day,used)
       select ${id},day,used from daily_usage where visitor=${guest}
       on conflict(visitor) do update set day=excluded.day,used=case when u.day=excluded.day
-      then least(50,u.used+excluded.used) else excluded.used end where u.day<=excluded.day`
+      then greatest(u.used,least(${limit}::int,u.used+excluded.used)) else excluded.used end where u.day<=excluded.day`
     await tx`delete from daily_usage where visitor=${guest}`
     return redirects
   })

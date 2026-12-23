@@ -18,6 +18,9 @@ function sign(value: string) {
   return createHmac('sha256', key).update(value).digest('hex')
 }
 
+// Counts a Discord member's messages without keeping their ID after they unlink or delete the account.
+export const memberKey = (discordId: string) => 'member:' + sign('pa-discord:' + discordId)
+
 // A short-lived receipt for the normal app bootstrap. It grants no history access.
 export function issueSession(id: string, headers: Headers, secure: boolean) {
   const expires = Date.now() + 86400000

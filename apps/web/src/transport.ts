@@ -102,7 +102,7 @@ export async function streamReply(
     update({ ...current, ...usage })
     const start = usage.networkBlocked
       ? 'This network has reached its daily message limit.'
-      : 'You’ve reached your message limit for today.'
+      : `You’ve reached today’s limit of ${usage.limit} messages.`
     const reset = new Date(usage.resetAt)
     const text = Number.isNaN(reset.getTime()) ? start
       : start + ' You can chat again at ' + reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'
@@ -121,7 +121,7 @@ export async function streamReply(
     patch({ status: 'error', text: data?.error || 'Couldn’t start this reply. Try again.' })
     return
   }
-  update({ ...current, used: Number(res.headers.get('X-PA-Used')), resetAt: res.headers.get('X-PA-Reset') || current.resetAt })
+  update({ ...current, used: Number(res.headers.get('X-PA-Used')), limit: Number(res.headers.get('X-PA-Limit')) || current.limit, resetAt: res.headers.get('X-PA-Reset') || current.resetAt })
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   const visuals: Visual[] = []
   let buffer = '',
