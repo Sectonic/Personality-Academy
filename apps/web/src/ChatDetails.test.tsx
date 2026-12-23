@@ -28,19 +28,14 @@ test('a finished reply folds its steps to a count, folds even a single step, and
   expect(out).not.toContain('animate-pulse')
 })
 
-test('a chart is labelled with its code, and one with nothing chosen is an unknown type, never question marks', () => {
-  expect(text(attachment({ kind: 'chart', summary: summaryOf({}) }))).toBe('Asked from Type Chart · Unknown type')
-  expect(text(attachment({ kind: 'chart', summary: 'not a summary' }))).toBe('Asked from Type Chart · Unknown type')
-  const partial = text(attachment({ kind: 'chart', summary: summaryOf({ lead: 'Observer' }) }))
-  expect(partial).toMatch(/^Asked from Type Chart · \S.*[A-Za-z]/)
-  expect(partial).not.toContain('marks what is unknown')
-})
-
-test('search, analytics and a lesson each say where the chat began', () => {
-  expect(text(attachment({ kind: 'search', page: 0, people: [] }))).toBe('Asked from Type Search')
-  expect(text(attachment({ kind: 'search', page: 0, people: ['A', 'B'] }))).toBe('Asked from Type Search · 2 people')
-  expect(text(attachment({ kind: 'analytics', charts: [] }))).toBe('Asked from Analytics')
+test('a chat says only where it began, whatever was on show there', () => {
   const lesson = chapters[0].lessons[0]
-  expect(text(attachment({ kind: 'lesson', id: lesson.id, covered: [] }))).toBe(`Asked from Lesson · ${lesson.title}`)
-  expect(text(attachment({ kind: 'lesson', id: 'no-such-lesson', covered: [] }))).toBe('Asked from Lesson')
+  const entries: [EntryContext, string][] = [
+    [{ kind: 'search', page: 0, people: [] }, 'From Type Search'],
+    [{ kind: 'search', page: 1, people: ['Prince'], total: 81, filter: { name: 'pri', lead: 'Observer', last: 'B' } }, 'From Type Search'],
+    [{ kind: 'chart', summary: summaryOf({ lead: 'Observer' }) }, 'From Type Chart'],
+    [{ kind: 'analytics', charts: [] }, 'From Analytics'],
+    [{ kind: 'lesson', id: lesson.id, covered: [] }, 'From Lesson'],
+  ]
+  for (const [entry, label] of entries) expect(text(attachment(entry))).toBe(label)
 })
