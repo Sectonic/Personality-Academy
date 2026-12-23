@@ -766,7 +766,7 @@ const teachingAids: Record<string, string> = {
   'typing-others': 'Use searchPeople for recorded examples, showTypes for comparison or a single mark like :function[Ni] for a hypothesis.',
 }
 
-export function lessonPrompt(id: string, covered: number[], visuals = true, opening = true): string {
+export function lessonPrompt(id: string, covered: number[], opening = true): string {
   const all = chapters.flatMap((chapter, c) => chapter.lessons.map((lesson) => ({ chapter, c, lesson })))
   const at = all.findIndex((x) => x.lesson.id === id)
   if (at < 0) throw new Error('Unknown lesson: ' + id)
@@ -783,13 +783,13 @@ export function lessonPrompt(id: string, covered: number[], visuals = true, open
       : 'Every objective has been taught. Follow the learner: go deeper, revisit what they choose, or offer optional practice.' +
         (next ? ` When they are ready, mention that the next lesson is “${next}”.` : ' This is the last lesson of the course.'),
     ...(opening ? [
-      'Suggested opening move: ' + (visuals ? lesson.cue : lesson.cue.replace(/::?\w+\[([^\]]*)\]/g, '$1')),
-      id === 'claims' && visuals
+      'Suggested opening move: ' + lesson.cue,
+      id === 'claims'
         ? 'Use plain words for Observer and Decider. The only visual here is the checklist. After that walkthrough, put ::checklist[blank] alone between blank lines. Then invite them to try Observer on the first row and ask what recurring evidence would change their pick. Ask them to tell you what they picked. Never claim to see edits.'
         : 'Frame one idea with an everyday example and close with one open question.',
       'Keep the opening under 150 words. Skip the syllabus.',
     ] : ['Continue from the latest message, even if no objective has been marked yet. Skip the welcome and opening exercise.']),
-    ...(visuals ? ['When helpful, demonstrate one visual. Name what to notice about the connection. Mark a key term once or connect parts with an axis or combination. Skip repeats and unrelated visuals. ' + teachingAids[chapter.id]] : ['Respect the text-only request even if the opening move suggests a visual.']),
+    'When helpful, demonstrate one visual. Name what to notice about the connection. Mark a key term once or connect parts with an axis or combination. Skip repeats and unrelated visuals. ' + teachingAids[chapter.id],
     ...(lesson.sources
       ? ['To check a specific rule, call searchKnowledge with source ebook and a few keywords from: ' + lesson.sources.join('; ') + '. Explain in your own words.']
       : []),

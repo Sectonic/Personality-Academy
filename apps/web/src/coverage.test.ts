@@ -30,7 +30,7 @@ test('only outstanding lesson goals go to Decisions 2 and only covered choices c
     expect(await assessCoverage('claims', 'Complete', signal, meter, [0,1,2,3])).toEqual([])
     expect(await assessCoverage('claims', '  ', signal, meter)).toEqual([])
     expect(calls).toBe(2)
-    meter.local()
+    meter.step({ inputTokens: 0, outputTokens: 0 }, undefined)
     expect(meter.charge(true)).toBe(51)
   } finally {
     globalThis.fetch = original

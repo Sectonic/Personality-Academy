@@ -79,6 +79,10 @@ alter table chat_turn add column if not exists run_id uuid;
 alter table chat_turn add column if not exists running_until timestamptz;
 create unique index if not exists chat_run on chat_turn(visitor, run_id) where run_id is not null;
 
+-- When a turn was asked. Turns from before this column carry the time it was added, not their own.
+alter table chat_turn add column if not exists created_at timestamptz not null default now();
+-- run_id is also the key of the turn's row in ai_spend (join ai_spend s on s.run = chat_turn.run_id).
+
 -- An unlisted link owns a frozen copy. Deleting its source revokes every link.
 create table if not exists chat_share (
   id uuid primary key default gen_random_uuid(),

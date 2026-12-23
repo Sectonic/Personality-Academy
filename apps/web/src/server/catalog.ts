@@ -39,19 +39,18 @@ export const knowledgeInput = z
   })
   .strict()
 
-export function knowledgeTool(requested?: Source, window = recallWindow()) {
+export function knowledgeTool(window = recallWindow()) {
   return tool({
     description:
-      'Search Objective Personality sources. Query with a concise concept phrase such as "Social Type 4", "NT Consume", or "FM modalities". Omit personal details. Omit source for semantic search. For a glossary term use just its name or abbreviation. Library means class transcripts. Check form before quoting. Paraphrases are teaching notes.',
+      'Search Objective Personality sources. Query with a concise concept phrase such as "Social Type 4", "NT Consume", or "FM modalities". Omit personal details. Omit source for semantic search. When the user names the glossary, ebook or library, set source to it and stay with it, even if it has no match. For a glossary term use just its name or abbreviation. Library means class transcripts. Check form before quoting. Paraphrases are teaching notes.',
     inputSchema: knowledgeInput,
     execute: async ({ query, source }, { abortSignal }) => {
-      const scope = requested ?? source
-      if (scope) {
-        const passages = await localPassages(query, scope)
+      if (source) {
+        const passages = await localPassages(query, source)
         if (passages.length) return passages
       }
-      const hits = scope === 'glossary' ? [] : await recallOps(query, abortSignal, scope, window)
-      if (!scope && !hits.length) {
+      const hits = source === 'glossary' ? [] : await recallOps(query, abortSignal, source, window)
+      if (!source && !hits.length) {
         const passages = await localPassages(query)
         if (passages.length) return passages
       }

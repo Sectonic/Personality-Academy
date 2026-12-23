@@ -1,6 +1,6 @@
 import { tool } from 'ai'
 import { z } from 'zod'
-import { typeMarker, visualMarker } from '../inline'
+import { withoutMarkers } from '../inline'
 import { db } from './db'
 
 export const recallInput = z.object({
@@ -38,7 +38,7 @@ export async function recall({ visitor, thread, run }: Scope, input: z.infer<typ
     order by ${input.order === 'oldest' ? sql`t.id asc,msg.role desc` : sql`t.id desc,msg.role asc`}
     limit ${pageSize + 1} offset ${offset}`
   const matches = rows.slice(0, pageSize).map(({ role, content }) => {
-    const text = content.replaceAll(visualMarker, '').replaceAll(typeMarker, '').trim()
+    const text = withoutMarkers(content).trim()
     const start = Math.max(0, text.toLowerCase().indexOf(terms[0] ?? '') - 250)
     const excerpt = (start ? '…' : '') + text.slice(start, start + 800) + (text.length > start + 800 ? '…' : '')
     return { role, excerpt }

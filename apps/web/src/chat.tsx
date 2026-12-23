@@ -16,11 +16,14 @@ import { Analytics } from './analytics'
 import { ChartWorkspace } from './ChartWorkspace'
 import { DISCORD } from './community'
 import type { EntryContext } from './entry'
-import { discordLimit, limit, limitPrompt } from './limits'
+import { discordLimit, limit, limitPrompt, offersFor } from './limits'
 import type { LimitPrompt } from './limits'
 import { HERO, PLACES } from './home'
+import type { Attachment } from './attachments'
 import { Composer } from './composer'
-import { aroundOffer, holdTypeMarker, replyBlocks, typeMarker } from './inline'
+import { FileChips } from './FileChips'
+import { holdOffer, replyBlocks, withOffers } from './inline'
+import type { Offer } from './inline'
 import { Markdown } from './markdown'
 import { TypeDialog, TypeOffer, TypePill } from './MyType'
 import { pillState, savedType, useSavedType } from './saved-type'
@@ -393,6 +396,7 @@ function Asked({ message, className }: { message: Extract<Message, { role: 'user
   }, [open])
   return (
     <div data-asked={message.queued ? undefined : ''} data-queued={message.queued ? '' : undefined} className={className}>
+      {message.attachments && <FileChips files={message.attachments} className="mb-2 justify-end pt-1" />}
       <div ref={frame} className="overflow-clip">
         <p ref={body} id={id} className={`[overflow-wrap:anywhere] whitespace-pre-wrap ${open ? '' : 'line-clamp-6'}`}>
           {message.text}
@@ -420,8 +424,9 @@ function Retry({ id, busy }: { id: string; busy: boolean }) {
 
 // `busy` is whether a reply is running in this chat.
 // `readOnly` is a chat someone else is reading: nothing in it asks, retries or writes.
-// `onPutInType` opens the type picker, for someone signed in. Without it a reply's offer is left out.
-export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, offer = 'community', onSettings, onPutInType }: { offer?: LimitPrompt; onSettings?: () => void; onPutInType?: () => void; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
+// `onPutInType` opens the type picker, for someone signed in. `canJoin` is a guest who could make an
+// account and `canConnect` is someone who has yet to connect Discord. An offer that suits none is left out.
+export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, offer = 'community', canJoin = false, canConnect = false, onSettings, onPutInType }: { offer?: LimitPrompt; canJoin?: boolean; canConnect?: boolean; onSettings?: () => void; onPutInType?: () => void; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
   const enter = fresh ? 'animate-rise' : ''
   if (message.role === 'user') {
     return (
@@ -445,15 +450,20 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
   // whose card has not arrived yet is simply not there yet.
   const streaming = status === 'thinking' || status === 'streaming'
   const { notice } = message
-  const blocks = replyBlocks(streaming ? holdTypeMarker(message.text) : message.text, streaming)
-  // One offer to a reply, for its owner only.
-  const offerAt = onPutInType && !readOnly ? blocks.findIndex((block) => block.includes(typeMarker)) : -1
-  const say = (block: string, n: number) => {
-    const [before, after = ''] = aroundOffer(block)
-    const words = (text: string, key: string, last: boolean) => text.trim() && <Markdown key={key} text={text} live={fresh} streaming={streaming && last && n === blocks.length - 1} />
-    if (n !== offerAt) return words(before + after, `words${n}`, true)
-    return [words(before, `words${n}`, false), <TypeOffer key="offer" onOpen={onPutInType!} />, words(after, `after${n}`, true)]
+  const blocks = replyBlocks(streaming ? holdOffer(message.text) : message.text, streaming)
+  // Each kind once to a reply, and only for its owner.
+  const pieces = withOffers(blocks, { type: !readOnly && !!onPutInType, account: !readOnly && canJoin, discord: !readOnly && canConnect && !!onSettings })
+  const action: Record<Offer, () => ReactNode> = {
+    type: () => <TypeOffer key="type" onOpen={onPutInType!} />,
+    account: () => <a key="account" className={`${button.ghost} justify-self-start`} href={accountLink(true)}>Create free account</a>,
+    discord: () => <Button key="discord" onClick={onSettings} className={`${button.ghost} justify-self-start`}><DiscordMark />Connect Discord</Button>,
   }
+  const say = (n: number) =>
+    pieces[n].map((piece, i) =>
+      'offer' in piece
+        ? action[piece.offer]()
+        : piece.text.trim() && <Markdown key={`words${n}:${i}`} text={piece.text} live={fresh} streaming={streaming && n === blocks.length - 1 && i === pieces[n].length - 1} />,
+    )
   const visuals = status === 'stopped' ? [] : (message.visuals ?? (message.visual ? [message.visual] : []))
   // Each card keeps its own name within the reply, so what is open in one is not open in another.
   const card = (n: number) =>
@@ -466,7 +476,7 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
     <div className={`grid min-w-0 gap-4 ${enter}`}>
       {((streaming && !message.text) || !!message.steps?.length) && <Activity steps={message.steps ?? []} busy={streaming} />}
       {status === 'limit' && !message.text && <p className="text-[16.5px]/7">You’ve reached your message limit for today.</p>}
-      {blocks.flatMap((block, n) => [say(block, n), n < blocks.length - 1 && card(n)])}
+      {blocks.flatMap((_, n) => [say(n), n < blocks.length - 1 && card(n)])}
       {visuals.slice(blocks.length - 1).map((_, n) => card(blocks.length - 1 + n))}
       {/* Out of messages, for one person or a whole network. It is said in the reply's own words, which
           arrive like any reply, in the same place and the same type, so nothing is drawn twice when the
@@ -582,6 +592,7 @@ export function Chat() {
   const { progress, lastLesson } = useLearning(state.threads, lessonId)
   const guest = state.usage?.accounts && !state.usage.email
   const email = state.usage?.email
+  const offers = offersFor(state.usage)
   const pill = pillState(state.usage, useSavedType())
   const pillRow = !!pill
   useEffect(() => {
@@ -781,11 +792,11 @@ export function Chat() {
   // and its kind is its own name, so a report left by another tool is never sent from this one.
   const shown = useRef<EntryContext | null>(null)
   const onContext = useCallback((entry: EntryContext) => void (shown.current = entry), [])
-  const send = (text: string) => {
+  const send = (text: string, files: readonly Attachment[] = []) => {
     // A question can beat the first overview request. Preserve its origin without inventing figures.
     const entry: EntryContext | undefined = shown.current?.kind === stage ? shown.current
       : stage === 'analytics' ? { kind: 'analytics', charts: [] } : undefined
-    const taken = thread ? chat.send(text) : chat.send(text, null, entry)
+    const taken = thread ? chat.send(text, thread.id, undefined, files) : chat.send(text, null, entry, files)
     if (taken) follow.current = 'asked'
     if (taken && !thread) focusOn.current = 'thread'
     return taken
@@ -952,7 +963,7 @@ export function Chat() {
                 {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
                   <div key={message.id} data-turn={message.id} className="grid min-w-0">
                     {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
-                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} offer={limitPrompt(state.usage)} onSettings={showSettings} onPutInType={email ? putInType : undefined} />
+                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} offer={limitPrompt(state.usage)} canJoin={offers.account} canConnect={offers.discord} onSettings={showSettings} onPutInType={email ? putInType : undefined} />
                   </div>
                 ))}
               </Expanded>

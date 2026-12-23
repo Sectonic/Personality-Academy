@@ -32,7 +32,7 @@ test('the search origin preserves visible order and rejects unbounded data', () 
   const question = 'Who is the second one?'
   const [sent] = modelMessages([{ role: 'user', content: question }], entry)
   expect(sent.content).toContain(JSON.stringify(entry))
-  expect(sent.content.endsWith(question)).toBe(true)
+  expect(sent.content).toEndWith(question)
   expect(entryContext.safeParse({ ...entry, people: Array(1000).fill('x') }).success).toBe(false)
   expect(entryContext.safeParse({ kind: 'chart', summary: 'x'.repeat(2501) }).success).toBe(false)
 })

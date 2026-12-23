@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { MessageView, ReplyStatus, followTo } from './chat'
+import { accountMarker, discordMarker, typeMarker } from './inline'
+import { offersFor } from './limits'
 import type { LimitPrompt } from './limits'
+import type { Usage } from './contracts'
 import type { UserMessage } from './threads'
 import type { BotMessage } from './threads'
 
@@ -153,6 +156,29 @@ test('each kind of limit offers the next step that applies', () => {
   expect(words('community')).toContain('Keep the conversation going with our community')
   expect(view('community')).toContain(invite)
   expect(words('community')).not.toMatch(/200|Connect/)
+})
+
+test('offers in the middle of a reply are drawn for whoever can use them, once each, and never shown as markup', () => {
+  const text = `You have a few options.\n\n${accountMarker}\n\nThen this.\n\n${discordMarker}\n\n${typeMarker}\n\n${accountMarker}\n\nThat is all.`
+  const base: Usage = { used: 3, limit: 50, resetAt: '2099-01-01', mode: 'gemini', accounts: true }
+  const view = (usage: Usage, extra: object = {}) => {
+    const { account, discord } = offersFor(usage)
+    return renderToStaticMarkup(<MessageView message={reply({ text })} fresh={false} canJoin={account} canConnect={discord} onSettings={() => {}} onPutInType={usage.email ? () => {} : undefined} {...extra} />)
+  }
+  const shown = (out: string) => ['Create free account', 'Connect Discord', 'Put in your type'].filter((label) => out.includes(label))
+  const member = { ...base, email: 'a@example.test' }
+  const guest = view(base)
+  expect(shown(guest)).toEqual(['Create free account'])
+  expect(guest.match(/href="\/account\?mode=signup/g)).toHaveLength(1)
+  expect(sequence(guest, ['Then this.', 'Create free account', 'You have a few'])).toEqual(['You have a few', 'Create free account', 'Then this.'])
+  expect(shown(view({ ...member, discord: 'unlinked' }))).toEqual(['Connect Discord', 'Put in your type'])
+  for (const discord of ['linked', 'verified', undefined] as const) expect(shown(view({ ...member, discord }))).toEqual(['Put in your type'])
+  // A site without accounts, and anyone reading a shared copy, is offered nothing.
+  expect(shown(view({ ...base, accounts: false }))).toEqual([])
+  for (const out of [guest, view({ ...member, discord: 'unlinked' }), view(base, { readOnly: true })]) expect(out).not.toMatch(/&lt;!--|create-account|connect-discord|put-in-type/)
+  expect(shown(view({ ...member, discord: 'unlinked' }, { readOnly: true }))).toEqual([])
+  for (const marker of [accountMarker, discordMarker])
+    for (let n = 1; n < marker.length; n++) expect(html(reply({ status: 'streaming', text: 'Join?\n\n' + marker.slice(0, n) }))).not.toMatch(/&lt;/)
 })
 
 test('composer announces only the active reply, including tool work and retries', () => {

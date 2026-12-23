@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ResultsCard, Types, filtersOf } from './agent'
 import { UsageMeter } from './chat'
-import { Composer, actionOf } from './composer'
+import { Composer, actionOf, lengthNote } from './composer'
+import { FileChips } from './FileChips'
 import type { Page, Profile } from './contracts'
 import { Photo, Spectra, TypingExercise, poleOf } from './diagrams'
 import { traitHeights } from './trait-heights'
@@ -34,7 +35,7 @@ test('a photo holds its space, loads lazily, and shows initials when there is no
 
 test('the filters the agent used read like a type code, in a fixed order', () => {
   expect(filtersOf({ mod: 'FF', first: 'Ni', second: 'Te', animals: 'BP/C(S)' })).toBe('FF Ni/Te BP/C(S)')
-  expect(filtersOf({ name: 'ryan', first: 'Fi', mod: 'FF', social: 1 })).toBe('“ryan” FF Fi first #1')
+  expect(filtersOf({ name: 'ryan', first: 'Fi', mod: 'FF', social: 1 })).toBe('“ryan” FF Fi first · Social Type 1')
   expect(filtersOf({ second: 'Se' })).toBe('Se second')
   expect(filtersOf({})).toBe('')
 })
@@ -283,25 +284,46 @@ test('the exercise works for any lesson the agent writes, not only the built-in 
   expect(bare).not.toContain('role="radio"')
 })
 
-test('the composer has one button that sends, stops or queues, and never two', () => {
+test('the composer has one action button that sends, stops or queues, and never two', () => {
   expect(actionOf(false, '')).toBe('send')
   expect(actionOf(false, 'hello')).toBe('send')
   expect(actionOf(true, '')).toBe('stop')
   // Spaces and new lines are nothing typed: the button still stops.
   expect(actionOf(true, '  \n ')).toBe('stop')
   expect(actionOf(true, 'one more')).toBe('queue')
+  // A file on its own is something to send.
+  expect(actionOf(true, '', 1)).toBe('queue')
   const render = (busy: boolean, variant: 'hero' | 'inline' = 'inline') => renderToStaticMarkup(<Composer variant={variant} label="Message" placeholder="Ask" busy={busy} onSend={() => true} onStop={() => {}} />)
   const idle = render(false)
-  expect(idle.match(/<button/g)).toHaveLength(1)
-  const tag = (html: string) => /<button[^>]*>/.exec(html)![0]
+  expect(idle.match(/data-action=/g)).toHaveLength(1)
+  const tag = (html: string) => /<button[^>]*data-action[^>]*>/.exec(html)![0]
   for (const part of ['type="submit"', 'aria-label="Send message"', 'title="Send message"', 'data-action="send"']) expect(tag(idle)).toContain(part)
   for (const part of ['type="submit"', 'aria-label="Ask"']) expect(tag(render(false, 'hero'))).toContain(part)
   // While a reply runs and nothing is typed it is Stop, and Stop is not the form's submit button.
   const running = render(true)
-  expect(running.match(/<button/g)).toHaveLength(1)
+  expect(running.match(/data-action=/g)).toHaveLength(1)
   for (const part of ['type="button"', 'aria-label="Stop"', 'title="Stop"', 'data-action="stop"']) expect(tag(running)).toContain(part)
   // The same button in the same box either way: only what it shows changes.
-  const box = (html: string) => /<button[^>]*class="([^"]*)"/.exec(html)![1].replace(/text-(ice|abyss)/, '')
+  const box = (html: string) => /class="([^"]*)"/.exec(tag(html))![1].replace(/text-(ice|abyss)/, '')
   expect(box(running)).toBe(box(idle))
-  expect(running.match(/<svg/g)).toHaveLength(3)
+  expect(running.slice(running.indexOf('data-action')).match(/<svg/g)).toHaveLength(3)
+})
+
+test('the composer says nothing about length until the limit is near, then counts, then says it is over', () => {
+  expect(lengthNote('a'.repeat(19_999))).toBeNull()
+  expect(lengthNote('a'.repeat(24_120))).toMatchObject({ over: false, count: '24,120 / 25,000' })
+  expect(lengthNote('a'.repeat(25_000))?.over).toBe(false)
+  // Space at either end is never sent, so it never counts.
+  expect(lengthNote('  ' + 'a'.repeat(25_000) + '\n')?.over).toBe(false)
+  expect(lengthNote('a'.repeat(25_001))).toMatchObject({ over: true, count: '25,001 / 25,000' })
+})
+
+test('attached files are named, a picture shows itself while it is held, and only the composer can remove one', () => {
+  const files = [{ name: 'chart.png', mediaType: 'image/jpeg', data: 'AAAA' }, { name: 'notes.md', mediaType: 'text/markdown' }, { name: 'old.png', mediaType: 'image/png' }] as const
+  const sent = renderToStaticMarkup(<FileChips files={files} />)
+  for (const { name } of files) expect(sent).toContain(name)
+  expect(sent.match(/<img/g)).toHaveLength(1)
+  expect(sent).toContain('src="data:image/jpeg;base64,AAAA"')
+  expect(sent).not.toContain('<button')
+  expect(labels(renderToStaticMarkup(<FileChips files={files} onRemove={() => {}} />))).toEqual(['Attached files', 'Remove chart.png', 'Remove notes.md', 'Remove old.png'])
 })

@@ -17,8 +17,9 @@ Choose the smallest interface that makes the answer easier to use. For “How do
 | Decision | Code | What to check |
 | --- | --- | --- |
 | What the user and workspace supplied | [turn.ts](../src/server/turn.ts), [entry.ts](../src/entry.ts), [transport.ts](../src/transport.ts) | Keep prior cards as data. A newer correction wins. |
-| When to teach, ask or look up evidence | [guidance.ts](../src/server/guidance.ts), [turn.ts](../src/server/turn.ts), [curriculum.ts](../src/curriculum.ts) | Test personal stories, changed filters, short answers and ambiguous requests. |
+| When to teach, ask or look up evidence. The model decides, from the guidance and tool descriptions. Never from a pattern match on the question | [guidance.ts](../src/server/guidance.ts), [turn.ts](../src/server/turn.ts), [curriculum.ts](../src/curriculum.ts) | Test personal stories, changed filters, short answers and ambiguous requests. |
 | How the agent acts | [agent.ts](../src/server/agent.ts), [visual-tools.ts](../src/server/visual-tools.ts) | Stream validated tool results. Keep retries bounded. Preserve source and visitor scope. |
+| What a complete code settles | [decode.ts](../src/decode.ts), [decode-tool.ts](../src/server/decode-tool.ts) | Slots, Animals, dominance, activation and Glass Lizard come from this function, never from the model. |
 | Which choices are possible | [coins.ts](../src/coins.ts), [ops.ts](../src/ops.ts), [traits.ts](../src/traits.ts), [rank.ts](../src/rank.ts) | Derive constraints from matching types. Directory frequencies and calculated ranks have different denominators. |
 | What the reader sees | [notation.ts](../src/notation.ts), [notation-view.tsx](../src/notation-view.tsx), [inline.ts](../src/inline.ts) | Inspect rendered symbols, usable controls and card placement. Keep independent comparisons and code samples intact. |
 
@@ -26,7 +27,7 @@ Choose the smallest interface that makes the answer easier to use. For “How do
 
 [The conversational suite](../evals/cases.ts) covers self-typing, other people, group comparisons, corrections, reflection, lessons, exercises, directory and chart work, source requests and ordinary questions. These are development examples. Keep a separate unseen sample for a release decision.
 
-Run `bun run check` first. The offline tests render saved examples and check routing, formatting and domain rules without calling a provider. For live checks, configure local Postgres, the directory and catalog, Gemini and optionally the read-only retrieval key as described in the README. Choose a new name for each run.
+Run `bun run check` first. The offline tests render saved examples and check that no wording forces a tool, formatting and domain rules without calling a provider. For live checks, configure local Postgres, the directory and catalog, Gemini and optionally the read-only retrieval key as described in the README. Choose a new name for each run.
 
 ```sh
 bun run eval:run before play play-short contrast self other pair

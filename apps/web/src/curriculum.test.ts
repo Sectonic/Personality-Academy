@@ -74,7 +74,6 @@ test('each chapter suggests a visual, and text-only lessons omit drawing instruc
     expect(lint(examples.join('\n\n'))).toEqual([])
     expect(lessonPrompt(lesson.id, [])).toContain('demonstrate one visual')
     expect(lessonPrompt(lesson.id, [])).not.toContain('undefined')
-    expect(lessonPrompt(lesson.id, [], false)).not.toMatch(/::?\w+\[/)
   }
 })
 
@@ -84,7 +83,7 @@ test('the first lesson explains a concrete choice before a chart and never resta
   expect(opening.indexOf('256 of 512')).toBeGreaterThan(0)
   expect(opening.indexOf('::checklist[blank]')).toBeGreaterThan(opening.indexOf('256 of 512'))
   for (const lesson of lessons) {
-    const resumed = lessonPrompt(lesson.id, [], true, false)
+    const resumed = lessonPrompt(lesson.id, [], false)
     expect(resumed).not.toContain('Suggested opening move')
     expect(resumed).toContain('Continue from the latest message')
   }

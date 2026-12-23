@@ -1,17 +1,18 @@
 import { waitUntil } from '@vercel/functions'
-import type { TypeStatus } from '../contracts'
 import type { Visual } from '../script'
 import { respond } from './agent'
-import { type ChatEvent, type Conversation } from './turn'
-import { beginTurn } from './chats'
+import { type ChatEvent, type Conversation, type Viewer } from './turn'
+import { beginTurn, withDetails } from './chats'
 import { costMeter, settle } from './guards'
 import { db } from './db'
 import { logServerError } from './log'
 
+// `run` names the turn and its row in ai_spend, so the two join one to one.
 // Only the response subscriber belongs to the HTTP connection. The worker keeps
 // reading the model stream until it finishes, the lease expires, or the user presses Stop.
-export async function startRun(visitor: string, run: string, body: Conversation, network: string, reservation: string, saved?: TypeStatus) {
-  const save = await beginTurn(visitor, body.threadId, body.messages.at(-1)!.content, run, body.entry)
+export async function startRun(visitor: string, run: string, body: Conversation, network: string, viewer?: Viewer) {
+  const question = body.messages.at(-1)!
+  const save = await beginTurn(visitor, body.threadId, question.content, run, body.entry, question.attachments)
   const stop = new AbortController()
   const sql = db()
   const visuals: Visual[] = []
@@ -26,7 +27,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
     dirty = false
     try {
       const rows = write
-        ? await sql`update chat_turn set answer=${text},details=${sql.json({steps})},visual=${sql.json(visuals)}
+        ? await sql`update chat_turn set answer=${text},${withDetails({ steps })},visual=${sql.json(visuals)}
             where visitor=${visitor} and run_id=${run} and running_until>now() returning id`
         : await sql`select id from chat_turn where visitor=${visitor} and run_id=${run} and running_until>now()`
       if (!rows.length) stop.abort()
@@ -45,7 +46,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
       const interval = setInterval(checkpoint, 1200)
       const meter = costMeter()
       let complete = false
-      const reader = respond(body, stop.signal, save, { visitor, run, network, meter }, saved).getReader()
+      const reader = respond(body, stop.signal, save, { visitor, run, network, meter }, viewer).getReader()
       const decoder = new TextDecoder()
       async function pump() {
         try {
@@ -70,7 +71,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
           clearInterval(interval)
           reader.releaseLock()
           // Detached clients still pay for work. On accounting failure retain the reservation.
-          await settle(reservation, meter.charge(complete && !stop.signal.aborted))
+          await settle(run, meter.charge(complete && !stop.signal.aborted))
             .catch((error) => logServerError('[chat] reservation retained', error, { route: '/api/chat' }))
         }
       }

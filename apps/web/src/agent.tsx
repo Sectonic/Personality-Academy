@@ -16,7 +16,7 @@ const PANEL = 'surface-panel rounded-3xl p-[18px] md:rounded-[28px] md:p-6'
 // Savior, Animals, last Animal, Social Type. People cannot edit a search. They ask, and the agent changes the filters.
 export function filtersOf(query: Search): string {
   const functions = query.first && query.second ? `${query.first}/${query.second}` : query.first ? `${query.first} first` : query.second ? `${query.second} second` : ''
-  return [query.name && `“${query.name}”`, query.mod, query.coins?.join(' '), query.family, functions, query.savior && `${query.savior} Savior`, query.animals, query.lastAnimal && `(${ANIMALS[query.lastAnimal].name}) last`, query.social && `#${query.social}`].filter(Boolean).join(' ')
+  return [query.name && `“${query.name}”`, query.mod, query.coins?.join(' '), query.family, functions, query.savior && `${query.savior} Savior`, query.animals, query.lastAnimal && `(${ANIMALS[query.lastAnimal].name}) last`, query.social && `· Social Type ${query.social}`].filter(Boolean).join(' ')
 }
 
 const count = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`

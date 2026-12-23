@@ -1,7 +1,8 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { codeOf, possibleOrders, stackOf } from '../ops'
-import type { AgentVisual as Visual, Profile, Search } from '../contracts'
+import { decodeType } from '../decode'
+import type { AgentVisual as Visual, Profile } from '../contracts'
 import { analyticsInput, analyze } from './analytics'
 import { filters, previewPeople } from './people'
 import { rate } from './guards'
@@ -23,7 +24,6 @@ const summary = (p: Profile) => ({ name: p.name, ...(p.type ? details(p.type) : 
 export function visualTools(
   show: (card: Visual, toolCallId: string) => void,
   scope?: { network: string; visitor: string },
-  fixed?: Search,
 ) {
   return {
     analytics: tool({
@@ -59,26 +59,32 @@ export function visualTools(
     }),
     searchPeople: tool({
       description:
-        'Renders a visible OPS Celebrity Archive gallery or single profile card showing each person\'s name, photo, and full OPS type code directly to the user. Never call searchPeople when coaching spoiler-free or keeping someone\'s type hidden. Display a filtered OPS Celebrity Archive gallery or a single matching profile. Use first and second for an ordered function pair. For MBTI shorthand search the corresponding pair (INTJ: first Ni, second Te) and label it as an approximation. Omit unspecified filters. A full 512 lookup uses mod, first, second and animals. Only filter social if the user explicitly requests it.',
-      inputSchema: fixed ? z.object({}) : filters,
-      execute: async (input, { toolCallId }) => {
+        'Find people in the OPS Celebrity Archive and show them as a gallery, or a single profile card. Each card shows the name, photo and full OPS type code directly to the user. Set display to false to look someone up without showing a card, for a text-only request or while coaching someone who is still guessing. Omit filters the user did not ask for. Repeat the filters of an earlier search when the user narrows it. Use first and second for an ordered function pair. For MBTI shorthand search the corresponding pair (INTJ: first Ni, second Te) and label it as an approximation. People who share a type, or type twins, match on the 512 code: pass mod, first, second and animals from it and nothing else. Social Type is not part of that code and most people have none on record, so a social filter hides real matches. Pass social only when the user asks for a Social Type in so many words, never because a saved or quoted code ends in #1–4.',
+      inputSchema: filters.extend({ display: z.boolean().optional().describe('False returns the matches to you with no card.') }),
+      execute: async ({ display, ...query }, { toolCallId }) => {
         if (scope && !(await rate(scope.network, 'people', scope.visitor)).allowed)
           return { error: 'Search limit reached. Do not retry this turn.' }
-        const query = fixed ?? input
         const page = await previewPeople(query)
-        if (!page.total) return { query, total: 0, instruction: 'No matches. Do not silently drop constraints.' }
-        show(
-          page.total === 1
-            ? { kind: 'types', subjects: [{ kind: 'person', person: page.people[0] }] }
-            : { kind: 'results', page },
-          toolCallId,
-        )
+        const { social, ...rest } = query
+        // Say what a Social Type filter leaves out, so a short list is never mistaken for everyone.
+        const unfiltered = social ? { totalWithoutSocialFilter: (await previewPeople(rest)).total } : {}
+        if (!page.total) return { query, total: 0, ...unfiltered, instruction: 'No matches. Do not silently drop constraints.' }
+        if (display !== false)
+          show(
+            // A profile card has no room for filters. A Social Type filter always stays on show.
+            page.total === 1 && !social
+              ? { kind: 'types', subjects: [{ kind: 'person', person: page.people[0] }] }
+              : { kind: 'results', page },
+            toolCallId,
+          )
         return {
           query,
           total: page.total,
+          ...unfiltered,
+          display: display === false ? 'No card. Answer in text.' : 'Card shown',
           preview: page.people.map(summary),
           instruction:
-            'Use total for the count. This is only a preview. To count a subgroup, query it with all filters including mod.',
+            'Use total for the count. This is only a preview. To count a subgroup, query it with all filters including mod. If social was used, say so.',
         }
       },
     }),
@@ -98,7 +104,11 @@ export function visualTools(
         if (new Set(keys).size !== items.length) return { error: 'Choose distinct subjects.' }
         show({ kind: 'types', subjects: items }, toolCallId)
         return items.map((s) =>
-          s.kind === 'person' ? summary(s.person) : s.kind === 'type' ? details(s.type) : { order: s.order },
+          s.kind === 'animals'
+            ? { order: s.order }
+            : s.kind === 'type'
+              ? decodeType(s.type)
+              : { name: s.person.name, ...(s.person.type ? decodeType(s.person.type) : { code: s.person.code }) },
         )
       },
     }),
@@ -139,7 +149,7 @@ export function visualTools(
     }),
     practice: tool({
       description:
-        'Renders an interactive quiz/typing exercise card with hidden answers until the user submits. Create an interactive lesson, quiz or typing exercise tailored to this request. For typing, invent one realistic fictional case with 2–3 distinct observations. Progress from noticing a pattern to testing a competing explanation. For other topics, create relevant examples and options. Prefer short answer choices under 90 characters. Keep observations, questions, explanations and the takeaway under 240 characters each. Keep options equally plausible. Avoid caricatures and absolutes. Use observable actions in clues. Test alternatives instead of revealing the answer through terminology. For advanced practice include mixed evidence, prompted versus unprompted behavior and tests that could disprove a hypothesis. Do not infer a complete type from a single anecdote.',
+        'Renders an interactive quiz/typing exercise card with hidden answers until the user submits. Call it only when the user asks for a quiz, test or exercise, or accepts your offer of one. Never use it to type the user or someone they know, and never after they object to quizzes or set options. Create an interactive lesson, quiz or typing exercise tailored to this request. For typing, invent one realistic fictional case with 2–3 distinct observations. Progress from noticing a pattern to testing a competing explanation. For other topics, create relevant examples and options. Prefer short answer choices under 90 characters. Keep observations, questions, explanations and the takeaway under 240 characters each. Keep options equally plausible. Avoid caricatures and absolutes. Use observable actions in clues. Test alternatives instead of revealing the answer through terminology. For advanced practice include mixed evidence, prompted versus unprompted behavior and tests that could disprove a hypothesis. Do not infer a complete type from a single anecdote.',
       inputSchema: practiceSchema,
       execute: async (input, { toolCallId }) => {
         const exercise = exerciseFrom(input)

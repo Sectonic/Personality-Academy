@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@ui-sdk/react/button'
 
+import type { Attachment } from './attachments'
 import { Composer } from './composer'
 import type { SpectrumRow } from './contracts'
 import { Spectra, TypeCard, TypingExercise } from './diagrams'
@@ -85,8 +86,8 @@ export function Landing({ spectrumRows }: { spectrumRows: readonly SpectrumRow[]
   const nav = useLandingNav()
   const closing = useReveal()
   // The question goes to the chat store in memory. It never touches the URL, history or storage.
-  const ask = (text: string) => {
-    if (!chat.ask(text)) return false
+  const ask = (text: string, files?: readonly Attachment[]) => {
+    if (!chat.ask(text, files)) return false
     void navigate({ to: '/app/$threadId', params: { threadId: chat.getState().activeId! } })
     return true
   }

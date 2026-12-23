@@ -1,8 +1,10 @@
+import { isLoaded, missingFiles } from './attachments'
+import { historyMax, messageMax } from './limits'
 import type { ChatEvent, Conversation } from './server/turn'
 import type { Subject, Usage } from './contracts'
 import { codeOf } from './ops'
 import type { Visual } from './script'
-import type { BotMessage, Thread } from './threads'
+import type { BotMessage, Thread, UserMessage } from './threads'
 
 export async function readUsage(): Promise<Usage> {
   const response = await fetch('/api/usage', { cache: 'no-store' })
@@ -40,26 +42,50 @@ function displayed(v?: Visual) {
   }
 }
 
+// An older message, cut to what is worth paying to send again.
+const CUT = '\n[The rest of this message was cut.]'
+const shorten = (text: string, note: string) => (text.length + note.length > historyMax ? text.slice(0, historyMax - CUT.length - note.length) + CUT : text) + note
+
 // Messages can arrive before a queued reply starts. Pair by turn rather than
 // treating the visual order of queued bubbles as the model's conversation.
 export function history(thread: Thread): Conversation {
-  const questions = thread.messages.filter((m) => m.role === 'user' && !m.queued)
+  const questions = thread.messages.filter((m): m is UserMessage => m.role === 'user' && !m.queued)
   const replies = thread.messages.filter((m) => m.role === 'bot')
   const messages: Conversation['messages'] = []
+  const asked = new Map<Conversation['messages'][number], UserMessage>()
+  const ask = (q: UserMessage) => {
+    const message = { role: 'user' as const, content: q.text }
+    asked.set(message, q)
+    messages.push(message)
+  }
   questions.forEach((q, i) => {
     const reply = replies[i]
     if (reply && reply.status !== 'done') {
       // A failed generation has no assistant content, but "try again" still needs the request.
       if (reply.status === 'error') {
-        messages.push({ role: 'user', content: q.text }, { role: 'assistant', content: 'The previous request failed before I could answer.' })
+        ask(q)
+        messages.push({ role: 'assistant', content: 'The previous request failed before I could answer.' })
       }
       return
     }
-    messages.push({ role: 'user', content: q.text })
+    ask(q)
     if (!reply) return
     const context = reply.visuals?.length ? reply.visuals.map(displayed) : displayed(reply.visual)
     const content = reply.text.slice(0, 3200) + (context ? '\nDisplayed: ' + JSON.stringify(context) : '')
-    if (content.trim()) messages.push({ role: 'assistant', content: content.slice(0, 5000) })
+    if (content.trim()) messages.push({ role: 'assistant', content: content.slice(0, historyMax) })
+  })
+  const recent = messages.slice(-15)
+  // Files go once: with this question, or for a follow-up with the last question that had any. Every
+  // other message only names its files, so a chat full of pictures never sends them all again.
+  const carrier = [...recent].reverse().find((message) => asked.get(message)?.attachments?.some(isLoaded))
+  recent.forEach((message) => {
+    const files = asked.get(message)?.attachments ?? []
+    const loaded = message === carrier ? files.filter(isLoaded) : []
+    const missing = files.filter((file) => !loaded.some((sent) => sent === file))
+    const note = missing.length ? missingFiles(missing) : ''
+    if (message !== recent.at(-1)) message.content = shorten(message.content, note)
+    else if (message.content.length + note.length <= messageMax) message.content += note
+    if (loaded.length) message.attachments = loaded.map(({ name, mediaType, data }) => ({ name, mediaType, data }))
   })
   const entry = thread.entry
   const context = entry?.kind === 'lesson'
@@ -68,7 +94,7 @@ export function history(thread: Thread): Conversation {
   // Retry appends a new turn. A failed welcome still needs the lesson opening.
   const retryOpening = entry?.kind === 'lesson' && !thread.before && questions.length > 1 &&
     questions.every(q => q.text === questions[0].text) && replies.every(r => r.status === 'error' || r.status === 'stopped')
-  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1 || retryOpening, messages: messages.slice(-15) }
+  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1 || retryOpening, messages: recent }
 }
 
 export async function streamReply(
@@ -118,7 +144,9 @@ export async function streamReply(
   }
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => null)
-    patch({ status: 'error', text: data?.error || 'Couldn’t start this reply. Try again.' })
+    // The host can turn a large request away before it reaches the app, with no words of its own.
+    const fallback = res.status === 413 ? 'That’s too much to send at once. Remove a file or shorten your message.' : 'Couldn’t start this reply. Try again.'
+    patch({ status: 'error', text: data?.error || fallback })
     return
   }
   update({ ...current, used: Number(res.headers.get('X-PA-Used')), limit: Number(res.headers.get('X-PA-Limit')) || current.limit, resetAt: res.headers.get('X-PA-Reset') || current.resetAt })
