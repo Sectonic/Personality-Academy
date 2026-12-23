@@ -136,7 +136,7 @@ test('an offer becomes one button for its owner, and its marker is never shown',
 })
 
 test('the pill follows who is here and what they saved, and waits until both are known', () => {
-  const nothing = { saved: null, status: 'loading', failed: false } as const
+  const nothing = { saved: null, kept: null, status: 'loading', failed: false } as const
   const member = { accounts: true, email: 'someone@example.com' }
   const saved = { type: mine, use: false }
   expect(pillState(null, nothing)).toBe('waiting')
@@ -149,6 +149,9 @@ test('the pill follows who is here and what they saved, and waits until both are
   expect(pillState(member, { ...nothing, saved, status: 'ready' })).toBe('off')
   expect(pillState(member, { ...nothing, saved, status: 'unavailable' })).toBe('off')
   expect(pillState(member, { ...nothing, saved: { type: mine, use: true }, status: 'ready' })).toBe('on')
+  // A chat that keeps a removed type still has its switch. Everywhere else there is nothing to switch.
+  expect(pillState(member, { ...nothing, kept: { type: mine, use: true }, status: 'ready' })).toBe('on')
+  expect(pillState(member, { ...nothing, kept: saved, status: 'ready' })).toBe('off')
   // Without accounts there is nowhere to sign in.
   expect(pillState({}, nothing)).toBeNull()
 })

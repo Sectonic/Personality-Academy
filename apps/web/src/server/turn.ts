@@ -3,13 +3,14 @@ import { z } from 'zod'
 import { byteLength, matchesType, maxBytes, maxFiles, mediaTypes } from '../attachments'
 import { entryContext } from '../entry'
 import { chipsOf, chosenIn, labelOf, toolQueryOf } from '../search-filter'
-import type { AgentVisual as Visual, DiscordStanding, TypeStatus, Usage } from '../contracts'
+import type { AgentVisual as Visual, DiscordStanding, SavedTypes, TypeStatus, Usage } from '../contracts'
 import { lessonPrompt } from '../curriculum'
 import { accountMarker, discordMarker, typeMarker } from '../inline'
 import { coveredFor } from '../lessons'
 import { historyMax, messageMax } from '../limits'
 import { codeOf } from '../ops'
 import { instructions as baseInstructions, productFacts, visualInstructions } from './guidance'
+import type { AgentTypeEdit } from './saved-type'
 import type { recallOps } from './supermemory'
 
 // Why a request was turned away, each said in its own words.
@@ -79,6 +80,8 @@ export type ChatEvent =
   | { covered: number[] }
   | { notice: string }
   | { title: string }
+  // The assistant changed the saved type. The page reads it again.
+  | { savedType: 'changed' }
   | { text: string }
   | { visual: Visual }
   | { error: string }
@@ -140,8 +143,14 @@ export function modelMessages(messages: Conversation['messages'], entry?: Conver
   })
 }
 
-// Who is asking, as far as a reply needs to know. Every part is looked up by the server.
-export type Viewer = { saved?: TypeStatus; discord?: DiscordStanding; usage?: Pick<Usage, 'used' | 'limit'> }
+// Who is asking, as far as a reply needs to know. Every part is looked up by the server. `editType` is
+// there only for someone signed in, and changes their saved type from this chat.
+export type Viewer = {
+  saved?: TypeStatus
+  discord?: DiscordStanding
+  usage?: Pick<Usage, 'used' | 'limit'>
+  editType?: (change: AgentTypeEdit) => Promise<SavedTypes>
+}
 
 // What is settled before the model starts. It holds only facts about the request. What the person
 // means, and which tools that calls for, is the model's to read.
@@ -164,6 +173,13 @@ type Plan = ReturnType<typeof planTurn>
 const offer = (marker: string, label: string) =>
   `write ${marker} alone on the last line. The app draws it as a button labeled “${label}”. Introduce it in a few words and never describe the marker.`
 
+const sinceNote = (since?: 'changed' | 'removed') =>
+  since === 'changed'
+    ? ' They have since saved a different type to their account. It starts with their next chat and does not apply here.'
+    : since === 'removed'
+      ? ' They have since removed the saved type from their account. That starts with their next chat, and this chat keeps the type.'
+      : ''
+
 // What the assistant may say about the person's account, and the buttons that would work for them.
 // It learns the type itself only while its switch is on.
 function viewerNote({ savedType, viewer: { saved, discord, usage } }: Plan) {
@@ -175,21 +191,21 @@ function viewerNote({ savedType, viewer: { saved, discord, usage } }: Plan) {
       break
     case 'guest':
       lines.push(
-        'They are not signed in, so nothing is saved for them. When they ask about more messages, keeping their chats, saving a type or getting an account, answer first, then ' +
+        'They are not signed in, so nothing is saved for them. You cannot save, set, change or delete a type for them. When they ask for any of that, say nothing was saved and that they need a free account first, and always end with the button below. When they ask about more messages, keeping their chats or getting an account, answer first, then end with it too. To show the button, ' +
           offer(accountMarker, 'Create free account') +
           ' Connecting Discord also needs an account first.',
       )
       break
     case 'unsaved':
       lines.push(
-        'They are signed in and have NOT saved a type. If they tell you their own type, ask about it or ask you to remember it, answer first, then offer to save it: ' +
+        'They are signed in and have NOT saved a type. When they ask you to save, set or remember their own type and give its complete code, call setSavedType. When they only mention their type or ask about it, or want to save one without a complete code, answer first, then offer the picker: ' +
           offer(typeMarker, 'Put in your type') +
           ' If they do not know their type yet, help them explore it instead.',
       )
       break
     case 'off':
       lines.push(
-        'They are signed in and saved a type, but its switch is OFF, so you do not know what it is. If they ask about their own type, say it is turned off and that they can turn on “My type” by the message box. Do not guess it. If an earlier reply used it, do not carry it forward.',
+        'They are signed in and saved a type, but its switch is OFF, so you do not know what it is. If they ask about their own type, say it is turned off and that they can turn on “My type” by the message box. Do not guess it. If an earlier reply used it, do not carry it forward.' + sinceNote(saved.since),
       )
       break
     case 'on':
@@ -197,9 +213,15 @@ function viewerNote({ savedType, viewer: { saved, discord, usage } }: Plan) {
         'They are signed in, saved a type and its switch is ON. Their type is ' +
           codeOf(savedType!) +
           (savedType!.social ? `, with Social Type ${savedType!.social} noted separately` : '') +
-          '. It is self-reported and unverified. “My type” means this type unless they state another one in the conversation, which takes precedence. Use it when they ask about themselves or when relating an OPS idea to their type makes it clearer. Otherwise answer as if you did not have it. Never assume it describes anyone else or use it as evidence about another person. Leave it out entirely while they practice typing, guess someone’s type, take a quiz or ask not to be typed. Do not repeat the full code unless it helps the answer. The Social Type is not a search filter unless they ask for one.',
+          '. It is self-reported and unverified. “My type” means this type unless they state another one in the conversation, which takes precedence. Use it when they ask about themselves or when relating an OPS idea to their type makes it clearer. Otherwise answer as if you did not have it. Never assume it describes anyone else or use it as evidence about another person. Leave it out entirely while they practice typing, guess someone’s type, take a quiz or ask not to be typed. Do not repeat the full code unless it helps the answer. The Social Type is not a search filter unless they ask for one.' + sinceNote(saved.since),
       )
   }
+  if (saved?.status === 'on' || saved?.status === 'off')
+    lines.push(
+      'When they ask you to change or delete their saved type, call setSavedType or clearSavedType. This chat keeps the type it started with, so the change starts with their next chat. Do not promise it here. Stating a type while asking to save it does not change which type this chat uses.',
+    )
+  if (saved && saved.status !== 'guest')
+    lines.push('You cannot turn “My type” on or off. If they ask, say only they can, with the switch by the message box, and never save or delete a type in its place.')
   if (saved && saved.status !== 'guest')
     lines.push(
       discord === 'unlinked'

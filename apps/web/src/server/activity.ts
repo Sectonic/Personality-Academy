@@ -9,6 +9,8 @@ const actions = new Map([
   ['searchKnowledge', 'Searching OPS material'],
   ['searchConversation', 'Looking back through this chat'],
   ['web_search', 'Searching the web'],
+  ['setSavedType', 'Checking your saved type'],
+  ['clearSavedType', 'Checking your saved type'],
   ['lookupPortrait', 'Finding a portrait'],
 ])
 export function toolActivity(name: string) {

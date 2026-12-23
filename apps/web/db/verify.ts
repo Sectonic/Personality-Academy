@@ -370,23 +370,64 @@ try {
   const last = (await manageShares(id, publish)).links[0].id
   await editThread(id, { action:'remove', id:threadId })
   assert.equal(await snapshot(last), null)
-  const setType = (change: unknown, owner = id) => editSavedType(owner, savedTypeEdit.parse(change))
-  assert.equal(await readSavedType(id), null)
+  const setType = async (change: unknown, owner = id) => (await editSavedType(owner, savedTypeEdit.parse(change))).saved
+  const newChat = async (owner = id) => {
+    const thread = randomUUID()
+    await (await beginTurn(owner, thread, 'Hello'))({ text: 'Hi.', status: 'done' })
+    return thread
+  }
+  assert.deepEqual(await readSavedType(id), { saved: null, kept: null })
   assert.equal(await setType({ action: 'use', use: true }), null)
   const savedType = await setType({ action: 'save', code: 'mf ti/ne cp/s(b) #3' })
   assert.ok(savedType?.use)
   assert.equal(fullCode(savedType.type), 'MF Ti/Ne CP/S(B) #3')
   const email = 'someone@example.test'
-  assert.deepEqual(await typeForChat({ id, email }), { status: 'on', type: savedType.type })
-  assert.deepEqual(await typeForChat({ id: secondId, email }), { status: 'unsaved' })
-  assert.notEqual((await typeForChat({ id }))?.status, 'on')
+  const chatting = await newChat()
+  assert.deepEqual(await typeForChat({ id, email }, chatting), { status: 'on', type: savedType.type })
+  // Another account cannot reach this chat or its type.
+  assert.deepEqual(await typeForChat({ id: secondId, email }, chatting), { status: 'unsaved' })
+  assert.deepEqual(await readSavedType(secondId, chatting), { saved: null, kept: null })
+  assert.notEqual((await typeForChat({ id }, chatting))?.status, 'on')
   await setType({ action: 'use', use: false })
   // Off, the server says that and nothing about which type it is.
-  assert.deepEqual(await typeForChat({ id, email }), { status: 'off' })
+  assert.deepEqual(await typeForChat({ id, email }, chatting), { status: 'off' })
   // Correcting the type leaves the switch where it was.
   assert.deepEqual(await setType({ action: 'save', code: 'FF Ti/Se CS/P(B)' }), { type: { mod: 'FF', saviors: ['Ti', 'Se'], order: 'CSPB', social: null }, use: false })
   assert.equal(await setType({ action: 'clear' }), null)
   assert.equal((await setType({ action: 'save', code: 'FF Ti/Se CS/P(B)' }))?.use, true)
+  await setType({ action: 'clear' })
+  // A chat keeps the first saved type it meets. Changing or removing that starts with the next chat.
+  const inChat = (thread: string, change: unknown) => editSavedType(id, savedTypeEdit.parse(change), thread)
+  const told = async (thread: string) => {
+    const known = await typeForChat({ id, email }, thread)
+    return [known?.status, known?.status === 'on' ? fullCode(known.type) : null, known && 'since' in known ? known.since : undefined]
+  }
+  const original = 'MF Ti/Ne CP/S(B) #3', corrected = 'FF Ti/Se CS/P(B)'
+  const chat = await newChat()
+  assert.deepEqual(await told(chat), ['unsaved', null, undefined])
+  const added = await inChat(chat, { action: 'save', code: original })
+  assert.deepEqual([added.saved?.use, added.kept?.use, fullCode(added.kept!.type)], [true, true, original])
+  assert.deepEqual(await told(chat), ['on', original, undefined])
+  const changed = await inChat(chat, { action: 'save', code: corrected })
+  assert.deepEqual([fullCode(changed.saved!.type), fullCode(changed.kept!.type)], [corrected, original])
+  assert.deepEqual(await told(chat), ['on', original, 'changed'])
+  const nextChat = await newChat()
+  assert.deepEqual(await told(nextChat), ['on', corrected, undefined])
+  const removed = await inChat(chat, { action: 'clear' })
+  assert.deepEqual([removed.saved, fullCode(removed.kept!.type), removed.kept!.use], [null, original, true])
+  assert.deepEqual(await told(chat), ['on', original, 'removed'])
+  assert.deepEqual(await told(nextChat), ['on', corrected, 'removed'])
+  assert.deepEqual(await told(await newChat()), ['unsaved', null, undefined])
+  // Nothing on the account holds the switch now. It still works in the chats that keep a type, and
+  // saving again from one of them does not turn it back on.
+  await inChat(chat, { action: 'use', use: false })
+  assert.deepEqual([await told(chat), await told(nextChat)], [['off', null, 'removed'], ['off', null, 'removed']])
+  assert.equal((await inChat(chat, { action: 'save', code: corrected })).saved?.use, false)
+  assert.deepEqual(await told(chat), ['off', null, 'changed'])
+  // A change made in Settings, away from any chat, leaves started chats alone too.
+  await setType({ action: 'use', use: true })
+  await setType({ action: 'clear' })
+  assert.deepEqual(await told(chat), ['on', original, 'removed'])
   // A share says that its replies used the saved type, and carries nothing else about it.
   const personalThread = randomUUID()
   const publishPersonal = { threadId: personalThread, action: 'create' } as const

@@ -70,6 +70,14 @@ try {
   await a.call('type', { action: 'save', code: 'MF Ti/Te CP/S(B)' }, 400)
   assert.equal((await a.call('type', { action: 'save', code: 'MF Ti/Ne CP/S(B) #3' })).saved.use, true)
   assert.equal((await a.call('type', { action: 'use', use: false })).saved.use, false)
+  // Removing the type leaves it in the chat that started with it, and nowhere else.
+  await a.call('type', { action: 'use', use: true })
+  await a.call('type?thread=' + thread, { action: 'clear' })
+  const { saved: gone, kept } = await a.call('type?thread=' + thread)
+  assert.deepEqual([gone, kept.type.order, kept.type.social, kept.use], [null, 'CPSB', 3, true])
+  assert.deepEqual(await a.call('type?thread=' + randomUUID()), { saved: null, kept: null })
+  await a.call('type', { action: 'save', code: 'MF Ti/Ne CP/S(B) #3' })
+  await a.call('type', { action: 'use', use: false })
   await old.call('type', undefined, 401)
   await b.call('usage')
   const second = b.jar.get('pa_visitor')!

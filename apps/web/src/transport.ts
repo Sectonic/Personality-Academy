@@ -105,6 +105,7 @@ export async function streamReply(
   patch: (next: Partial<BotMessage>) => void,
   setTitle: (title: string) => void,
   run: string,
+  typeChanged: () => void,
 ) {
   const submit = () => fetch('/api/chat', {
     method: 'POST',
@@ -183,6 +184,7 @@ export async function streamReply(
       if ('steps' in event) next.steps = event.steps
       if ('covered' in event) next.covered = event.covered
       if ('notice' in event) next.notice = event.notice
+      if ('savedType' in event) typeChanged()
       if ('title' in event && !signal.aborted) setTitle(event.title)
       if ('visual' in event) {
         visuals.push(event.visual)
