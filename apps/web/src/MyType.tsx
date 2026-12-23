@@ -16,10 +16,11 @@ import { Icon, MODAL, SheetHandle, button, field, sheetNow } from './ui'
 // choice for the whole account. Nothing at all without a saved type.
 export function TypePill() {
   const { saved } = useSavedType()
+  const [pill, setPill] = useState<HTMLDivElement | null>(null)
   if (!saved) return null
   const on = saved.use
   return (
-    <div className={`inline-flex h-[34px] items-center rounded-full text-[13px]/5 font-semibold inset-ring transition-[background-color,color,box-shadow] duration-150 ${on ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'text-haze inset-ring-sky/14 hover:text-mist'}`}>
+    <div ref={setPill} className={`inline-flex h-[34px] items-center rounded-full text-[13px]/5 font-semibold inset-ring transition-[background-color,color,box-shadow] duration-150 ${on ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'text-haze inset-ring-sky/14 hover:text-mist'}`}>
       {/* The switch's own hit area covers its words too, 44 tall. */}
       <label className="relative flex h-full cursor-pointer items-center gap-2 pl-2 whitespace-nowrap select-none">
         <Switch
@@ -36,7 +37,8 @@ export function TypePill() {
         <PopoverTrigger aria-label="What My type does" className="relative grid h-full w-9 place-items-center rounded-full text-mist transition-colors duration-150 after:absolute after:-inset-y-[5px] after:right-0 after:left-0 hover:text-ice data-open:text-ice">
           <Icon name="help" className="size-4" />
         </PopoverTrigger>
-        <PopoverContent side="top" sideOffset={10} className="z-50 w-[250px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_24px_60px_rgb(0_0_0/0.55)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+        {/* Level with the pill's left edge. Its shadow falls upwards, so the switch below keeps its colour. */}
+        <PopoverContent anchor={pill} side="top" align="start" sideOffset={10} className="z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
           <PopoverTitle className="text-sm/5 font-semibold text-ice">{on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
           <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">
             {on ? 'New replies in every chat can use it, except in typing practice.' : 'New replies in every chat ignore it until you turn this on.'}
@@ -99,7 +101,7 @@ export function TypeOffer({ onOpen }: { onOpen: () => void }) {
 }
 
 // Wide enough on a desktop for the coins to stand in two columns, so all of it shows at once.
-export const PICKER = `${MODAL} card:!w-[min(680px,calc(100%-40px))] card:max-h-[calc(100dvh-40px)] card:overflow-y-auto sheet:!gap-2.5`
+export const PICKER = `${MODAL} card:!w-[min(680px,calc(100%-40px))] card:max-h-[calc(100dvh-40px)] card:overflow-y-auto scroll-pb-24 [--foot:26px] sheet:!gap-2.5 sheet:[--foot:max(26px,env(safe-area-inset-bottom))]`
 
 // The picker on its own, for the button in a reply.
 export function TypeDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
@@ -134,6 +136,21 @@ export function TypeEditor({ onDone }: { onDone: (saved: boolean) => void }) {
   // Start at the title, which names the dialog. No field is lit and no keyboard comes up.
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus(), [])
+  // Whether the dialog has more below the buttons at its foot.
+  const foot = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const box = foot.current?.closest('dialog, [role="dialog"]')
+    if (!box) return
+    const look = () => setMore(box.scrollHeight - box.scrollTop - box.clientHeight > 12)
+    const sized = new ResizeObserver(look)
+    sized.observe(box)
+    box.addEventListener('scroll', look, { passive: true })
+    return () => {
+      sized.disconnect()
+      box.removeEventListener('scroll', look)
+    }
+  }, [])
 
   const matches = matchesOf(selection)
   const readable = !text || !!readDraft(text)
@@ -166,7 +183,7 @@ export function TypeEditor({ onDone }: { onDone: (saved: boolean) => void }) {
         </DialogClose>
       </div>
       <label className="grid gap-1.5">
-        <span className="type-small text-mist">Type code</span>
+        <span className="type-small !leading-5 text-mist">Type code</span>
         <input
           value={text}
           placeholder="MF Ti/Ne CP/S(B) #3"
@@ -187,8 +204,8 @@ export function TypeEditor({ onDone }: { onDone: (saved: boolean) => void }) {
         />
       </label>
       <CoinList selection={selection} onChange={(next) => flip(next, social)} className="grid gap-px @[560px]:grid-flow-col @[560px]:grid-cols-2 @[560px]:grid-rows-5 @[560px]:gap-x-4 @[560px]:gap-y-1.5" />
-      <div role="group" aria-label="Social Type" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 @[560px]:grid-cols-2">
-        <span aria-hidden="true" className="type-small text-mist @[560px]:order-first">Social Type</span>
+      <div role="group" aria-label="Social Type" className="grid gap-1.5">
+        <span aria-hidden="true" className="type-small !leading-5 text-mist">Social Type</span>
         <div className="grid grid-cols-4 gap-1.5">
           {LEVELS.map((level) => (
             <button
@@ -205,8 +222,12 @@ export function TypeEditor({ onDone }: { onDone: (saved: boolean) => void }) {
         </div>
       </div>
       {tried && failed && failure}
-      {/* Always in view, however short the screen. */}
-      <div className="sticky -bottom-[26px] -mx-[26px] -mb-[26px] flex items-center justify-between gap-3 border-t border-sky/15 bg-raised px-[26px] py-3">
+      {/* Always in view, however short the screen. It covers the dialog's foot, so it carries the dialog's
+          line on round it. Whole-pixel heights above keep the two lines one. While there is more to scroll to, what goes under it fades out. */}
+      <div
+        ref={foot}
+        className={`sticky -bottom-(--foot) -mx-[26px] -mb-(--foot) flex items-center justify-between gap-3 bg-raised px-[26px] pt-3 pb-[max(12px,env(safe-area-inset-bottom))] inset-ring inset-ring-sky/30 before:pointer-events-none before:absolute before:inset-x-px before:bottom-full before:h-10 before:bg-linear-to-t before:from-raised before:to-transparent before:transition-opacity before:duration-150 group-data-[presentation=dialog]/dialog:rounded-b-[28px] ${more ? '' : 'before:opacity-0'}`}
+      >
         <p role="status" className="min-w-0 text-sm/5 text-mist">
           {impossible && 'That code isn’t a possible type.'}
         </p>
