@@ -6,8 +6,9 @@ import { Input, InputClear, InputGroup } from '@ui-sdk/react/input'
 import { CoinSwitch } from './ChartWorkspace'
 import { COINS, settled } from './coins'
 import type { Coin } from './coins'
+import { SocialMark } from './diagrams'
 import { ANIMALS } from './ops'
-import { NAME_MAX, SOCIAL, STACK, chosenIn, labelOf, typesOf } from './search-filter'
+import { NAME_MAX, SOCIAL, STACK, chipsOf, chosenIn, typesOf } from './search-filter'
 import type { Filter, FilterId } from './search-filter'
 import { Icon, Smooth } from './ui'
 
@@ -69,41 +70,42 @@ type PickProps<T extends string | number> = {
   value?: T
   implied?: T
   open?: (option: T) => boolean
-  show?: (option: T) => string
+  // A picture keeps its own colours, so choosing it lights a ring instead of a white pill.
+  picture?: boolean
+  show: (option: T) => ReactNode
   name: (option: T) => string
   onChange: (value?: T) => void
 }
 // One choice of four, in the track the coin switches use. Pressing the chosen one again clears it.
-function Pick<T extends string | number>({ label, options, value, implied, open = () => true, show = String, name, onChange }: PickProps<T>) {
+function Pick<T extends string | number>({ label, options, value, implied, open = () => true, picture, show, name, onChange }: PickProps<T>) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center">
-      <span aria-hidden="true" className="pl-5 text-sm/5 font-semibold text-mist">{label}</span>
-      <div className="grid grid-cols-4 rounded-full bg-abyss/30 p-0.5">
-        {options.map((option) => {
-          const possible = open(option)
-          const note = !possible ? 'Not possible with the other filters' : implied === option ? 'Follows from the other filters' : undefined
-          return (
-            <Button
-              key={option}
-              aria-label={name(option)}
-              aria-pressed={value === option}
-              title={note ?? name(option)}
-              disabled={!possible}
-              onClick={() => onChange(value === option ? undefined : option)}
-              className={`h-11 rounded-full text-sm/5 font-semibold tabular-nums transition-colors duration-150 disabled:cursor-not-allowed ${value === option ? 'bg-ice text-abyss' : !possible ? 'text-haze/35' : implied === option ? 'bg-sky/20 text-ice' : 'text-mist hover:text-ice'}`}
-            >
-              {show(option)}
-            </Button>
-          )
-        })}
-      </div>
+    <div role="group" aria-label={label} className="grid grid-cols-4 rounded-full bg-abyss/30 p-0.5">
+      {options.map((option) => {
+        const possible = open(option)
+        const on = value === option
+        const note = !possible ? 'Not possible with the other filters' : implied === option ? 'Follows from the other filters' : undefined
+        const state = on ? (picture ? 'bg-sky/20 inset-ring-2 inset-ring-ice' : 'bg-ice text-abyss') : !possible ? 'text-haze/35' : implied === option ? 'bg-sky/20 text-ice' : picture ? 'hover:bg-sky/12' : 'text-mist hover:text-ice'
+        return (
+          <Button
+            key={option}
+            aria-label={name(option)}
+            aria-pressed={on}
+            title={note ?? name(option)}
+            disabled={!possible}
+            onClick={() => onChange(on ? undefined : option)}
+            className={`grid h-11 min-w-0 place-items-center rounded-full text-sm/5 font-semibold transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed @max-[320px]:text-[13px] ${state}`}
+          >
+            {show(option)}
+          </Button>
+        )
+      })}
     </div>
   )
 }
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section aria-label={title} className="grid gap-1">
-    <h3 className="type-small pl-5 text-haze">{title}</h3>
+  <section aria-label={title} className="grid content-start gap-1.5">
+    <h3 className="type-small pl-5 text-haze @max-[320px]:pl-4">{title}</h3>
     {children}
   </section>
 )
@@ -132,8 +134,9 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
   const set = (key: keyof Filter, value?: Filter[keyof Filter]) =>
     onChange((latest) => ({ ...latest, [key]: value }))
   const fits = (key: FilterId, value: string) => typesOf({ ...filter, [key]: value }).length > 0
-  const drop = (key: FilterId) => {
-    set(key)
+  const chips = open ? [] : chipsOf(filter)
+  const drop = (ids: FilterId[]) => {
+    onChange((latest) => ({ ...latest, ...Object.fromEntries(ids.map((id) => [id, undefined])) }))
     toggle.current?.focus()
   }
 
@@ -150,12 +153,12 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
     ))
   const animal = (key: 'first' | 'last', at: 0 | 3) => (
     <Pick
-      label={key === 'first' ? 'First' : 'Last'}
+      label={`${key === 'first' ? 'First' : 'Last'} Animal`}
       options={STACK}
       value={filter[key]}
       implied={filter[key] || matches.some((t) => t.order[at] !== matches[0].order[at]) ? undefined : matches[0]?.order[at] as (typeof STACK)[number] | undefined}
       open={(option) => fits(key, option)}
-      show={(option) => (key === 'last' ? `(${option})` : option)}
+      show={(option) => ANIMALS[option].name}
       name={(option) => `${ANIMALS[option].name} ${key}`}
       onChange={(value) => set(key, value)}
     />
@@ -180,21 +183,18 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
       </div>
       <Smooth>
         <div className="grid grid-cols-1 gap-3">
-          <div id={id} hidden={!open} className="surface-panel animate-word rounded-[26px] p-3 @[560px]:p-4">
-            <div className="grid grid-cols-1 gap-x-6 gap-y-4 @[560px]:grid-cols-2">
-              <div className="grid content-start gap-4">
-                <Group title="Needs">{coins('Needs')}</Group>
-                <Group title="Letters">{coins('Letters')}</Group>
-                <Group title="Modality">{coins('Modality')}</Group>
-              </div>
-              <div className="grid content-start gap-4">
-                <Group title="Animals">
-                  {animal('first', 0)}
-                  {animal('last', 3)}
-                  {coins('Animals')}
-                </Group>
+          <div id={id} hidden={!open} className="surface-panel animate-word rounded-[26px] p-3 pb-4 @[560px]:p-5">
+            {/* Each pair of groups has the same number of rows, so headings and tracks line up across. */}
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 @[560px]:grid-cols-2">
+              <Group title="Needs">{coins('Needs')}</Group>
+              <Group title="Animals">{coins('Animals')}</Group>
+              <Group title="First Animal">{animal('first', 0)}</Group>
+              <Group title="Last Animal">{animal('last', 3)}</Group>
+              <Group title="Letters">{coins('Letters')}</Group>
+              <Group title="Modality">{coins('Modality')}</Group>
+              <div className="@[560px]:col-span-2">
                 <Group title="Social Type">
-                  <Pick label="Level" options={SOCIAL} value={filter.social} name={(level) => `Social Type ${level}`} onChange={(value) => set('social', value)} />
+                  <Pick label="Social Type" options={SOCIAL} value={filter.social} picture show={(level) => <SocialMark level={level} />} name={(level) => `Social Type ${level}`} onChange={(value) => set('social', value)} />
                 </Group>
               </div>
             </div>
@@ -202,18 +202,17 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
           {(chosen.length > 0 || filter.name) && (
             <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
               <p className="pr-1 text-sm/5 font-semibold text-ice tabular-nums">{total === undefined ? ' ' : `${total.toLocaleString('en')} ${total === 1 ? 'person' : 'people'}`}</p>
-              {!open &&
-                chosen.map((key) => (
-                  <Button
-                    key={key}
-                    aria-label={`Remove ${labelOf(key, filter)}`}
-                    onClick={() => drop(key)}
-                    className="relative inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sky/18 pr-2.5 pl-3 text-[13px]/5 font-semibold whitespace-nowrap text-ice inset-ring inset-ring-sky/40 transition-colors duration-150 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/25"
-                  >
-                    {labelOf(key, filter)}
-                    <Icon name="close" className="size-3.5 text-mist" />
-                  </Button>
-                ))}
+            {chips.map(({ label, code, ids }) => (
+                <Button
+                  key={label}
+                  aria-label={`Remove ${label}`}
+                  onClick={() => drop(ids)}
+                  className="relative inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sky/18 pr-2.5 pl-3 text-[13px]/5 font-semibold whitespace-nowrap text-ice inset-ring inset-ring-sky/40 transition-colors duration-150 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/25"
+                >
+                  {ids[0] === 'social' ? <SocialMark level={filter.social!} size="sm" /> : <span className={code ? 'font-mono font-medium tracking-[-0.02em]' : ''}>{label}</span>}
+                  <Icon name="close" className="size-3.5 text-mist" />
+                </Button>
+              ))}
               <Button onClick={onClear} className="ml-auto min-h-11 rounded-full px-3 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:text-ice">
                 Clear all
               </Button>

@@ -122,7 +122,12 @@ export function SearchWorkspace({ onContext }: { onContext: (entry: EntryContext
     }
   }, [body, page, attempt])
 
-  useEffect(() => onContext({ kind: 'search', page: shown?.page ?? page, people: (people ?? []).map((p) => p.name) }), [page, shown, people, onContext])
+  // The filters are the ones switched on now. People and a count go with them only once they are the answer to them.
+  useEffect(() => {
+    const { page: at = 1, ...on } = place
+    const answer = shown?.body === body ? shown : undefined
+    onContext({ kind: 'search', page: at, people: answer?.people.map((p) => p.name) ?? [], total: answer?.total, ...(Object.keys(on).length && { filter: on }) })
+  }, [place, body, shown, onContext])
 
   return (
     <section ref={section} aria-label="People on record" className="@container mx-auto grid max-w-[720px] grid-cols-1 gap-3">

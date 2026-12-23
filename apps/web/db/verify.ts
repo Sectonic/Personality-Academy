@@ -296,6 +296,11 @@ try {
   assert.equal(await pivotSave({ text:'Answer', title:'Social Types', status:'done' }), undefined)
   const [custom] = await sql`select title from chat_thread where visitor=${id} and id=${titleThread}`
   assert.equal(custom.title, 'My own title')
+  const searchThread = randomUUID()
+  const searched = { kind: 'search' as const, page: 1, people: ['Prince'], total: 81, filter: { lead: 'Observer', last: 'B' as const } }
+  await (await beginTurn(id, searchThread, 'What do these share?', randomUUID(), searched))({ text: 'Blast last', status: 'done' })
+  await (await beginTurn(id, searchThread, 'And who else?', randomUUID()))({ text: 'More', status: 'done' })
+  assert.deepEqual((await turns(id, searchThread)).entry, searched)
   const threadId = randomUUID()
   const publish = { threadId, action: 'create' } as const
   for (let i = 0; i < 28; i++)

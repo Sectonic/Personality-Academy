@@ -6,7 +6,7 @@ import { localPassages } from '../src/server/catalog'
 import { db } from '../src/server/db'
 import { search } from '../src/server/people'
 import { COINS } from '../src/coins'
-import { readPlace, requestOf, typesOf } from '../src/search-filter'
+import { readPlace, requestOf, toolQueryOf, typesOf } from '../src/search-filter'
 import { codeOf } from '../src/ops'
 
 try {
@@ -76,6 +76,16 @@ try {
   assert.deepEqual(named.people.map((p) => p.name), ['Michael Jackson'])
   assert.equal((await find({ name: 'michael jackson', lead: 'Observer' })).total, 0)
   assert.equal(reached.length, expected.length)
+  // The search handed to the assistant finds the same people wherever it claims to.
+  let same = 0
+  for (const raw of [{ lead: 'Observer', perception: 'Intuition', last: 'B' }, { observing: 'Oe', judgment: 'Feeling', sensory: 'Masculine', de: 'Masculine' }, { first: 'C', energy: 'Play', social: 2 }, { dominant: 'Info' }, { de: 'Feminine', lead: 'Decider' }]) {
+    const { query, exact } = toolQueryOf(readPlace(raw))
+    const [mine, theirs] = await Promise.all([find(raw), search(query)])
+    if (exact) assert.equal(theirs.total, mine.total, JSON.stringify(raw))
+    else assert(theirs.total > mine.total, JSON.stringify(raw))
+    same += Number(exact)
+  }
+  assert.equal(same, 3)
   // A page past the end still says how many there are, and an impossible pair finds no one.
   const beyond = await find({ ...choice, page: 900 })
   assert.deepEqual([beyond.people.length, beyond.total, beyond.next], [0, expected.length, null])

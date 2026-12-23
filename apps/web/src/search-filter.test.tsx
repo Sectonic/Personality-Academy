@@ -1,12 +1,16 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { COINS } from './coins'
+import { COINS, TYPES } from './coins'
+import { SocialMark } from './diagrams'
+import { entryContext } from './entry'
 import { codeOf } from './ops'
+import { describeOrigin } from './origin'
 import { SearchFilters } from './SearchFilters'
-import { chosenIn, labelOf, readPlace, requestOf, typesOf } from './search-filter'
+import { chipsOf, chosenIn, readPlace, requestOf, typesOf } from './search-filter'
 import type { Filter } from './search-filter'
 import { pagination } from './server/people'
+import { modelMessages } from './server/turn'
 
 test('an address keeps every real filter and drops whatever is not one', () => {
   const place = { lead: 'Observer', de: 'Feminine', first: 'C', last: 'B', social: 2, name: 'Will', page: 3 }
@@ -53,12 +57,65 @@ test('the panel offers every filter and rules out answers no type has', () => {
   expect(html).toContain('aria-label="Filters, 1 on"')
 })
 
-test('a closed panel lists what is on, each removable, with the count of people', () => {
-  const filter: Filter = { lead: 'Observer', sensory: 'Masculine', last: 'B', social: 2, name: 'Will' }
-  const html = draw(filter, false)
-  expect(chosenIn(filter).map((id) => labelOf(id, filter))).toEqual(['Observer lead', 'Masculine Sensory', 'Blast last', 'Social Type 2'])
-  for (const label of ['Observer lead', 'Masculine Sensory', 'Blast last', 'Social Type 2']) expect(html).toContain(`aria-label="Remove ${label}"`)
+const every = (type: (typeof TYPES)[number]): Filter => ({ ...Object.fromEntries(COINS.map((coin) => [coin.id, coin.read(type)])), first: type.order[0] as 'S', last: type.order[3] as 'S' })
+const labels = (filter: Filter) => chipsOf(filter).map((chip) => chip.label)
+
+test('filters collapse to the fewest names that mean the same', () => {
+  expect(labels({ lead: 'Observer', perception: 'Intuition', last: 'B' })).toEqual(['Intuition lead', 'Blast last'])
+  expect(labels({ lead: 'Observer', observing: 'Oi' })).toEqual(['Oi lead'])
+  // Oi alone does not say who leads, so it must not read like the one above.
+  expect(labels({ observing: 'Oi' })).toEqual(['Oi'])
+  expect(labels({ perception: 'Intuition', judgment: 'Feeling' })).toEqual(['NF'])
+  expect(labels({ sensory: 'Masculine', de: 'Feminine' })).toEqual(['MF'])
+  expect(labels({ observing: 'Oi', deciding: 'De', first: 'B' })).toEqual(['Blast first'])
+  expect(chipsOf({})).toEqual([])
+  for (const type of TYPES.filter((_, i) => i % 37 === 0)) expect(labels({ ...every(type), social: 2 })).toEqual([codeOf(type), 'Social Type 2'])
+})
+
+test('collapsed chips cover each filter once, and removing one lifts exactly what it says', () => {
+  TYPES.filter((_, i) => i % 23 === 0).forEach((type, n) => {
+    const all = Object.entries(every(type))
+    const filter: Filter = Object.fromEntries(all.filter((_, i) => (n * 7 + i * 5) % 3))
+    const chips = chipsOf(filter)
+    expect(chips.flatMap((chip) => chip.ids).sort()).toEqual(chosenIn(filter).sort())
+    expect(chips.length).toBeLessThanOrEqual(chosenIn(filter).length)
+    for (const chip of chips) {
+      const left: Filter = Object.fromEntries(Object.entries(filter).filter(([id]) => !chip.ids.includes(id as never)))
+      expect(chipsOf(left)).toHaveLength(chips.length - 1)
+    }
+  })
+})
+
+test('one whole type is one chip while the button counts every filter', () => {
+  const type = TYPES.find((t) => codeOf(t) === 'FF Ni/Te BP/C(S)')!
+  const html = draw(every(type), false)
+  expect(html.match(/aria-label="Remove /g)).toHaveLength(1)
+  expect(html).toContain('aria-label="Remove FF Ni/Te BP/C(S)"')
+  expect(html).toContain('aria-label="Filters, 12 on"')
   expect(html).toContain('73 people')
-  expect(html).toContain('Clear all')
   expect(draw({}, false)).not.toContain('Clear all')
+})
+
+test('Social Type is chosen by the mark the person cards use', () => {
+  const html = draw({}, true)
+  for (const level of [1, 2, 3, 4] as const) expect(html).toContain(renderToStaticMarkup(<SocialMark level={level} />))
+})
+
+test('a chat from Type Search carries its filters in words and says where it began', () => {
+  const filter: Filter = { name: 'jo', lead: 'Observer', perception: 'Intuition', last: 'B', social: 2 }
+  const entry = entryContext.parse({ kind: 'search', page: 1, people: ['Jo A'], total: 4, filter })
+  const [sent] = modelMessages([{ role: 'user', content: 'What do these people share?' }], entry)
+  const data = JSON.parse(sent.content.slice(sent.content.indexOf('{'), sent.content.indexOf('\n\nQuestion')))
+  expect(data).toEqual({
+    kind: 'search', page: 1, people: ['Jo A'], total: 4,
+    filters: {
+      name: 'jo', selected: ['Observer lead', 'Intuition', 'Blast last', 'Social Type 2'], summary: ['Intuition lead', 'Blast last', 'Social Type 2'],
+      searchPeople: { name: 'jo', coins: ['Observer', 'N'], lastAnimal: 'B', social: 2 }, exact: true,
+    },
+  })
+  expect(describeOrigin(entry)).toEqual({ place: 'Type Search', detail: '“jo”, Intuition lead, Blast last, Social Type 2 · 4 people' })
+  // Asked before the people arrived: the filters are known and the count is not.
+  expect(describeOrigin(entryContext.parse({ kind: 'search', page: 1, people: [], filter: { observing: 'Oi' } })).detail).toBe('Oi')
+  for (const bad of [{ lead: 'Boss' }, { boss: 'Observer' }, { name: 'x'.repeat(101) }, { social: 5 }])
+    expect(entryContext.safeParse({ kind: 'search', page: 1, people: [], filter: bad }).success).toBe(false)
 })
