@@ -4,7 +4,7 @@ import { visualTools } from './visual-tools'
 import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
 import { chatMode, flashModel, googleProviderOptions } from './provider'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { refusal, gemini as geminiModel } from './gemini'
 import { conversationQuery, recallOps, recallWindow, recentRecall } from './supermemory'
 import { citationStream } from './citations'
 import { knowledgeTool } from './catalog'
@@ -135,9 +135,10 @@ export function respond(
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
             let filtered = false
+            let blocked: string | undefined
             const result = streamText({
               model: gemini
-                ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(flashModel)
+                ? geminiModel(flashModel)
                 : chatModel(),
               temperature: 0.3,
               system: instructions,
@@ -296,6 +297,7 @@ export function respond(
                 interrupted = true
                 emit({ text: '\n\n*Reply reached the length limit. Ask me to continue.*' })
               }
+              if (part.type === 'finish-step') blocked = refusal(part)
               if (part.type === 'finish' && part.finishReason === 'content-filter') filtered = true
             }
             const last = links.push('', true)
@@ -309,12 +311,13 @@ export function respond(
                   prepared: byCall.size,
                   sent,
                   attempt,
+                  blocked,
                   retrying: true,
                 })
                 resetGeneration()
                 continue
               }
-              throw Error('Empty response')
+              throw Error(blocked ? 'Blocked: ' + blocked : 'Empty response')
             }
             if (failedDirectory && wordless() && !byCall.size)
               emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
