@@ -18,6 +18,7 @@ import { Route as ApiOverviewRouteImport } from './routes/api.overview'
 import { Route as ApiPeopleRouteImport } from './routes/api.people'
 import { Route as ApiShareRouteImport } from './routes/api.share'
 import { Route as ApiThreadsRouteImport } from './routes/api.threads'
+import { Route as ApiTypeRouteImport } from './routes/api.type'
 import { Route as ApiUsageRouteImport } from './routes/api.usage'
 import { Route as AppThreadIdRouteImport } from './routes/app.$threadId'
 import { Route as AppAnalyticsRouteImport } from './routes/app.analytics'
@@ -73,6 +74,11 @@ const ApiShareRoute = ApiShareRouteImport.update({
 const ApiThreadsRoute = ApiThreadsRouteImport.update({
   id: '/api/threads',
   path: '/api/threads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTypeRoute = ApiTypeRouteImport.update({
+  id: '/api/type',
+  path: '/api/type',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiUsageRoute = ApiUsageRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
+  '/api/type': typeof ApiTypeRoute
   '/api/usage': typeof ApiUsageRoute
   '/app/$threadId': typeof AppThreadIdRoute
   '/app/analytics': typeof AppAnalyticsRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
+  '/api/type': typeof ApiTypeRoute
   '/api/usage': typeof ApiUsageRoute
   '/app/$threadId': typeof AppThreadIdRoute
   '/app/analytics': typeof AppAnalyticsRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
+  '/api/type': typeof ApiTypeRoute
   '/api/usage': typeof ApiUsageRoute
   '/app/$threadId': typeof AppThreadIdRoute
   '/app/analytics': typeof AppAnalyticsRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/api/people'
     | '/api/share'
     | '/api/threads'
+    | '/api/type'
     | '/api/usage'
     | '/app/$threadId'
     | '/app/analytics'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/api/people'
     | '/api/share'
     | '/api/threads'
+    | '/api/type'
     | '/api/usage'
     | '/app/$threadId'
     | '/app/analytics'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/api/people'
     | '/api/share'
     | '/api/threads'
+    | '/api/type'
     | '/api/usage'
     | '/app/$threadId'
     | '/app/analytics'
@@ -277,6 +289,7 @@ export interface RootRouteChildren {
   ApiPeopleRoute: typeof ApiPeopleRoute
   ApiShareRoute: typeof ApiShareRoute
   ApiThreadsRoute: typeof ApiThreadsRoute
+  ApiTypeRoute: typeof ApiTypeRoute
   ApiUsageRoute: typeof ApiUsageRoute
   ChatChar123PageChar125Route: typeof ChatChar123PageChar125Route
   OgImageRoute: typeof OgImageRoute
@@ -348,6 +361,13 @@ declare module '@tanstack/react-router' {
       path: '/api/threads'
       fullPath: '/api/threads'
       preLoaderRoute: typeof ApiThreadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/type': {
+      id: '/api/type'
+      path: '/api/type'
+      fullPath: '/api/type'
+      preLoaderRoute: typeof ApiTypeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/usage': {
@@ -458,6 +478,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPeopleRoute: ApiPeopleRoute,
   ApiShareRoute: ApiShareRoute,
   ApiThreadsRoute: ApiThreadsRoute,
+  ApiTypeRoute: ApiTypeRoute,
   ApiUsageRoute: ApiUsageRoute,
   ChatChar123PageChar125Route: ChatChar123PageChar125Route,
   OgImageRoute: OgImageRoute,

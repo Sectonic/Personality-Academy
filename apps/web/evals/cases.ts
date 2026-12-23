@@ -188,6 +188,13 @@ export const cases: Scenario[] = [
     card: 'types',
   },
   {
+    id: 'search-filters',
+    entry: { kind: 'search', page: 1, people: ['LORDE', 'Anya Taylor-Joy', 'Prince', 'Anita Moorjani'], filter: { lead: 'Observer', perception: 'Intuition', last: 'B' }, total: 81 },
+    turns: ['What do all these people have in common, and how many are there?', 'Show me the ones who are also Thinking.'],
+    goal: 'Name the three filters: an Observer lead, Intuition and Blast last, for 81 people. Then keep all three and add the Thinking letter in searchPeople.',
+    card: 'results',
+  },
+  {
     id: 'spectrum',
     turns: ['Show Taylor Swift and Barack Obama side by side on the OPS gathering spectrum.'],
     goal: 'Place both named people on the gathering axis. Treat these as Academy ranks.',

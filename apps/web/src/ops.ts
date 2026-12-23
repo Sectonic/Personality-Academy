@@ -63,6 +63,8 @@ export const orderCode = (o: Order) => `${o[0]}${o[1]}/${o[2]}(${o[3]})`
 export const possibleOrders = (types: readonly Pick<TypeSpec, 'order'>[]) =>
   [...new Set(types.map(t => orderCode(t.order)))].sort()
 export const codeOf = (t: TypeSpec) => `${t.mod} ${t.saviors[0]}/${t.saviors[1]} ${orderCode(t.order)}`
+// With the Social Type, when it is known.
+export const fullCode = (t: TypeSpec) => codeOf(t) + (t.social ? ` #${t.social}` : '')
 
 // A stack is legal when the lead function sits in the first Animal and the first two Animals
 // are one energy and one info. The last two may come in either order.

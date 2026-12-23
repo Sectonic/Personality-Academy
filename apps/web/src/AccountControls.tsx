@@ -11,6 +11,7 @@ import {
   AlertDialogDescription,
   AlertDialogClose,
 } from '@ui-sdk/react/alert-dialog'
+import { PICKER, TypeEditor, TypeSettings } from './MyType'
 import { Icon, button, MODAL, SheetHandle, sheetNow } from './ui'
 import { useChatView } from './useChatState'
 
@@ -66,7 +67,8 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
   const placeLink = (place: (typeof PLACES)[number]) => (
     <Link
       to={place.to}
-      activeOptions={{ exact: true }}
+      // Type Search keeps its filters in the address and is still the same place.
+      activeOptions={{ exact: true, includeSearch: false }}
       onClick={() => {
         show(false)
         onGo(place.view)
@@ -244,8 +246,13 @@ export function SettingsDialog({
 }) {
   // Decide between a sheet and a card each time it opens.
   const [shown, setShown] = useState({ open, mobile: sheetNow() })
-  if (shown.open !== open) setShown({ open, mobile: open ? sheetNow() : shown.mobile })
+  const [choosing, setChoosing] = useState(false)
+  if (shown.open !== open) {
+    setShown({ open, mobile: open ? sheetNow() : shown.mobile })
+    if (open) setChoosing(false)
+  }
   const [confirm, setConfirm] = useState(false)
+  const content = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function remove() {
@@ -261,34 +268,47 @@ export function SettingsDialog({
   }
   return (
     <Dialog presentation={shown.mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={MODAL}>
+      <DialogContent className={choosing ? PICKER : MODAL}>
         <SheetHandle />
-        <div className="-mr-2 flex items-center justify-between">
-          <DialogTitle className="text-xl font-semibold">Account settings</DialogTitle>
-          <DialogClose aria-label="Close settings" className={button.bare}>
-            <Icon name="close" />
-          </DialogClose>
-        </div>
-        <div>
-          <p className="type-small text-mist">Email</p>
-          <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{email}</p>
-          <a className={button.link} href={accountLink('forgot')}>
-            Forgot password?
-          </a>
-        </div>
-        {discord && <DiscordCard error={returned} />}
-        <div className="border-t border-sky/15 pt-2">
-          <button
-            className="-ml-3 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
-            onClick={() => {
-              setError('')
-              setConfirm(true)
+        {choosing ? (
+          <TypeEditor
+            onDone={() => {
+              setChoosing(false)
+              // The button that was pressed is gone. Put the cursor where the choice now shows.
+              requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('section button')?.focus())
             }}
-          >
-            <Icon name="trash" className="size-[18px]" />
-            Delete account
-          </button>
-        </div>
+          />
+        ) : (
+          <div ref={content} className="grid gap-4">
+            <div className="-mr-2 flex items-center justify-between">
+              <DialogTitle className="text-xl font-semibold">Account settings</DialogTitle>
+              <DialogClose aria-label="Close settings" className={button.bare}>
+                <Icon name="close" />
+              </DialogClose>
+            </div>
+            <div>
+              <p className="type-small text-mist">Email</p>
+              <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{email}</p>
+              <a className={button.link} href={accountLink('forgot')}>
+                Forgot password?
+              </a>
+            </div>
+            <TypeSettings onChoose={() => setChoosing(true)} />
+            {discord && <DiscordCard error={returned} />}
+            <div className="border-t border-sky/15 pt-2">
+              <button
+                className="-ml-3 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-coral transition-colors hover:bg-coral/10"
+                onClick={() => {
+                  setError('')
+                  setConfirm(true)
+                }}
+              >
+                <Icon name="trash" className="size-[18px]" />
+                Delete account
+              </button>
+            </div>
+          </div>
+        )}
         <AlertDialog
           open={confirm}
           onOpenChange={(value) => {

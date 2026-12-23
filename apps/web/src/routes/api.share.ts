@@ -16,8 +16,8 @@ export const Route = createFileRoute('/api/share')({
         const edit = shareEdit.safeParse(await readJson(request))
         if (!edit.success) return new Response(null, { status: 400 })
         const headers = new Headers({ 'X-Robots-Tag': 'noindex' })
-        const { status, links } = await manageShares(await visitor(request, headers), edit.data)
-        return Response.json({ links }, { status, headers })
+        const { status, links, personalized } = await manageShares(await visitor(request, headers), edit.data)
+        return Response.json({ links, personalized }, { status, headers })
       },
     },
   },

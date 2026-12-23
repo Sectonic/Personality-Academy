@@ -169,3 +169,13 @@ alter table kb_sources enable row level security;
 alter table kb_chunks enable row level security;
 alter table typing_sessions enable row level security;
 alter table typing_query_logs enable row level security;
+
+-- The type a signed-in user saved as their own. No row means nothing is saved. visitor is
+-- pa_owner.owner, whose table only exists where accounts do, so account deletion clears it.
+create table if not exists user_type (
+  visitor uuid primary key,
+  saved_type text not null references ops_type(code),
+  social smallint check (social between 1 and 4),
+  use_saved_type boolean not null default true
+);
+alter table user_type enable row level security;

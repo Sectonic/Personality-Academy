@@ -44,6 +44,8 @@ const thread = randomUUID(),
   regular = randomUUID()
 try {
   assert.equal((await a.call('usage')).limit, 20)
+  await a.call('type', undefined, 401)
+  await a.call('type', { action: 'save', code: 'MF Ti/Ne CP/S(B)' }, 401)
   const guest = a.jar.get('pa_visitor')!
   old.jar.set('pa_visitor', guest)
   await (
@@ -64,6 +66,11 @@ try {
   assert.equal(saved.limit, 50)
   assert.equal(saved.used, 20)
   assert.equal((await old.call('threads')).threads.length, 0)
+  assert.equal((await a.call('type')).saved, null)
+  await a.call('type', { action: 'save', code: 'MF Ti/Te CP/S(B)' }, 400)
+  assert.equal((await a.call('type', { action: 'save', code: 'MF Ti/Ne CP/S(B) #3' })).saved.use, true)
+  assert.equal((await a.call('type', { action: 'use', use: false })).saved.use, false)
+  await old.call('type', undefined, 401)
   await b.call('usage')
   const second = b.jar.get('pa_visitor')!
   await (
@@ -74,6 +81,9 @@ try {
   )({ text: 'reply', status: 'done' })
   await b.call('auth/sign-in/email', { email, password })
   assert.equal((await b.call('auth/finish', {})).redirects[duplicate], thread)
+  // A second device sees the same type and the same choice.
+  const { saved: elsewhere } = await b.call('type')
+  assert.deepEqual([elsewhere.type.order, elsewhere.type.social, elsewhere.use], ['CPSB', 3, false])
   const page = await b.call('threads')
   assert.equal(page.threads[0].id, regular)
   assert.equal(page.threads[1].id, thread)
@@ -104,6 +114,7 @@ try {
     union all select 1 from chat_thread where visitor=${owner}
     union all select 1 from chat_turn where visitor=${owner}
     union all select 1 from chat_share where visitor=${owner}
+    union all select 1 from user_type where visitor=${owner}
     union all select 1 from daily_usage where visitor=${owner}`).length, 0)
   console.log('Verified account deletion, shared link removal and session revocation')
   console.log(
@@ -113,6 +124,7 @@ try {
   await rm(file, { force: true })
   await sql`delete from chat_thread where id in (${thread},${regular},${duplicate})`
   await sql`delete from daily_usage where visitor in (select owner from pa_owner where user_id in (select id from pa_user where email=${email})) or visitor=${old.jar.get('pa_visitor') ?? null}`
+  await sql`delete from user_type where visitor in (select owner from pa_owner where user_id in (select id from pa_user where email=${email}))`
   await sql`delete from pa_owner where user_id in (select id from pa_user where email=${email})`
   await sql`delete from pa_user where email=${email}`
   await sql.end()
