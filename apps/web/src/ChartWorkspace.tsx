@@ -205,7 +205,7 @@ const HALF = 'relative flex h-11 min-w-0 items-center gap-2 rounded-full pr-1.5 
 // The halves are two real radio buttons, so Tab reaches the coin and the arrow keys move between its
 // answers. Pressing the chosen answer again, by pointer or Space, clears the coin. An answer the
 // other coins already settle is tinted. One they rule out is dimmed and cannot be chosen.
-function CoinSwitch({ coin, value, implied, open, onChange }: { coin: Coin; value?: string; implied?: string; open: readonly [boolean, boolean]; onChange: (value?: string) => void }) {
+export function CoinSwitch({ coin, value, implied, open, onChange }: { coin: Coin; value?: string; implied?: string; open: readonly [boolean, boolean]; onChange: (value?: string) => void }) {
   const id = useId()
   const at = coin.options.indexOf((value ?? implied) as never)
   return (

@@ -65,7 +65,8 @@ export function Places({ onGo, inLesson }: { onGo: (view: View) => void; inLesso
   const placeLink = (place: (typeof PLACES)[number]) => (
     <Link
       to={place.to}
-      activeOptions={{ exact: true }}
+      // Type Search keeps its filters in the address and is still the same place.
+      activeOptions={{ exact: true, includeSearch: false }}
       onClick={() => {
         show(false)
         onGo(place.view)

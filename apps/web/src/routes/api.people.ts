@@ -31,7 +31,8 @@ export const Route = createFileRoute('/api/people')({
         if (!burst.allowed) return slowDown(burst.seconds)
         const result = pagination.safeParse(await readJson(request))
         if (!result.success) return Response.json({ error: 'Invalid search' }, { status: 400 })
-        return Response.json(await search(result.data.query, result.data.offset, 12, result.data.recent), { headers })
+        const { query, selection, offset, recent } = result.data
+        return Response.json(await search(query, offset, 12, recent, selection), { headers })
       },
     },
   },
