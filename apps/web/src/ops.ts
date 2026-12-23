@@ -66,6 +66,10 @@ export const codeOf = (t: TypeSpec) => `${t.mod} ${t.saviors[0]}/${t.saviors[1]}
 // With the Social Type, when it is known.
 export const fullCode = (t: TypeSpec) => codeOf(t) + (t.social ? ` #${t.social}` : '')
 
+// Whether a chat still has the type it started with after the saved one was changed or removed.
+export const keepsEarlier = ({ saved, kept }: { saved: { type: TypeSpec } | null; kept: { type: TypeSpec } | null }) =>
+  !!kept && (!saved || fullCode(saved.type) !== fullCode(kept.type))
+
 // A stack is legal when the lead function sits in the first Animal and the first two Animals
 // are one energy and one info. The last two may come in either order.
 export function validStack(t: TypeSpec) {

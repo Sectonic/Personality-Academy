@@ -595,14 +595,15 @@ export function Chat() {
   const offers = offersFor(state.usage)
   const pill = pillState(state.usage, useSavedType())
   const pillRow = !!pill
+  const { activeId } = state
   useEffect(() => {
     if (!email) return
-    void savedType.load()
+    void savedType.load(activeId)
     // The choice is the account's. Another tab or device may have changed it meanwhile.
     const refresh = () => document.visibilityState === 'visible' && void savedType.load()
     document.addEventListener('visibilitychange', refresh)
     return () => document.removeEventListener('visibilitychange', refresh)
-  }, [email])
+  }, [email, activeId])
   const [picking, setPicking] = useState(false)
   const putInType = useCallback(() => setPicking(true), [setPicking])
   const last = thread?.messages.at(-1)

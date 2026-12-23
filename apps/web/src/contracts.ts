@@ -19,8 +19,14 @@ export type ParsedType = {
 }
 // The user's own type, and whether replies may use it.
 export type SavedType = { type: ParsedType; use: boolean }
-// What a reply may know about it. The type itself is only here while its switch is on.
-export type TypeStatus = { status: 'guest' | 'unsaved' | 'off' } | { status: 'on'; type: ParsedType }
+// The account's saved type, and the one a chat keeps from when it started. They differ once the saved
+// type is changed or removed, which starts with the next chat.
+export type SavedTypes = { saved: SavedType | null; kept: SavedType | null }
+// What a reply may know about the type in its chat. The type itself is only here while its switch is on.
+// `since` is what has happened to the saved type after this chat started.
+export type TypeStatus =
+  | { status: 'guest' | 'unsaved' }
+  | (({ status: 'off' } | { status: 'on'; type: ParsedType }) & { since?: 'changed' | 'removed' })
 export type Search = {
   name?: string
   first?: Fn

@@ -224,6 +224,9 @@ export function createChat({
       }))
   }
 
+  // The assistant may have changed the saved type. Guests have none to read.
+  const syncType = () => void (state.usage?.email && savedType.load())
+
   // Reading a saved run never resubmits the question or uses another message.
   function resume(id: string) {
     if (running.has(id)) return
@@ -252,6 +255,7 @@ export function createChat({
           patch(id, t => t.renamed ? t : { ...t, title })
           finish(id)
           resume(id)
+          syncType()
           return
         }
       } catch {
@@ -289,7 +293,7 @@ export function createChat({
           if (!state.usage) throw Error('Usage unavailable')
           await streamReply(body, controller.signal, state.usage, updateUsage, apply, (title) => {
             patch(id, (t) => (t.renamed ? t : { ...t, title }))
-          }, run)
+          }, run, syncType)
         } catch {
           apply({ status: 'error', text: 'Couldn’t connect to Personality Academy. Please try again.' })
         } finally {

@@ -10,7 +10,7 @@ import { normalizeCode } from './codec'
 import { matchesOf } from './coins'
 import type { ParsedType } from './contracts'
 import { SocialMark, TypeId } from './diagrams'
-import { fullCode } from './ops'
+import { fullCode, keepsEarlier } from './ops'
 import { readDraft, savedType, useSavedType } from './saved-type'
 import type { PillState } from './saved-type'
 import { Icon, MODAL, SheetHandle, button, field, sheetNow } from './ui'
@@ -53,6 +53,7 @@ export function TypeInvite({ state, onSettings }: { state: keyof typeof HINT; on
 // choice for the whole account.
 function TypeSwitch({ on }: { on: boolean }) {
   const [pill, setPill] = useState<HTMLDivElement | null>(null)
+  const earlier = keepsEarlier(useSavedType())
   return (
     <div ref={setPill} className={`inline-flex h-[34px] items-center rounded-full text-[13px]/5 font-semibold inset-ring transition-[background-color,color,box-shadow] duration-150 ${on ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'text-haze inset-ring-sky/14 hover:text-mist'}`}>
       {/* The switch's own hit area covers its words too, 44 tall. */}
@@ -73,9 +74,13 @@ function TypeSwitch({ on }: { on: boolean }) {
         </PopoverTrigger>
         {/* Level with the pill's left edge. Its shadow falls upwards, so the switch below keeps its colour. */}
         <PopoverContent anchor={pill} side="top" align="start" sideOffset={10} className="z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-          <PopoverTitle className="text-sm/5 font-semibold text-ice">{on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
+          <PopoverTitle className="text-sm/5 font-semibold text-ice">{earlier ? (on ? 'This chat keeps your earlier type' : 'This chat isn’t using your type') : on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
           <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">
-            {on ? 'New replies in every chat can use it, except in typing practice.' : 'New replies in every chat ignore it until you turn this on.'}
+            {earlier
+              ? 'Your change starts with your next chat.'
+              : on
+                ? 'New replies in every chat can use it, except in typing practice.'
+                : 'New replies in every chat ignore it until you turn this on.'}
           </PopoverDescription>
         </PopoverContent>
       </Popover>
@@ -86,7 +91,8 @@ function TypeSwitch({ on }: { on: boolean }) {
 const failure = <p role="alert" className="text-sm text-coral">Couldn’t save that. Please try again.</p>
 
 export function TypeSettings({ onChoose }: { onChoose: () => void }) {
-  const { saved, status, failed } = useSavedType()
+  const types = useSavedType()
+  const { saved, status, failed } = types
   return (
     <section aria-label="Your type" className="grid gap-2 border-t border-sky/15 pt-4">
       <p className="type-small text-mist">Your type</p>
@@ -112,6 +118,7 @@ export function TypeSettings({ onChoose }: { onChoose: () => void }) {
           Add your type
         </button>
       )}
+      {keepsEarlier(types) && <p role="status" className="text-sm/5 text-mist">The open chat keeps your earlier type. This starts with your next chat.</p>}
       {failed && failure}
     </section>
   )

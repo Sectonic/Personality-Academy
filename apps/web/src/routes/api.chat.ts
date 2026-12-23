@@ -4,7 +4,6 @@ import { chatMode } from '../server/provider'
 import { readBody, rate, slowDown, AdmissionError } from '../server/guards'
 import { z } from 'zod'
 import { startRun } from '../server/run'
-import { typeForChat } from '../server/saved-type'
 import { readRun } from '../server/chats'
 import { networkKey, sameOriginJson, validSession } from '../server/network'
 import { createFileRoute } from '@tanstack/react-router'
@@ -66,8 +65,7 @@ export const Route = createFileRoute('/api/chat')({
         headers.set('X-PA-Used', String(result.usage.used))
         headers.set('X-PA-Limit', String(result.usage.limit))
         headers.set('X-PA-Reset', result.usage.resetAt)
-        const viewer = { saved: await typeForChat({ id, email }), discord, usage: result.usage }
-        return new Response(await startRun(id, run, body, network, viewer), { headers })
+        return new Response(await startRun(id, run, body, network, { email, discord, usage: result.usage }), { headers })
       },
     },
   },

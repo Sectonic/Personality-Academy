@@ -2,6 +2,7 @@ import { waitUntil } from '@vercel/functions'
 import type { Visual } from '../script'
 import { respond } from './agent'
 import { type ChatEvent, type Conversation, type Viewer } from './turn'
+import { editSavedType, typeForChat } from './saved-type'
 import { beginTurn, withDetails } from './chats'
 import { costMeter, settle } from './guards'
 import { db } from './db'
@@ -10,9 +11,17 @@ import { logServerError } from './log'
 // `run` names the turn and its row in ai_spend, so the two join one to one.
 // Only the response subscriber belongs to the HTTP connection. The worker keeps
 // reading the model stream until it finishes, the lease expires, or the user presses Stop.
-export async function startRun(visitor: string, run: string, body: Conversation, network: string, viewer?: Viewer) {
+export async function startRun(visitor: string, run: string, body: Conversation, network: string, { email, ...known }: Pick<Viewer, 'discord' | 'usage'> & { email?: string } = {}) {
   const question = body.messages.at(-1)!
   const save = await beginTurn(visitor, body.threadId, question.content, run, body.entry, question.attachments)
+  // The chat exists by now, so it can keep the saved type it starts with.
+  const saved = await typeForChat({ id: visitor, email }, body.threadId)
+  const viewer: Viewer = {
+    ...known,
+    saved,
+    // Only an account can hold a type. Without this the assistant has no way to write one.
+    ...(email && saved && { editType: (change) => editSavedType(visitor, change, body.threadId) }),
+  }
   const stop = new AbortController()
   const sql = db()
   const visuals: Visual[] = []

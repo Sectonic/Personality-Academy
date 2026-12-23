@@ -4,7 +4,7 @@ import { visualTools } from './visual-tools'
 import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
 import { chatMode, flashModel, googleProviderOptions } from './provider'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { refusal, gemini as geminiModel } from './gemini'
 import { conversationQuery, recallOps, recallWindow, recentRecall } from './supermemory'
 import { citationStream } from './citations'
 import { knowledgeTool } from './catalog'
@@ -19,6 +19,7 @@ import type { WebSource } from './grounding'
 import { practiceSchema } from './practice'
 import { replyBlocks, visualMarker } from '../inline'
 import { decodeTool } from './decode-tool'
+import { savedTypeTools } from './saved-type-tools'
 import type { beginTurn } from './chats'
 import type { AgentVisual as Visual } from '../contracts'
 import { previewPeople } from './people'
@@ -58,6 +59,8 @@ export function respond(
       const grounding: WebSource[] = []
       let links = citationStream(question, () => grounding)
       let noticed = false
+      // Whether the reply had the user's own type at hand, from the start or by saving it.
+      let personalized = !!plan.savedType
       const emit = (event: ChatEvent): void => {
         if ('text' in event) {
           if (!reply.text && steps.length && event.text.trim()) activity('Writing the reply')
@@ -132,9 +135,10 @@ export function respond(
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
             let filtered = false
+            let blocked: string | undefined
             const result = streamText({
               model: gemini
-                ? createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(flashModel)
+                ? geminiModel(flashModel)
                 : chatModel(),
               temperature: 0.3,
               system: instructions,
@@ -194,6 +198,10 @@ export function respond(
               tools: {
                 ...visualTools((visual, id) => byCall.set(id, visual), scope),
                 decodeType: decodeTool,
+                ...savedTypeTools(plan.viewer, (action) => {
+                  if (action === 'save') personalized = true
+                  emit({ savedType: 'changed' })
+                }),
                 searchKnowledge: knowledgeTool(recall),
                 ...(scope && { searchConversation: conversationSearch({ ...scope, thread: body.threadId }) }),
                 web_search: research(question, grounding, scope?.meter),
@@ -289,6 +297,7 @@ export function respond(
                 interrupted = true
                 emit({ text: '\n\n*Reply reached the length limit. Ask me to continue.*' })
               }
+              if (part.type === 'finish-step') blocked = refusal(part)
               if (part.type === 'finish' && part.finishReason === 'content-filter') filtered = true
             }
             const last = links.push('', true)
@@ -302,12 +311,13 @@ export function respond(
                   prepared: byCall.size,
                   sent,
                   attempt,
+                  blocked,
                   retrying: true,
                 })
                 resetGeneration()
                 continue
               }
-              throw Error('Empty response')
+              throw Error(blocked ? 'Blocked: ' + blocked : 'Empty response')
             }
             if (failedDirectory && wordless() && !byCall.size)
               emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
@@ -383,7 +393,7 @@ export function respond(
           }
           if (requestSignal.aborted) status = 'stopped'
         }
-        const details = { ...(steps.length && { steps }), ...(covered && { covered }), ...(plan.savedType && { personalized: true }) }
+        const details = { ...(steps.length && { steps }), ...(covered && { covered }), ...(personalized && { personalized: true }) }
         const savedTitle = await save({ ...reply, status, visuals, title, recallKeys: recall.used, details })
         if (covered && status === 'done') emit({ covered })
         if (savedTitle) emit({ title: savedTitle })

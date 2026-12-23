@@ -183,3 +183,8 @@ create table if not exists user_type (
   use_saved_type boolean not null default true
 );
 alter table user_type enable row level security;
+
+-- The saved type a chat started with: {code, social, use}. It is set once, so changing or removing the
+-- saved type starts with the next chat. `use` is the “My type” choice, and counts only once the
+-- account has no saved type to hold it.
+alter table chat_thread add column if not exists type_context jsonb;
