@@ -236,12 +236,15 @@ export function SettingsDialog({
   discord,
   error: returned,
   open,
+  atType = false,
   onOpenChange,
 }: {
   email: string
   discord: boolean
   error?: string
   open: boolean
+  // Start at Your type, for someone who came to add one.
+  atType?: boolean
   onOpenChange: (open: boolean) => void
 }) {
   // Decide between a sheet and a card each time it opens.
@@ -268,7 +271,7 @@ export function SettingsDialog({
   }
   return (
     <Dialog presentation={shown.mobile ? 'sheet' : 'dialog'} open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={choosing ? PICKER : MODAL}>
+      <DialogContent initialFocus={atType ? 'section[aria-label="Your type"] button' : 'auto'} className={choosing ? PICKER : MODAL}>
         <SheetHandle />
         {choosing ? (
           <TypeEditor

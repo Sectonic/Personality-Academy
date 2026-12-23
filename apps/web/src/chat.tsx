@@ -23,7 +23,7 @@ import { Composer } from './composer'
 import { aroundOffer, holdTypeMarker, replyBlocks, typeMarker } from './inline'
 import { Markdown } from './markdown'
 import { TypeDialog, TypeOffer, TypePill } from './MyType'
-import { savedType, useSavedType } from './saved-type'
+import { pillState, savedType, useSavedType } from './saved-type'
 import { ResultsCard, Types } from './agent'
 import type { Usage } from './contracts'
 import { AnimalStack, Spectra, Spectrum, TypingExercise } from './diagrams'
@@ -553,8 +553,9 @@ const PathExample = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m
 export function Chat() {
   const { path, settings: returned, error: returnedError } = useSearch({ from: '/app' })
   const navigate = useNavigate()
-  const [settings, setSettings] = useState(!!returned)
+  const [settings, setSettings] = useState<boolean | 'type'>(!!returned)
   const showSettings = useCallback(() => setSettings(true), [])
+  const addType = useCallback(() => setSettings('type'), [])
   const state = useChatState()
   const view = useChatView()
   // What the middle of the page shows: a conversation once one is selected, otherwise Home or a tool.
@@ -581,7 +582,8 @@ export function Chat() {
   const { progress, lastLesson } = useLearning(state.threads, lessonId)
   const guest = state.usage?.accounts && !state.usage.email
   const email = state.usage?.email
-  const hasType = !!useSavedType().saved
+  const pill = pillState(state.usage, useSavedType())
+  const pillRow = !!pill
   useEffect(() => {
     if (!email) return
     void savedType.load()
@@ -756,10 +758,10 @@ export function Chat() {
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
   }, [thread, lessonId])
-  // The switch for a saved type takes a row from the thread. One that was at its end stays there.
+  // The “My type” pill takes a row from the thread. One that was at its end stays there.
   useLayoutEffect(() => {
     if (wasAtEnd.current) scroller.current!.scrollTop = scroller.current!.scrollHeight
-  }, [hasType])
+  }, [pillRow])
   // Home and the tools open at their top, wherever the place before them had been scrolled to.
   useLayoutEffect(() => {
     if (stage !== 'thread') scroller.current!.scrollTop = 0
@@ -985,7 +987,7 @@ export function Chat() {
                       {HERO[stage].title}
                     </span>
                   </h2>
-                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill />} />
+                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill state={pill} onSettings={addType} />} />
                 </div>
                 <div key={stage} className="below @container w-full animate-rise">
                   {stage === 'home' && path && PathExample ? (
@@ -1009,6 +1011,7 @@ export function Chat() {
           // The composer's place is held, so the conversation does not move when it arrives.
           <div aria-hidden="true" className="px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
+              {pillRow && <span className="block h-[42px]" />}
               <i className={`block h-14 ${BONE} !rounded-[28px]`} />
               <span className="mt-2 block h-5" />
             </div>
@@ -1017,7 +1020,8 @@ export function Chat() {
         {thread && (
           <div ref={foot} className="animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
-              {hasType && <div className="flex pb-2"><TypePill /></div>}
+              {/* Its height is held until it is known what to show, so the composer does not move. */}
+              {pillRow && <div className="flex h-[42px] items-start"><TypePill state={pill} onSettings={addType} /></div>}
               {lessonId ? (
                 <LessonHeader key={lessonId} id={lessonId} progress={progress} onLesson={setPreview}>
                   {input}
@@ -1045,7 +1049,8 @@ export function Chat() {
           email={email}
           discord={!!state.usage?.discord}
           error={returnedError}
-          open={settings}
+          open={!!settings}
+          atType={settings === 'type'}
           onOpenChange={(open) => {
             setSettings(open)
             // Coming back from Discord is over once this closes. A reload should not open it again.

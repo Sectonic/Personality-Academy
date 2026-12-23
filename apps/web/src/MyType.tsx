@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 
+import { accountLink } from './account'
 import { CoinList } from './ChartWorkspace'
 import { normalizeCode } from './codec'
 import { matchesOf } from './coins'
@@ -10,15 +12,47 @@ import type { ParsedType } from './contracts'
 import { SocialMark, TypeId } from './diagrams'
 import { fullCode } from './ops'
 import { readDraft, savedType, useSavedType } from './saved-type'
+import type { PillState } from './saved-type'
 import { Icon, MODAL, SheetHandle, button, field, sheetNow } from './ui'
 
+const HINT = {
+  guest: 'Lets the chat know your type. Sign in to add yours.',
+  unsaved: 'Lets the chat know your type. Add yours in Settings.',
+}
+
+// Always by the composer, so people find out that chat can know their type. With nothing saved yet it
+// is a quiet way to where a type is added.
+export function TypePill({ state, onSettings }: { state: PillState | null; onSettings: () => void }) {
+  if (!state || state === 'waiting') return null
+  return state === 'on' || state === 'off' ? <TypeSwitch on={state === 'on'} /> : <TypeInvite state={state} onSettings={onSettings} />
+}
+
+// It looks like the switch turned off, but it is a link or a button. It is not marked disabled, which
+// would tell a screen reader that pressing it does nothing. A tap goes straight there, with no hint.
+export function TypeInvite({ state, onSettings }: { state: keyof typeof HINT; onSettings: () => void }) {
+  return (
+    <Tooltip delay={150} closeDelay={150}>
+      <TooltipTrigger
+        {...(state === 'guest' ? { render: <a href={accountLink()} /> } : { 'aria-haspopup': 'dialog', onClick: onSettings })}
+        className="relative inline-flex h-[34px] items-center gap-2 rounded-full pr-3 pl-2 text-[13px]/5 font-semibold whitespace-nowrap text-haze inset-ring inset-ring-sky/14 transition-[color,box-shadow] duration-150 select-none after:absolute after:inset-x-0 after:-inset-y-[5px] hover:text-mist hover:inset-ring-sky/30"
+      >
+        <span aria-hidden="true" className="inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-abyss/50 opacity-60 inset-ring inset-ring-sky/35">
+          <i className="block size-3 translate-x-[3px] rounded-full bg-haze" />
+        </span>
+        My type
+      </TooltipTrigger>
+      {/* As wide as the switch's “?”, with room kept on the right so each sentence has its own line. */}
+      <TooltipContent side="top" align="start" sideOffset={10} className="z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover py-3 pr-[60px] pl-4 text-left text-[13px]/5 font-medium text-mist shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+        {HINT[state]}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 // Whether chat knows the saved type, one press from the composer, and what that means. It is one
-// choice for the whole account. Nothing at all without a saved type.
-export function TypePill() {
-  const { saved } = useSavedType()
+// choice for the whole account.
+function TypeSwitch({ on }: { on: boolean }) {
   const [pill, setPill] = useState<HTMLDivElement | null>(null)
-  if (!saved) return null
-  const on = saved.use
   return (
     <div ref={setPill} className={`inline-flex h-[34px] items-center rounded-full text-[13px]/5 font-semibold inset-ring transition-[background-color,color,box-shadow] duration-150 ${on ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'text-haze inset-ring-sky/14 hover:text-mist'}`}>
       {/* The switch's own hit area covers its words too, 44 tall. */}

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { checklistSeed } from './coins'
-import type { ParsedType, SavedType } from './contracts'
+import type { ParsedType, SavedType, Usage } from './contracts'
 import type { SavedTypeEdit } from './server/saved-type'
 
 // What someone has typed so far, as coins and a Social Type. Null while it cannot be read as either.
@@ -64,6 +64,17 @@ export function createSavedType() {
       return saved
     },
   }
+}
+
+// What the “My type” pill by the composer is for. Waiting until it is known who is here and what they
+// saved. Null where this site has no accounts, so there is nowhere to save a type.
+export type PillState = 'waiting' | 'guest' | 'unsaved' | 'on' | 'off'
+export function pillState(usage: Pick<Usage, 'accounts' | 'email'> | null, { saved, status }: SavedTypeState): PillState | null {
+  if (!usage) return 'waiting'
+  if (!usage.email) return usage.accounts ? 'guest' : null
+  if (saved) return saved.use ? 'on' : 'off'
+  // A type that did not load still leads to Settings, which offers to try again.
+  return status === 'loading' ? 'waiting' : 'unsaved'
 }
 
 // The server never writes to it: the browser loads it once it knows someone is signed in.
