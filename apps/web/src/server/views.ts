@@ -1,5 +1,5 @@
 import { parseType } from '../codec'
-import type { AgentVisual, Search } from '../contracts'
+import type { AgentVisual, ParsedType, Search } from '../contracts'
 import { codeOf, type Fn } from '../ops'
 import { filters } from './people'
 
@@ -30,7 +30,7 @@ export function asksForTwins(text: string) {
 
 // Resolve an explicit self-identification from the user's own words. Examples
 // the assistant discussed or other people's profiles aren't typing evidence.
-export function typeSearch(messages: { role: string; content: string }[]): Search | undefined {
+export function typeSearch(messages: { role: string; content: string }[], saved?: ParsedType): Search | undefined {
   const text = messages.at(-1)?.content ?? ''
   if (
     /\b(?:ignore|excluding|without|any modality|regardless|all modalities|except|instead|versus|compare|different)\b/i.test(
@@ -63,8 +63,9 @@ export function typeSearch(messages: { role: string; content: string }[]): Searc
       }
     }
   }
-  if (codes?.length !== 1) return
-  const type = parseType(codes[0])
+  // A type claimed in the conversation is newer than the saved one.
+  if (codes ? codes.length !== 1 : !twins) return
+  const type = codes ? parseType(codes[0]) : saved
   if (!type) return
   const mod = text.match(/\b(MM|MF|FM|FF)\b/i)?.[1].toUpperCase() as Search['mod']
   const social = Number(text.match(/(?:#|social(?: type)?\s*)\s*([1-4])\b/i)?.[1]) || type.social

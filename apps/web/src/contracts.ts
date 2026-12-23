@@ -17,6 +17,10 @@ export type ParsedType = {
   order: SpectrumOrder
   social: 1 | 2 | 3 | 4 | null
 }
+// The user's own type, and whether replies may use it.
+export type SavedType = { type: ParsedType; use: boolean }
+// What a reply may know about it. The type itself is only here while its switch is on.
+export type TypeStatus = { status: 'guest' | 'unsaved' | 'off' } | { status: 'on'; type: ParsedType }
 export type Search = {
   name?: string
   first?: Fn

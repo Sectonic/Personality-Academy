@@ -3,6 +3,8 @@ import { recentRecall } from '../src/server/supermemory'
 import { titleContext, acceptedTitle } from '../src/server/titles'
 import { manageShares, snapshot } from '../src/server/sharing'
 import { recall, recallInput } from '../src/server/recall'
+import { editSavedType, readSavedType, savedTypeEdit, typeForChat } from '../src/server/saved-type'
+import { fullCode } from '../src/ops'
 // Integration checks on the configured database. Only a random test visitor is changed.
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
@@ -334,6 +336,33 @@ try {
   const last = (await manageShares(id, publish)).links[0].id
   await editThread(id, { action:'remove', id:threadId })
   assert.equal(await snapshot(last), null)
+  const setType = (change: unknown, owner = id) => editSavedType(owner, savedTypeEdit.parse(change))
+  assert.equal(await readSavedType(id), null)
+  assert.equal(await setType({ action: 'use', use: true }), null)
+  const savedType = await setType({ action: 'save', code: 'mf ti/ne cp/s(b) #3' })
+  assert.ok(savedType?.use)
+  assert.equal(fullCode(savedType.type), 'MF Ti/Ne CP/S(B) #3')
+  const email = 'someone@example.test'
+  assert.deepEqual(await typeForChat({ id, email }), { status: 'on', type: savedType.type })
+  assert.deepEqual(await typeForChat({ id: secondId, email }), { status: 'unsaved' })
+  assert.notEqual((await typeForChat({ id }))?.status, 'on')
+  await setType({ action: 'use', use: false })
+  // Off, the server says that and nothing about which type it is.
+  assert.deepEqual(await typeForChat({ id, email }), { status: 'off' })
+  // Correcting the type leaves the switch where it was.
+  assert.deepEqual(await setType({ action: 'save', code: 'FF Ti/Se CS/P(B)' }), { type: { mod: 'FF', saviors: ['Ti', 'Se'], order: 'CSPB', social: null }, use: false })
+  assert.equal(await setType({ action: 'clear' }), null)
+  assert.equal((await setType({ action: 'save', code: 'FF Ti/Se CS/P(B)' }))?.use, true)
+  // A share says that its replies used the saved type, and carries nothing else about it.
+  const personalThread = randomUUID()
+  const publishPersonal = { threadId: personalThread, action: 'create' } as const
+  await (await beginTurn(id, personalThread, 'What is Play?'))({ text: 'Oe and De.', status: 'done' })
+  assert.equal((await manageShares(id, publishPersonal)).personalized, false)
+  await (await beginTurn(id, personalThread, 'And for me?'))({ text: 'Your third Animal.', status: 'done', details: { personalized: true } })
+  const personal = await manageShares(id, publishPersonal)
+  assert.equal(personal.personalized, true)
+  assert.ok(!/personalized|FF Ti/.test(JSON.stringify(await snapshot(personal.links[0].id))))
+  await editThread(id, { action: 'remove', id: personalThread })
   console.log(
     'Verified isolated chat history, 50 individual and 125 shared claims, UTC reset,',
     counts.n,
@@ -343,6 +372,7 @@ try {
   )
 } finally {
   await sql`delete from chat_thread where visitor=${id}`
+  await sql`delete from user_type where visitor=${id}`
   await sql`delete from daily_usage where visitor in (${id},${secondId},${freshId})`
   await sql`delete from network_usage where fingerprint=${network}`
   await sql.end()

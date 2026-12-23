@@ -14,6 +14,10 @@ export const button = {
   pill: 'relative min-h-[38px] rounded-full bg-sky/8 px-4 text-sm/5 font-medium whitespace-nowrap text-mist inset-ring inset-ring-sky/14 transition-[background-color,color,scale,box-shadow] duration-150 ease-strong after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/15 hover:text-ice hover:inset-ring-sky/30 active:scale-96',
 } as const
 
+// A text field: a faint well with a thin line, and a soft ring while it has the cursor.
+export const field =
+  'min-h-12 w-full min-w-0 rounded-2xl border border-sky/20 bg-abyss/40 px-4 text-base text-ice transition-[border-color,box-shadow] duration-150 placeholder:text-haze hover:border-sky/40 focus:border-sky/60 focus:ring-2 focus:ring-sky/20 focus-visible:outline-none aria-invalid:border-coral/70'
+
 export const round = 'w-11 !px-0'
 
 // Whether a dialog opened now should be a bottom sheet: on a phone-width screen, or wherever the
@@ -98,6 +102,7 @@ const ICONS = {
   arrow: <path d="M4 10h12M11.5 5.5L16 10l-4.5 4.5" />,
   close: <path d="M5 5l10 10M15 5L5 15" />,
   check: <path d="M4.5 10.5l3.5 3.5 7.5-8" />,
+  help: <path d="M7.4 7.6a2.7 2.7 0 1 1 4 2.4c-.9.5-1.4 1-1.4 2M10 14.6v.1M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" />,
   external: <path d="M8 4.5H4.5v11h11V12M11 4.5h4.5V9M15.5 4.5l-7 7" />,
   play: <path d="M7 4.8v10.4L15.2 10z" fill="currentColor" />,
   prev: <path d="M12 5l-5 5 5 5" />,

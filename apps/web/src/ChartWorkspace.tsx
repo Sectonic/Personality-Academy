@@ -252,6 +252,19 @@ export function CoinSwitch({ coin, value, implied, open, onChange }: { coin: Coi
   )
 }
 
+// The checklist itself: every coin, with what the others already settle or rule out.
+export function CoinList({ selection, onChange, className }: { selection: Selection; onChange: (selection: Selection) => void; className: string }) {
+  const matches = matchesOf(selection)
+  return (
+    <div className={className}>
+      {COINS.map((coin) => {
+        const { [coin.id]: _, ...rest } = selection
+        const open = coin.options.map((option) => matchesOf({ ...rest, [coin.id]: option }).length > 0) as [boolean, boolean]
+        return <CoinSwitch key={coin.id} coin={coin} value={selection[coin.id]} implied={selection[coin.id] ? undefined : settled(matches, coin)} open={open} onChange={(value) => onChange(value ? { ...rest, [coin.id]: value } : rest)} />
+      })}
+    </div>
+  )
+}
 
 // The Type Chart workspace: a checklist of the OPS coins beside the chart they add up to. Flipping
 // a coin narrows the 512 types, and the diagram, the Animal stack and the trait cards fill in with
@@ -277,13 +290,7 @@ export function ChartWorkspace({ onContext, initial }: ChartProps) {
       {/* One surface holds the switches and what they add up to, with space between them and no
           line. Being one row, the two sides end together whichever is taller. */}
       <div className="surface-panel grid min-w-0 grid-cols-1 items-stretch gap-4 rounded-[15px] p-5 @max-[640px]:pt-2 @max-[320px]:px-2 @[640px]:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @[640px]:gap-10 @[640px]:p-6">
-        <div className="chart-coins order-2 grid min-w-0 content-between gap-1 @[640px]:gap-2 @[640px]:order-none">
-          {COINS.map((coin) => {
-            const { [coin.id]: _, ...rest } = selection
-            const open = coin.options.map((option) => matchesOf({ ...rest, [coin.id]: option }).length > 0) as [boolean, boolean]
-            return <CoinSwitch key={coin.id} coin={coin} value={selection[coin.id]} implied={selection[coin.id] ? undefined : settled(matches, coin)} open={open} onChange={(value) => setSelection(value ? { ...rest, [coin.id]: value } : rest)} />
-          })}
-        </div>
+        <CoinList selection={selection} onChange={setSelection} className="chart-coins order-2 grid min-w-0 content-between gap-1 @[640px]:gap-2 @[640px]:order-none" />
 
         <figure className={`grid min-w-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-2 @[640px]:gap-4 ${initial ? 'inline-chart-preview @max-[320px]:[--chart-pad:8px]' : ''}`}>
           {/* The header keeps its height, so the chart does not move when the first coin is chosen. */}

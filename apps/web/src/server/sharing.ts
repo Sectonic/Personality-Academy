@@ -15,7 +15,7 @@ export async function manageShares(visitor: string, { threadId, action }: z.infe
   return db().begin(async (sql) => {
     // Serialize double clicks and revocation, including across multiple tabs.
     const [thread] = await sql`select title,renamed,entry_context from chat_thread where visitor=${visitor} and id=${threadId} for update`
-    if (!thread) return { status: 404, links: [] }
+    if (!thread) return { status: 404, links: [], personalized: false }
     if (action === 'revoke') {
       await sql`delete from chat_share where visitor=${visitor} and thread=${threadId}`
     } else if (action === 'create') {
@@ -39,11 +39,14 @@ export async function manageShares(visitor: string, { threadId, action }: z.infe
             and not exists(select from latest where title=${title} and turns=s.turns and entry_context is not distinct from ${entry ? sql.json(entry) : null}::jsonb)
         )
         select busy is true or turns is null as unavailable from snapshot`
-      if (result.unavailable) return { status: 409, links: [] }
+      if (result.unavailable) return { status: 409, links: [], personalized: false }
     }
     const links = await sql`select id,title,created_at as "createdAt" from chat_share
       where visitor=${visitor} and thread=${threadId} order by created_at desc`
-    return { status: 200, links }
+    // The saved type itself is never copied, but a reply that used it may mention it.
+    const [{ personalized }] = await sql`select exists(select from chat_turn
+      where visitor=${visitor} and thread=${threadId} and status='done' and details ? 'personalized') as personalized`
+    return { status: 200, links, personalized: personalized as boolean }
   })
 }
 

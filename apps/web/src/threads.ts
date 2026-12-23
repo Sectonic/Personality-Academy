@@ -1,4 +1,5 @@
 import { lessonTitle } from './lessons'
+import { savedType } from './saved-type'
 import { history, readUsage, streamReply } from './transport'
 import type { ThreadEdit, RecentPage, TurnPage } from './server/chats'
 import type { EntryContext } from './entry'
@@ -282,6 +283,7 @@ export function createChat({
       void (async () => {
         try {
           if (!state.usage || pendingUsage || Date.parse(state.usage.resetAt) <= Date.now()) await refreshUsage()
+          if (savedType.pending()) await savedType.pending()
           if (controller.signal.aborted) return
           if (!state.usage) throw Error('Usage unavailable')
           await streamReply(body, controller.signal, state.usage, updateUsage, apply, (title) => {

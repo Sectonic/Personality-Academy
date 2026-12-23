@@ -18,10 +18,10 @@ import { z } from 'zod'
 import { conversationSearch } from './recall'
 import type { WebSource } from './grounding'
 import { practiceSchema } from './practice'
-import { replyBlocks, visualMarker } from '../inline'
+import { replyBlocks, typeMarker, visualMarker } from '../inline'
 import { parseType } from '../codec'
 import type { beginTurn } from './chats'
-import type { AgentVisual as Visual } from '../contracts'
+import type { AgentVisual as Visual, TypeStatus } from '../contracts'
 import { previewPeople } from './people'
 import { logServerError } from './log'
 
@@ -38,8 +38,9 @@ export function respond(
     meter: Meter
     onSource?: (reference: SourceReference) => void
   },
+  saved?: TypeStatus,
 ) {
-  const plan = planTurn(body)
+  const plan = planTurn(body, saved)
   const { question, lesson, memory, prose, fixed, catalog, focus, codes, direct } = plan
   const encoder = new TextEncoder()
   const cancel = new AbortController()
@@ -123,7 +124,15 @@ export function respond(
         // use the parsed code and the same rate-limited tool as native calls.
         if (direct) {
           scope?.meter.local()
-          if (direct === 'ask') emit({ text: 'What’s your OPS type code?' })
+          if (direct === 'ask')
+            emit({
+              text:
+                saved?.status === 'unsaved'
+                  ? 'What’s your OPS type code? Send it here, or save it once for every chat.\n\n' + typeMarker
+                  : saved?.status === 'off'
+                    ? 'Your saved type is turned off for chat. Turn on **My type** by the message box and ask again, or send me the code here.'
+                    : 'What’s your OPS type code?',
+            })
           else {
             activity(toolActivity('searchPeople'))
             const lookup = visualTools((card) => visuals.push(card), scope, fixed).searchPeople
@@ -449,7 +458,7 @@ export function respond(
           }
           if (requestSignal.aborted) status = 'stopped'
         }
-        const details = { ...(steps.length && { steps }), ...(covered && { covered }) }
+        const details = { ...(steps.length && { steps }), ...(covered && { covered }), ...(plan.savedType && { personalized: true }) }
         const savedTitle = await save({ ...reply, status, visuals, title, recallKeys: recall.used, details })
         if (covered && status === 'done') emit({ covered })
         if (savedTitle) emit({ title: savedTitle })

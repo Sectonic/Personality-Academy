@@ -18,8 +18,10 @@ import { DISCORD } from './community'
 import type { EntryContext } from './entry'
 import { HERO, PLACES } from './home'
 import { Composer } from './composer'
-import { replyBlocks } from './inline'
+import { aroundOffer, holdTypeMarker, replyBlocks, typeMarker } from './inline'
 import { Markdown } from './markdown'
+import { TypeDialog, TypeOffer, TypePill } from './MyType'
+import { savedType, useSavedType } from './saved-type'
 import { ResultsCard, Types } from './agent'
 import type { Usage } from './contracts'
 import { AnimalStack, Spectra, Spectrum, TypingExercise } from './diagrams'
@@ -416,7 +418,8 @@ function Retry({ id, busy }: { id: string; busy: boolean }) {
 
 // `busy` is whether a reply is running in this chat.
 // `readOnly` is a chat someone else is reading: nothing in it asks, retries or writes.
-export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, upgrade = false }: { upgrade?: boolean; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
+// `onPutInType` opens the type picker, for someone signed in. Without it a reply's offer is left out.
+export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, upgrade = false, onPutInType }: { upgrade?: boolean; onPutInType?: () => void; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
   const enter = fresh ? 'animate-rise' : ''
   if (message.role === 'user') {
     return (
@@ -440,7 +443,15 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
   // whose card has not arrived yet is simply not there yet.
   const streaming = status === 'thinking' || status === 'streaming'
   const { notice } = message
-  const blocks = replyBlocks(message.text, streaming)
+  const blocks = replyBlocks(streaming ? holdTypeMarker(message.text) : message.text, streaming)
+  // One offer to a reply, for its owner only.
+  const offerAt = onPutInType && !readOnly ? blocks.findIndex((block) => block.includes(typeMarker)) : -1
+  const say = (block: string, n: number) => {
+    const [before, after = ''] = aroundOffer(block)
+    const words = (text: string, key: string, last: boolean) => text.trim() && <Markdown key={key} text={text} live={fresh} streaming={streaming && last && n === blocks.length - 1} />
+    if (n !== offerAt) return words(before + after, `words${n}`, true)
+    return [words(before, `words${n}`, false), <TypeOffer key="offer" onOpen={onPutInType!} />, words(after, `after${n}`, true)]
+  }
   const visuals = status === 'stopped' ? [] : (message.visuals ?? (message.visual ? [message.visual] : []))
   // Each card keeps its own name within the reply, so what is open in one is not open in another.
   const card = (n: number) =>
@@ -453,7 +464,7 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
     <div className={`grid min-w-0 gap-4 ${enter}`}>
       {((streaming && !message.text) || !!message.steps?.length) && <Activity steps={message.steps ?? []} busy={streaming} />}
       {status === 'limit' && !message.text && <p className="text-[16.5px]/7">You’ve reached your message limit for today.</p>}
-      {blocks.flatMap((block, n) => [block.trim() && <Markdown key={`words${n}`} text={block} live={fresh} streaming={streaming && n === blocks.length - 1} />, n < blocks.length - 1 && card(n)])}
+      {blocks.flatMap((block, n) => [say(block, n), n < blocks.length - 1 && card(n)])}
       {visuals.slice(blocks.length - 1).map((_, n) => card(blocks.length - 1 + n))}
       {/* Out of messages, for one person or a whole network. It is said in the reply's own words, which
           arrive like any reply, in the same place and the same type, so nothing is drawn twice when the
@@ -539,6 +550,18 @@ export function Chat() {
   const lessonId = thread?.entry?.kind === 'lesson' ? thread.entry.id : thread?.lessonId ?? undefined
   const { progress, lastLesson } = useLearning(state.threads, lessonId)
   const guest = state.usage?.accounts && !state.usage.email
+  const email = state.usage?.email
+  const hasType = !!useSavedType().saved
+  useEffect(() => {
+    if (!email) return
+    void savedType.load()
+    // The choice is the account's. Another tab or device may have changed it meanwhile.
+    const refresh = () => document.visibilityState === 'visible' && void savedType.load()
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [email])
+  const [picking, setPicking] = useState(false)
+  const putInType = useCallback(() => setPicking(true), [setPicking])
   const last = thread?.messages.at(-1)
   const encourage = guest && !thread?.busy && last?.role === 'bot' && last.status === 'done' &&
     (Object.keys(progress).some(id => progress[id].length === findLesson(id)?.objectives.length)
@@ -703,6 +726,10 @@ export function Chat() {
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
   }, [thread, lessonId])
+  // The switch for a saved type takes a row from the thread. One that was at its end stays there.
+  useLayoutEffect(() => {
+    if (wasAtEnd.current) scroller.current!.scrollTop = scroller.current!.scrollHeight
+  }, [hasType])
   // Home and the tools open at their top, wherever the place before them had been scrolled to.
   useLayoutEffect(() => {
     if (stage !== 'thread') scroller.current!.scrollTop = 0
@@ -893,7 +920,7 @@ export function Chat() {
                 {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
                   <div key={message.id} data-turn={message.id} className="grid min-w-0">
                     {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
-                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} upgrade={guest && !state.usage?.networkBlocked} />
+                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} upgrade={guest && !state.usage?.networkBlocked} onPutInType={email ? putInType : undefined} />
                   </div>
                 ))}
               </Expanded>
@@ -928,7 +955,7 @@ export function Chat() {
                       {HERO[stage].title}
                     </span>
                   </h2>
-                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} />
+                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill />} />
                 </div>
                 <div key={stage} className="below @container w-full animate-rise">
                   {stage === 'home' && path && PathExample ? (
@@ -960,6 +987,7 @@ export function Chat() {
         {thread && (
           <div ref={foot} className="animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
+              {hasType && <div className="flex pb-2"><TypePill /></div>}
               {lessonId ? (
                 <LessonHeader key={lessonId} id={lessonId} progress={progress} onLesson={setPreview}>
                   {input}
@@ -970,6 +998,15 @@ export function Chat() {
           </div>
         )}
       </main>
+
+      {email && (
+        <TypeDialog
+          open={picking}
+          onOpenChange={setPicking}
+          // The button that opened it is gone once a type is saved. Carry on from the composer.
+          onSaved={() => requestAnimationFrame(() => window.matchMedia('(hover: hover)').matches && foot.current?.querySelector('textarea')?.focus())}
+        />
+      )}
 
       {preview && <LessonPreview id={preview} progress={progress} onStart={openLesson} onClose={() => setPreview(undefined)} />}
 

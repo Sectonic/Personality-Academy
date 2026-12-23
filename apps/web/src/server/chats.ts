@@ -122,7 +122,8 @@ export async function chats(visitor: string, recent?: string, selected?: string)
   }
 }
 
-type TurnDetails = { steps?: string[]; covered?: number[] }
+// `personalized` marks a reply written with the user's saved type at hand, so Share can say so.
+type TurnDetails = { steps?: string[]; covered?: number[]; personalized?: boolean }
 type Row = { details?: TurnDetails | null; id: string; run: string | null; question: string; answer: string; visual: Visual | Visual[] | null; status: BotMessage['status'] }
 
 export function botRow(row: Row): BotMessage {

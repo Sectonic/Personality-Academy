@@ -1,4 +1,5 @@
 import { waitUntil } from '@vercel/functions'
+import type { TypeStatus } from '../contracts'
 import type { Visual } from '../script'
 import { respond } from './agent'
 import { type ChatEvent, type Conversation } from './turn'
@@ -9,7 +10,7 @@ import { logServerError } from './log'
 
 // Only the response subscriber belongs to the HTTP connection. The worker keeps
 // reading the model stream until it finishes, the lease expires, or the user presses Stop.
-export async function startRun(visitor: string, run: string, body: Conversation, network: string, reservation: string) {
+export async function startRun(visitor: string, run: string, body: Conversation, network: string, reservation: string, saved?: TypeStatus) {
   const save = await beginTurn(visitor, body.threadId, body.messages.at(-1)!.content, run, body.entry)
   const stop = new AbortController()
   const sql = db()
@@ -44,7 +45,7 @@ export async function startRun(visitor: string, run: string, body: Conversation,
       const interval = setInterval(checkpoint, 1200)
       const meter = costMeter()
       let complete = false
-      const reader = respond(body, stop.signal, save, { visitor, run, network, meter }).getReader()
+      const reader = respond(body, stop.signal, save, { visitor, run, network, meter }, saved).getReader()
       const decoder = new TextDecoder()
       async function pump() {
         try {
