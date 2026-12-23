@@ -101,7 +101,7 @@ test('Social Type is chosen by the mark the person cards use', () => {
   for (const level of [1, 2, 3, 4] as const) expect(html).toContain(renderToStaticMarkup(<SocialMark level={level} />))
 })
 
-test('a chat from Type Search carries its filters in words and says where it began', () => {
+test('a chat from Type Search carries its filters to the assistant in words, and only its place to the label', () => {
   const filter: Filter = { name: 'jo', lead: 'Observer', perception: 'Intuition', last: 'B', social: 2 }
   const entry = entryContext.parse({ kind: 'search', page: 1, people: ['Jo A'], total: 4, filter })
   const [sent] = modelMessages([{ role: 'user', content: 'What do these people share?' }], entry)
@@ -113,9 +113,8 @@ test('a chat from Type Search carries its filters in words and says where it beg
       searchPeople: { name: 'jo', coins: ['Observer', 'N'], lastAnimal: 'B', social: 2 }, exact: true,
     },
   })
-  expect(describeOrigin(entry)).toEqual({ place: 'Type Search', detail: '“jo”, Intuition lead, Blast last, Social Type 2 · 4 people' })
-  // Asked before the people arrived: the filters are known and the count is not.
-  expect(describeOrigin(entryContext.parse({ kind: 'search', page: 1, people: [], filter: { observing: 'Oi' } })).detail).toBe('Oi')
+  // The label in the chat says none of this.
+  expect(describeOrigin(entry)).toEqual({ place: 'Type Search' })
   for (const bad of [{ lead: 'Boss' }, { boss: 'Observer' }, { name: 'x'.repeat(101) }, { social: 5 }])
     expect(entryContext.safeParse({ kind: 'search', page: 1, people: [], filter: bad }).success).toBe(false)
 })

@@ -262,7 +262,7 @@ try {
   assert.deepEqual(answer.covered, details.covered)
   const link = (await manageShares(id, { threadId: lessonThread, action: 'create' })).links[0]
   const sharedLesson = await snapshot(link.id)
-  assert.deepEqual(sharedLesson?.entry, { place: 'Lesson', detail: 'What OPS claims' })
+  assert.deepEqual(sharedLesson?.entry, { place: 'Lesson' })
   assert.ok(!JSON.stringify(sharedLesson?.messages).includes('covered'))
   await editThread(id, { action: 'remove', id: lessonThread })
   const titleThread = randomUUID()
@@ -301,6 +301,11 @@ try {
   await (await beginTurn(id, searchThread, 'What do these share?', randomUUID(), searched))({ text: 'Blast last', status: 'done' })
   await (await beginTurn(id, searchThread, 'And who else?', randomUUID()))({ text: 'More', status: 'done' })
   assert.deepEqual((await turns(id, searchThread)).entry, searched)
+  // A shared copy names the place and none of the filters, even one stored when copies held more.
+  const [sharedSearch] = (await manageShares(id, { threadId: searchThread, action: 'create' })).links
+  assert.deepEqual((await snapshot(sharedSearch.id))?.entry, { place: 'Type Search' })
+  await sql`update chat_share set entry_context=${sql.json({ place: 'Type Search', detail: '“pri”, Blast last' })} where id=${sharedSearch.id}`
+  assert.deepEqual((await snapshot(sharedSearch.id))?.entry, { place: 'Type Search' })
   const threadId = randomUUID()
   const publish = { threadId, action: 'create' } as const
   for (let i = 0; i < 28; i++)

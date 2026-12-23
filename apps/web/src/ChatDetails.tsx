@@ -50,23 +50,11 @@ export function Activity({ steps, busy }: { steps: string[]; busy: boolean }) {
   )
 }
 
-// A small label over the first question of a chat, saying what the asker had in front of them.
+// A small label over the first question of a chat, saying where it was asked.
 export function WorkspaceAttachment({ entry }: { entry: EntryContext }) {
   return <OriginLabel origin={describeOrigin(entry)} />
 }
 
 export function OriginLabel({ origin }: { origin: Origin }) {
-  const { place, detail, code } = origin
-  return (
-    <p className="type-small mb-1.5 flex max-w-full min-w-0 items-baseline gap-1.5 justify-self-end text-haze">
-      <span className="sr-only">Asked from</span>
-      <span className="shrink-0 font-semibold text-mist">{place}</span>
-      {detail && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span className={`truncate ${code ? 'font-mono tracking-[-0.02em]' : ''}`}>{detail}</span>
-        </>
-      )}
-    </p>
-  )
+  return <p className="type-small mb-1.5 justify-self-end text-haze">{`From ${origin.place}`}</p>
 }

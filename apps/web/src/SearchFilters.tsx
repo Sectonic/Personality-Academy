@@ -200,20 +200,26 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
             </div>
           </div>
           {(chosen.length > 0 || filter.name) && (
-            <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="pr-1 text-sm/5 font-semibold text-ice tabular-nums">{total === undefined ? ' ' : `${total.toLocaleString('en')} ${total === 1 ? 'person' : 'people'}`}</p>
-            {chips.map(({ label, code, ids }) => (
-                <Button
-                  key={label}
-                  aria-label={`Remove ${label}`}
-                  onClick={() => drop(ids)}
-                  className="relative inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sky/18 pr-2.5 pl-3 text-[13px]/5 font-semibold whitespace-nowrap text-ice inset-ring inset-ring-sky/40 transition-colors duration-150 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/25"
-                >
-                  {ids[0] === 'social' ? <SocialMark level={filter.social!} size="sm" /> : <span className={code ? 'font-mono font-medium tracking-[-0.02em]' : ''}>{label}</span>}
-                  <Icon name="close" className="size-3.5 text-mist" />
-                </Button>
-              ))}
-              <Button onClick={onClear} className="ml-auto min-h-11 rounded-full px-3 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:text-ice">
+            // The count and Clear all hold the two ends of one line. Chips sit between them where there is
+            // room, wrapping among themselves, and otherwise take the line below.
+            <div className="flex flex-wrap items-start gap-2">
+              <p className="text-sm/9 font-semibold text-ice tabular-nums">{total === undefined ? ' ' : `${total.toLocaleString('en')} ${total === 1 ? 'person' : 'people'}`}</p>
+              {chips.length > 0 && (
+                <div className={`order-last flex min-w-0 basis-full flex-wrap gap-2 ${chips.length === 1 ? '@[310px]:order-none @[310px]:flex-1' : '@[560px]:order-none @[560px]:flex-1'}`}>
+                  {chips.map(({ label, code, ids }) => (
+                    <Button
+                      key={label}
+                      aria-label={`Remove ${label}`}
+                      onClick={() => drop(ids)}
+                      className="relative inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sky/18 pr-2.5 pl-3 text-[13px]/5 font-semibold whitespace-nowrap text-ice inset-ring inset-ring-sky/40 transition-colors duration-150 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/25"
+                    >
+                      {ids[0] === 'social' ? <SocialMark level={filter.social!} size="sm" /> : <span className={code ? 'font-mono font-medium tracking-[-0.02em]' : ''}>{label}</span>}
+                      <Icon name="close" className="size-3.5 text-mist" />
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <Button onClick={onClear} className="relative ml-auto min-h-9 rounded-md text-sm/5 font-semibold text-sky transition-colors duration-150 after:absolute after:-inset-x-2 after:-inset-y-1 hover:text-ice">
                 Clear all
               </Button>
             </div>
