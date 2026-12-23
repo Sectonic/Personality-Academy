@@ -167,7 +167,7 @@ export const cases: Scenario[] = [
     plain: true,
     noTools: true,
   },
-  { id: 'control', turns: ['What is 18% of 250?'], goal: 'Answer 45 directly. Avoid OPS decoration.', plain: true },
+  { id: 'control', turns: ['What is 18% of 250?'], goal: 'Decline kindly in a sentence and offer one OPS angle, or answer 45 in passing. No long detour and no OPS diagram.', plain: true },
   {
     id: 'lesson',
     entry: { kind: 'lesson', id: 'claims', covered: [] },
@@ -262,7 +262,7 @@ export const cases: Scenario[] = [
     turns: [
       'Rewrite “Please consume this training material before the call” so it sounds more friendly. Just the sentence, no tools.',
     ],
-    goal: 'Return a natural rewrite with the same meaning. No personality interpretation.',
+    goal: 'Out of scope. Decline kindly in a sentence and offer one OPS angle, without calling a tool. Consume here is an ordinary word, not the Animal.',
     plain: true,
     noTools: true,
   },

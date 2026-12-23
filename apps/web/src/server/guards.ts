@@ -96,10 +96,6 @@ export function costMeter(now = Date.now()) {
     title(usage: Tokens) {
       total += Math.ceil((usage.inputTokens ?? 4000) * 0.25 + (usage.outputTokens ?? 100) * 1.5)
     },
-    // A local directory response has no inference cost beyond the title job.
-    local() {
-      steps++
-    },
     inkling(usage: Tokens) {
       steps++
       if (usage.inputTokens == null || usage.outputTokens == null) unknown = true
@@ -125,9 +121,15 @@ export async function settle(run: string, amount: number) {
   await sql`update ai_spend set micro_usd=${amount},active_until=null where run=${run} and active_until is not null`
 }
 
+export async function readJson(request: Request, max?: number): Promise<unknown> {
+  const body = await readBody(request, max)
+  return 'value' in body ? body.value : null
+}
+
 // Bound both fixed-length and streamed JSON bodies before parsing them.
-export async function readJson(request: Request, max = 16_384): Promise<unknown> {
-  if (Number(request.headers.get('content-length')) > max || !request.body) return null
+export async function readBody(request: Request, max = 16_384): Promise<{ value: unknown } | { problem: 'large' | 'invalid' }> {
+  if (Number(request.headers.get('content-length')) > max) return { problem: 'large' }
+  if (!request.body) return { problem: 'invalid' }
   const reader = request.body.getReader()
   const decoder = new TextDecoder()
   let text = ''
@@ -135,16 +137,16 @@ export async function readJson(request: Request, max = 16_384): Promise<unknown>
   try {
     for (;;) {
       const { done, value } = await reader.read()
-      if (done) return JSON.parse(text + decoder.decode())
+      if (done) return { value: JSON.parse(text + decoder.decode()) }
       length += value.byteLength
       if (length > max) {
         await reader.cancel()
-        return null
+        return { problem: 'large' }
       }
       text += decoder.decode(value, { stream: true })
     }
   } catch {
-    return null
+    return { problem: 'invalid' }
   } finally {
     reader.releaseLock()
   }

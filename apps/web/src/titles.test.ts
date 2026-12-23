@@ -39,7 +39,7 @@ test('follow the decision even on the first follow-up and preserve the title on 
     const context = { title: 'Play and Blast', opening, recent }
     const signal = new AbortController().signal
     const meter = costMeter()
-    meter.local()
+    meter.step({ inputTokens: 0, outputTokens: 0 }, undefined)
     expect(await decideTitle(context, signal, meter)).toBeUndefined()
     expect(meter.charge(true)).toBe(51)
     choice = 'rename'

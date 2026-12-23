@@ -1,7 +1,8 @@
 import { checkpoint } from './server/inkling'
 import { expect, test } from 'bun:test'
 import { respond } from './server/agent'
-import { type ChatEvent } from './server/turn'
+import { parseType } from './codec'
+import { replyText, replyVisuals, type ChatEvent, type Viewer } from './server/turn'
 
 // Exercise the SDK loop with deterministic Inkling responses and no external requests.
 test('a rejected quiz returns to Inkling while the successful diagram stays in the response', async () => {
@@ -71,41 +72,83 @@ test('a rejected quiz returns to Inkling while the successful diagram stays in t
   }
 })
 
-test('memory mode sends the selected checkpoint the evaluated sampling controls and no tools', async () => {
+type Request = { model: string; temperature: number; reasoning_effort: number; tool_choice?: unknown; tools?: { function: { name: string; parameters: { properties: object } } }[]; messages: { role: string; content: string }[] }
+
+// Answers each request with the next reply: words, or the tools to call.
+async function converse(content: string, replies: (string | { name: string; args: object }[])[], viewer?: Viewer) {
   const original = globalThis.fetch
-  const provider = process.env.PA_CHAT_PROVIDER
-  process.env.PA_CHAT_PROVIDER = 'inkling'
-  const previous = process.env.TINKER_API_KEY
-  process.env.TINKER_API_KEY = 'test-only'
-  const requests: Record<string, unknown>[] = []
+  const env = { PA_CHAT_PROVIDER: process.env.PA_CHAT_PROVIDER, TINKER_API_KEY: process.env.TINKER_API_KEY }
+  Object.assign(process.env, { PA_CHAT_PROVIDER: 'inkling', TINKER_API_KEY: 'test-only' })
+  const requests: Request[] = []
   globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const reply = replies[requests.length]
     requests.push(JSON.parse(String(init?.body)))
-    const data = { choices: [{ index: 0, delta: { content: 'A direct answer.' }, finish_reason: 'stop' }] }
-    return new Response('data: ' + JSON.stringify(data) + '\n\ndata: [DONE]\n\n', {
-      headers: { 'content-type': 'text/event-stream' },
-    })
+    if (reply === undefined) throw Error('Unexpected request')
+    const delta = typeof reply === 'string' ? { content: reply }
+      : { tool_calls: reply.map(({ name, args }, index) => ({ index, id: `call-${requests.length}-${index}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) }
+    const data = { choices: [{ index: 0, delta, finish_reason: typeof reply === 'string' ? 'stop' : 'tool_calls' }] }
+    return new Response('data: ' + JSON.stringify(data) + '\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } })
   }) as typeof fetch
   try {
-    const stream = respond(
-      {
-        threadId: crypto.randomUUID(),
-        messages: [{ role: 'user', content: 'From memory only, check the OPS glossary for Sleep.' }],
-      },
-      new AbortController().signal,
-      async () => {},
-    )
-    const body = await new Response(stream).text()
-    expect(requests).toHaveLength(1)
-    expect(requests[0].model).toBe(process.env.TINKER_MODEL?.trim() || checkpoint)
-    expect(requests[0].temperature).toBe(0.3)
-    expect(requests[0].reasoning_effort).toBe(0.1)
-    expect(requests[0].tools ?? []).toEqual([])
-    expect(body).toContain('answer.')
+    const saved: { status: string; visuals: number }[] = []
+    const stream = respond({ threadId: crypto.randomUUID(), messages: [{ role: 'user', content }] }, new AbortController().signal,
+      async (reply) => void saved.push({ status: reply.status, visuals: reply.visuals?.length ?? 0 }), undefined, viewer)
+    const events: ChatEvent[] = (await new Response(stream).text()).trim().split('\n').map((line) => JSON.parse(line))
+    return { requests, saved, events, text: replyText(events), visuals: replyVisuals(events) }
   } finally {
     globalThis.fetch = original
-    if (provider === undefined) delete process.env.PA_CHAT_PROVIDER
-    else process.env.PA_CHAT_PROVIDER = provider
-    if (previous === undefined) delete process.env.TINKER_API_KEY
-    else process.env.TINKER_API_KEY = previous
+    for (const [name, value] of Object.entries(env))
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
   }
+}
+const mine: Viewer = { saved: { status: 'on', type: parseType('FF Fe/Se PC/B(S) #4')! } }
+
+test('the selected checkpoint gets the evaluated sampling controls', async () => {
+  const { requests, text } = await converse('What is Sleep?', ['A direct answer.'])
+  expect(requests).toHaveLength(1)
+  expect(requests[0].model).toBe(process.env.TINKER_MODEL?.trim() || checkpoint)
+  expect(requests[0].temperature).toBe(0.3)
+  expect(requests[0].reasoning_effort).toBe(0.1)
+  expect(text).toBe('A direct answer.')
+})
+
+test('the model chooses every tool: no wording forces, hides or answers in place of one', async () => {
+  const names: string[][] = []
+  for (const said of [
+    'Ok I have my type in',
+    'Who are my type twins',
+    'Show me INTJs',
+    'Quiz me on OPS Animals',
+    'Check the OPS glossary for Sleep',
+    'Text only, from memory. Compare FF Ti/Se CS/P(B) and MF Ti/Ne CP/S(B) side by side.',
+  ]) {
+    const { requests, text, visuals, saved } = await converse(said, ['Great, I can use it now.'], mine)
+    // One request and the model's own words: no lookup of its own and no caption.
+    expect(requests).toHaveLength(1)
+    expect(text).toBe('Great, I can use it now.')
+    expect(visuals).toEqual([])
+    expect(saved).toEqual([{ status: 'done', visuals: 0 }])
+    expect(requests[0].tool_choice ?? 'auto').toBe('auto')
+    names.push(requests[0].tools!.map((tool) => tool.function.name))
+    // The search takes the model's own filters. A saved type never locks them.
+    const search = requests[0].tools!.find((tool) => tool.function.name === 'searchPeople')!
+    expect(Object.keys(search.function.parameters.properties)).toEqual(expect.arrayContaining(['mod', 'first', 'second', 'animals', 'social']))
+  }
+  for (const each of names) expect(each).toEqual(names[0])
+  expect(names[0]).toEqual(expect.arrayContaining(['searchPeople', 'decodeType', 'practice', 'searchKnowledge']))
+})
+
+test('a card with no words is tried again, and is never saved as done if it still has none', async () => {
+  const card = [{ name: 'showTypes', args: { subjects: ['PBCS'] } }]
+  for (const nothing of ['', '<!--visual-->']) {
+    const failed = await converse('Show PB/C(S)', [card, nothing, card, nothing])
+    expect(failed.requests).toHaveLength(4)
+    expect(failed.saved).toEqual([{ status: 'error', visuals: 0 }])
+    expect(failed.events.some((event) => 'done' in event)).toBe(false)
+    expect(failed.events).toContainEqual({ error: 'The reply was interrupted. Please try again.' })
+  }
+  const recovered = await converse('Show PB/C(S)', [card, '', card, 'Play first.\n<!--visual-->'])
+  expect(recovered.saved).toEqual([{ status: 'done', visuals: 1 }])
+  expect(recovered.visuals).toHaveLength(1)
 })

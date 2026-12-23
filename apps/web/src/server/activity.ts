@@ -2,6 +2,7 @@
 const actions = new Map([
   ['searchPeople', 'Searching the type directory'],
   ['showTypes', 'Preparing type diagrams'],
+  ['decodeType', 'Working out the type'],
   ['spectrum', 'Calculating trait spectra'],
   ['analytics', 'Analyzing the type directory'],
   ['practice', 'Preparing a practice question'],

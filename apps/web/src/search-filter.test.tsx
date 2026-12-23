@@ -105,7 +105,8 @@ test('a chat from Type Search carries its filters to the assistant in words, and
   const filter: Filter = { name: 'jo', lead: 'Observer', perception: 'Intuition', last: 'B', social: 2 }
   const entry = entryContext.parse({ kind: 'search', page: 1, people: ['Jo A'], total: 4, filter })
   const [sent] = modelMessages([{ role: 'user', content: 'What do these people share?' }], entry)
-  const data = JSON.parse(sent.content.slice(sent.content.indexOf('{'), sent.content.indexOf('\n\nQuestion')))
+  const words = String(sent.content)
+  const data = JSON.parse(words.slice(words.indexOf('{'), words.indexOf('\n\nQuestion')))
   expect(data).toEqual({
     kind: 'search', page: 1, people: ['Jo A'], total: 4,
     filters: {

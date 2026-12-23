@@ -4,13 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MessageView } from './chat'
 import { parseType } from './codec'
 import { matchesOf } from './coins'
-import type { SavedType, TypeStatus } from './contracts'
-import { typeMarker } from './inline'
+import type { DiscordStanding, SavedType, TypeStatus } from './contracts'
+import { accountMarker, discordMarker, typeMarker } from './inline'
 import { fullCode } from './ops'
 import { TypeInvite, TypePill } from './MyType'
 import { createSavedType, pillState, readDraft, savedType } from './saved-type'
 import { respond } from './server/agent'
-import type { ChatEvent } from './server/turn'
 import { savedTypeEdit } from './server/saved-type'
 import { planTurn, systemPrompt } from './server/turn'
 import { createChat } from './threads'
@@ -26,7 +25,7 @@ const ask = (...said: string[]) => ({
     { role: 'user' as const, content },
   ]),
 })
-const prompt = (body: ReturnType<typeof ask>, saved: TypeStatus = on) => systemPrompt(planTurn(body, saved), [])
+const prompt = (body: ReturnType<typeof ask>, saved: TypeStatus = on) => systemPrompt(planTurn(body, { saved }), [])
 
 test('only a legal OPS type can be saved, in any spelling, with an optional Social Type', () => {
   for (const [code, canonical] of [
@@ -54,46 +53,31 @@ test('a typed code fills in the coins and Social Type, and a partial one fills i
 
 test('the assistant knows whether a type is saved and switched on, and the type itself only while it is on', () => {
   const body = ask('What is my type?')
-  expect(prompt(body)).toContain(CODE)
+  // The Social Type is told apart from the code, so a search for the code never carries it along.
+  expect(prompt(body)).toContain('MF Ti/Ne CP/S(B), with Social Type 3 noted separately')
+  expect(prompt(body)).not.toContain(CODE)
   expect(prompt(body)).toContain('switch is ON')
-  const said = { off: 'switch is OFF', unsaved: 'has NOT saved a type', guest: 'not signed in' }
+  const said = { off: 'switch is OFF', unsaved: 'have NOT saved a type', guest: 'not signed in' }
   for (const [status, words] of Object.entries(said) as [keyof typeof said, string][]) {
     const told = prompt(body, { status })
     expect(told).toContain(words)
-    expect(told).toContain('Saved type:')
     expect(told).not.toContain('MF Ti/Ne CP/S(B)')
     // Only someone who can use the button is offered it.
     expect(told.includes(typeMarker)).toBe(status === 'unsaved')
+    expect(told.includes(accountMarker)).toBe(status === 'guest')
   }
-  expect(systemPrompt(planTurn(body), [])).not.toContain('Saved type:')
+  const unknown = systemPrompt(planTurn(body), [])
+  for (const marker of [typeMarker, accountMarker, discordMarker]) expect(unknown).not.toContain(marker)
 })
 
-test('typing practice, quizzes and requests not to be typed leave the saved type out', () => {
-  for (const said of [
-    ['I want to practice typing'],
-    ['Help me type Kanye West'],
-    ['Quiz me on OPS animals'],
-    ['Help me understand this OPS pattern without typing me.'],
-    // Still guessing, several turns after asking.
-    ['I want to practice typing', 'I think he leads with Se', 'Maybe Play first?'],
-  ])
-  {
-    expect(prompt(ask(...said))).not.toContain('MF Ti/Ne')
-    expect(prompt(ask(...said))).toContain('withheld')
-    expect(prompt(ask(...said), { status: 'unsaved' })).not.toContain(typeMarker)
+test('the Discord button is described only to someone signed in who has not connected it', () => {
+  const told = (saved: TypeStatus, discord?: DiscordStanding) => systemPrompt(planTurn(ask('How do I get more messages?'), { saved, discord }), [])
+  for (const saved of [on, { status: 'off' }, { status: 'unsaved' }] as const) {
+    expect(told(saved, 'unlinked')).toContain(discordMarker)
+    for (const standing of ['linked', 'verified', undefined] as const) expect(told(saved, standing)).not.toContain(discordMarker)
+    expect(told(saved, 'unlinked')).not.toContain(accountMarker)
   }
-  expect(prompt(ask('Hello', 'What does my type struggle with?'))).toContain(CODE)
-})
-
-test('asking who shares my type uses the saved one, and a type stated in the chat wins', () => {
-  expect(planTurn(ask('Who shares my type?')).direct).toBe('ask')
-  const own = planTurn(ask('Who shares my type?'), on)
-  expect(own.direct).toBe('lookup')
-  expect(own.fixed).toEqual({ mod: 'MF', first: 'Ti', second: 'Ne', animals: 'CPSB', social: 3 })
-  const stated = planTurn(ask('My OPS type is FF Ti/Se CS/P(B)', 'Who shares my type?'), on)
-  expect(stated.fixed).toEqual({ mod: 'FF', first: 'Ti', second: 'Se', animals: 'CSPB' })
-  // Nothing about the user's type in the question, so nothing is looked up.
-  expect(planTurn(ask('Who are you?'), on).fixed).toBeUndefined()
+  expect(told({ status: 'guest' }, 'unlinked')).not.toContain(discordMarker)
 })
 
 async function withFetch(stub: (url: string, init?: RequestInit) => Response | Promise<Response>, run: () => Promise<void>) {
@@ -123,9 +107,9 @@ test('the model receives the saved type, and only that reply is marked for Share
         const marks: unknown[] = []
         for (const saved of [on, { status: 'off' } as const])
           await new Response(
-            respond(ask('From memory only, what is Play?'), new AbortController().signal, async ({ details }) => void marks.push(details?.personalized), undefined, saved),
+            respond(ask('From memory only, what is Play?'), new AbortController().signal, async ({ details }) => void marks.push(details?.personalized), undefined, { saved }),
           ).text()
-        expect(sent.map((body) => body.includes(CODE))).toEqual([true, false])
+        expect(sent.map((body) => body.includes('MF Ti/Ne CP/S(B), with'))).toEqual([true, false])
         expect(marks).toEqual([true, undefined])
       },
     )
@@ -134,16 +118,6 @@ test('the model receives the saved type, and only that reply is marked for Share
       if (value === undefined) delete process.env[name]
       else process.env[name] = value
   }
-})
-
-test('with no code to look up, the reply offers to save one, or says the saved one is off', async () => {
-  const answer = async (saved?: TypeStatus) => {
-    const events = (await new Response(respond(ask('Who shares my type?'), new AbortController().signal, async () => {}, undefined, saved)).text()).trim().split('\n')
-    return events.map((line) => JSON.parse(line) as ChatEvent).map((event) => ('text' in event ? event.text : '')).join('')
-  }
-  expect(await answer({ status: 'unsaved' })).toContain(typeMarker)
-  expect(await answer({ status: 'off' })).toContain('turned off')
-  for (const saved of [{ status: 'off' }, { status: 'guest' }, undefined] as const) expect(await answer(saved)).not.toContain(typeMarker)
 })
 
 test('an offer becomes one button for its owner, and its marker is never shown', () => {

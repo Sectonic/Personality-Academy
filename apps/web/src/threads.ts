@@ -1,3 +1,4 @@
+import type { Attachment } from './attachments'
 import { lessonTitle } from './lessons'
 import { savedType } from './saved-type'
 import { history, readUsage, streamReply } from './transport'
@@ -7,7 +8,7 @@ import type { Usage } from './contracts'
 import { answer } from './script'
 import type { Reply, Visual } from './script'
 
-export type UserMessage = { id: string; seq: number; role: 'user'; text: string; queued: boolean }
+export type UserMessage = { id: string; seq: number; role: 'user'; text: string; queued: boolean; attachments?: readonly Attachment[] }
 export type BotMessage = {
   id: string
   seq: number
@@ -79,7 +80,7 @@ export function createChat({
   const running = new Map<string, () => void>()
   const listeners = new Set<() => void>()
 
-  const user = (text: string, queued = false): UserMessage => ({ id: `m${++seq}`, seq, role: 'user', text, queued })
+  const user = (text: string, queued = false, attachments: readonly Attachment[] = []): UserMessage => ({ id: `m${++seq}`, seq, role: 'user', text, queued, ...(attachments.length && { attachments }) })
   const bot = (over: Partial<BotMessage> = {}): BotMessage => ({ id: `m${++seq}`, seq, role: 'bot', text: '', status: 'thinking', ...over })
   const thread = (title: string, messages: Message[], pinned = false): Thread => ({
     id: live ? crypto.randomUUID() : `t${++threadSeq}`,
@@ -322,12 +323,13 @@ export function createChat({
     if (next) start(id, next.text)
   }
 
-  function send(text: string, id = state.activeId, entry?: EntryContext) {
-    const q = text.trim()
+  function send(text: string, id = state.activeId, entry?: EntryContext, files: readonly Attachment[] = []) {
+    // Files can be sent without a word. Every turn still needs a question to be found by.
+    const q = text.trim() || (files.length ? 'Take a look at this.' : '')
     if (!q) return false
     if (id === null) {
       const title = q.length > 34 ? `${q.slice(0, 33).trim()}…` : q
-      const created = thread(entry?.kind === 'lesson' ? lessonTitle(entry.id, title) : title, [user(q)])
+      const created = thread(entry?.kind === 'lesson' ? lessonTitle(entry.id, title) : title, [user(q, false, files)])
       if (entry) created.entry = entry
       set({ threads: [created, ...state.threads], activeId: created.id })
       start(created.id, q)
@@ -335,7 +337,7 @@ export function createChat({
     }
     const current = find(id)
     if (!current || current.unloaded) return false
-    const updated = { ...current, activity: undefined, messages: [...current.messages, user(q, current.busy)] }
+    const updated = { ...current, activity: undefined, messages: [...current.messages, user(q, current.busy, files)] }
     set({ threads: [updated, ...state.threads.filter((t) => t.id !== id)] })
     if (!current.busy) start(id, q)
     return true
@@ -353,7 +355,7 @@ export function createChat({
     send,
     newThread,
     // A question from another page always opens its own thread.
-    ask: (text: string) => send(text, null),
+    ask: (text: string, files?: readonly Attachment[]) => send(text, null, undefined, files),
     open,
     loadRecent,
     loadOlder,
@@ -362,8 +364,8 @@ export function createChat({
       if (!t || t.busy) return false
       const replies = t.messages.filter(m => m.role === 'bot')
       const index = replies.findIndex(m => m.id === messageId && (m.status === 'error' || m.status === 'stopped'))
-      const question = t.messages.filter(m => m.role === 'user' && !m.queued)[index]
-      return !!question && send(question.text, t.id)
+      const question = t.messages.filter((m): m is UserMessage => m.role === 'user' && !m.queued)[index]
+      return !!question && send(question.text, t.id, undefined, question.attachments)
     },
     stop(id = state.activeId) {
       if (id === null) return

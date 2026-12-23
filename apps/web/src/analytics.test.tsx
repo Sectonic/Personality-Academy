@@ -123,7 +123,7 @@ test('it never draws more than twelve categories or three groups, and survives m
 test('a search by family, Savior or last Animal reads in the same code-like line', () => {
   expect(filtersOf({ family: 'NF' })).toBe('NF')
   expect(filtersOf({ mod: 'FF', family: 'SF', savior: 'Ni', lastAnimal: 'B' })).toBe('FF SF Ni Savior (Blast) last')
-  expect(filtersOf({ first: 'Ti', lastAnimal: 'C', social: 2 })).toBe('Ti first (Consume) last #2')
+  expect(filtersOf({ first: 'Ti', lastAnimal: 'C', social: 2 })).toBe('Ti first (Consume) last · Social Type 2')
 })
 
 test('on a page of its own a chart stands on one card and drops the line naming its lone group', () => {

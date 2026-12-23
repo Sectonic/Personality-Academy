@@ -1,3 +1,4 @@
+import type { Attachment } from '../attachments'
 import { lessonTitle } from '../lessons'
 import { entryContext, type EntryContext } from '../entry'
 import { z } from 'zod'
@@ -34,8 +35,10 @@ export async function editThread(visitor: string, change: ThreadEdit) {
   }
 }
 
-export async function beginTurn(visitor: string, thread: string, question: string, run?: string, entry?: EntryContext) {
+export async function beginTurn(visitor: string, thread: string, question: string, run?: string, entry?: EntryContext, attachments?: readonly Attachment[]) {
   const sql = db()
+  // Only what each file is called and what kind it is. The files themselves are never stored.
+  const files = attachments?.map(({ name, mediaType }) => ({ name, mediaType }))
   const title = entry?.kind === 'lesson' ? lessonTitle(entry.id, question) : question.length > 34 ? question.slice(0, 33).trim() + '…' : question
   // Keep saving replies even if the application rolls out before the recall migration.
   const { id: turn, tracks_recall } = await sql.begin(async (tx) => {
@@ -43,8 +46,8 @@ export async function beginTurn(visitor: string, thread: string, question: strin
       on conflict do nothing returning to_jsonb(chat_thread) ? 'entry_context' as supports_entry`
     if (entry && created?.supports_entry)
       await tx`update chat_thread set entry_context=${tx.json(entry)} where visitor=${visitor} and id=${thread}`
-    const [row] = await tx`insert into chat_turn (visitor,thread,question,run_id,running_until)
-      values (${visitor},${thread},${question},${run ?? null},case when ${!!run} then now() + interval '4 minutes' end)
+    const [row] = await tx`insert into chat_turn (visitor,thread,question,run_id,running_until,details)
+      values (${visitor},${thread},${question},${run ?? null},case when ${!!run} then now() + interval '4 minutes' end,${files ? tx.json({ attachments: files }) : null})
       returning id, to_jsonb(chat_turn) ? 'recall_keys' as tracks_recall`
     await tx`update chat_thread set last_turn=greatest(last_turn,${row.id}::bigint) where visitor=${visitor} and id=${thread}`
     return row
@@ -53,7 +56,7 @@ export async function beginTurn(visitor: string, thread: string, question: strin
   return async (reply: { details?: TurnDetails; recallKeys?: string[]; text: string; visual?: Visual; visuals?: Visual[]; title?: string; status: 'done' | 'error' | 'stopped' }) => {
     const payload = reply.visuals?.length ? reply.visuals : reply.visual
     return sql.begin(async (tx) => {
-      const saved = await tx`update chat_turn set answer=${reply.text}, details=${reply.details ? sql.json(reply.details) : null}, visual=${payload ? sql.json(payload) : null},
+      const saved = await tx`update chat_turn set answer=${reply.text}, ${withDetails(reply.details)}, visual=${payload ? sql.json(payload) : null},
         ${tracks_recall && reply.recallKeys?.length ? tx`recall_keys=${reply.recallKeys},` : tx``}
         status=${reply.status}, running_until=null where visitor=${visitor} and id=${turn}
         and (${!run} or running_until > now()) returning id`
@@ -66,6 +69,9 @@ export async function beginTurn(visitor: string, thread: string, question: strin
     })
   }
 }
+
+// Added to what the turn already has, since the names of its files were stored when it began.
+export const withDetails = (details: TurnDetails = {}) => db()`details=coalesce(details,'{}'::jsonb) || ${db().json(details)}`
 
 const cursor = z.string().regex(/^[1-9]\d{0,18}$/).refine((s) => BigInt(s) <= 9223372036854775807n)
 export const historyQuery = z.union([
@@ -123,7 +129,8 @@ export async function chats(visitor: string, recent?: string, selected?: string)
 }
 
 // `personalized` marks a reply written with the user's saved type at hand, so Share can say so.
-type TurnDetails = { steps?: string[]; covered?: number[]; personalized?: boolean }
+// `attachments` belongs to the question. The rest belongs to the reply.
+type TurnDetails = { steps?: string[]; covered?: number[]; personalized?: boolean; attachments?: Attachment[] }
 type Row = { details?: TurnDetails | null; id: string; run: string | null; question: string; answer: string; visual: Visual | Visual[] | null; status: BotMessage['status'] }
 
 export function botRow(row: Row): BotMessage {
@@ -131,9 +138,10 @@ export function botRow(row: Row): BotMessage {
   for (const visual of visuals) {
     if (visual.kind === 'spectra') visual.rows = visual.rows.map(restoreSpectrum)
   }
+  const { attachments: _, ...details } = row.details ?? {}
   return {
     id: 'r' + row.id, seq: 0, role: 'bot', text: row.answer, status: row.status,
-    ...row.details,
+    ...details,
     ...(row.run && { run: row.run }),
     ...(Array.isArray(row.visual) ? { visuals } : { visual: row.visual ?? undefined }),
   }
@@ -162,7 +170,7 @@ export async function turns(visitor: string, thread: string, before?: string): P
   const messages: Message[] = []
   for (const row of rows.slice(0, turnSize).reverse()) {
     messages.push(
-      { id: 'q' + row.id, seq: 0, role: 'user', text: row.question, queued: false },
+      { id: 'q' + row.id, seq: 0, role: 'user', text: row.question, queued: false, ...(row.details?.attachments && { attachments: row.details.attachments }) },
       botRow(row),
     )
   }

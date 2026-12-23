@@ -3,7 +3,7 @@ import { allTypes } from './codec'
 import { codeOf } from './ops'
 import { axes, requestedRows, traitRow } from './traits'
 import { resolveSubject, restoreSpectrum, spectrumGroup } from './server/spectra'
-import { exerciseFrom, practiceSchema, wantsPractice } from './server/practice'
+import { exerciseFrom, practiceSchema } from './server/practice'
 import { history } from './transport'
 
 test('every full type has one exact position on each Academy trait axis', () => {
@@ -44,23 +44,7 @@ test('a partial subject spans all legal completions, including PBCS above BPCS',
   expect(thread.messages[1].content).toContain('PB/C(S)')
 })
 
-test('direct practice requests open a lesson, while typing yourself stays conversational', () => {
-  for (const request of [
-    'teach me to type someone',
-    'Show me how to type a friend',
-    'quiz me on Animals',
-    'Walk me through typing someone.',
-  ])
-    expect(wantsPractice(request)).toBe(true)
-  for (const request of [
-    'Help me figure out my type',
-    'what is a type?',
-    'No quiz please',
-    'Do not quiz me',
-    'Show me type MF Ti/Ne CP/S(B)',
-    'Show me type diagrams',
-  ])
-    expect(wantsPractice(request)).toBe(false)
+test('an exercise keeps every clue, moves its answers around and rejects a broken choice', () => {
   const step = { observation: 'A', prompted: false, question: 'Which?', options: ['X', 'Y'], answer: 'X', why: 'Because' }
   const read = 'Insufficient evidence'
   expect(exerciseFrom({ steps: [step, { ...step, observation: 'B' }], read })?.steps.map((s) => s.clue)).toEqual([0, 1])

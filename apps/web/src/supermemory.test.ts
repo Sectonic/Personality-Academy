@@ -1,6 +1,5 @@
 import { test, expect } from 'bun:test'
 import { conversationQuery, recallOps, recallWindow } from './server/supermemory'
-import { requestedView } from './server/guidance'
 
 test('automatic retrieval uses recent user messages only, without assistant replies or UI payload', () => {
   const query = conversationQuery([
@@ -12,8 +11,6 @@ test('automatic retrieval uses recent user messages only, without assistant repl
   expect(query).toContain('collecting details')
   expect(query).toContain('How would I check that?')
   expect(query).not.toMatch(/avoid committing|private payload|example.com|assistant:/)
-  expect(requestedView('How many types are there in OPS without Social Types?')).toBeUndefined()
-  expect(requestedView('How many types in the OPS directory have zero people?')).toBe('analytics')
 })
 
 test('connected recall and tool lookups share a five-result cap per search and a rolling exclusion set', async () => {

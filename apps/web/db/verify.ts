@@ -10,12 +10,14 @@ import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { directoryTraitCounts } from './trait-counts'
 import { traitCounts } from '../src/trait-heights'
+import type { AgentVisual } from '../src/contracts'
 import { visualTools } from '../src/server/visual-tools'
 import { analyze, directoryOverview } from '../src/server/analytics'
 import { db } from '../src/server/db'
 import { beginTurn, chats, editThread, readRun, turns } from '../src/server/chats'
 import { limit } from '../src/limits'
 import { networkPool, usage } from '../src/server/quota'
+import { settle } from '../src/server/guards'
 import { axes, traitRow } from '../src/traits'
 import { resolveSubject, spectrumGroup } from '../src/server/spectra'
 import { previewPeople, search } from '../src/server/people'
@@ -48,6 +50,23 @@ try {
   assert.equal((await readRun(id, run))?.message.status, 'stopped')
   assert.equal((await readRun(id, run))?.message.text, '')
   await editThread(id, { action: 'remove', id: inProgress })
+  // A turn knows when it was asked, what it cost, and what its files were called. Never the files.
+  const spendRun = randomUUID(), withFiles = randomUUID()
+  assert.ok((await usage(id, network, true, new Date(+now + 2000), spendRun)).allowed)
+  const file = { name: 'notes.md', mediaType: 'text/markdown' as const }
+  const finishFiles = await beginTurn(id, withFiles, 'Read this', spendRun, undefined, [{ ...file, data: 'c2VjcmV0' }])
+  await finishFiles({ text: 'Done', status: 'done', details: { steps: ['Writing the reply'] } })
+  await settle(spendRun, 4321)
+  const [joined] = await sql`select s.micro_usd::int as cost, m.created_at > now() - interval '1 minute' as fresh, m.details from chat_turn m
+    join ai_spend s on s.run=m.run_id where m.visitor=${id}`
+  assert.deepEqual(joined, { cost: 4321, fresh: true, details: { attachments: [file], steps: ['Writing the reply'] } })
+  const [question, reply] = (await turns(id, withFiles)).messages
+  assert.deepEqual(question.role === 'user' && question.attachments, [file])
+  assert.ok(!('attachments' in reply))
+  // One run is one charge. Sending it again takes nothing.
+  await assert.rejects(usage(id, network, true, new Date(+now + 3000), spendRun))
+  await sql`delete from ai_spend where run=${spendRun}`
+  await editThread(id, { action: 'remove', id: withFiles })
   const thread = randomUUID()
   const finish = await beginTurn(id, thread, 'Teach me')
   assert.equal((await turns(id, thread)).messages[1].role, 'bot')
@@ -165,6 +184,20 @@ try {
   const shown: string[] = []
   const lookup = visualTools((visual) => shown.push(visual.kind)).analytics.execute!
   const options = { toolCallId: 'verify', messages: [], context: {} }
+  // Type twins match on the 512 code. A Social Type filter is only ever asked for, and always on show.
+  const twins = { mod: 'FF', first: 'Fe', second: 'Se', animals: 'PCBS' } as const
+  const matches: AgentVisual[] = []
+  const people = visualTools((visual) => matches.push(visual)).searchPeople.execute!
+  const all = await people(twins, options)
+  assert.ok('total' in all && all.total === 4)
+  assert.ok(matches[0].kind === 'results' && matches[0].page.people.length === 4 && !matches[0].page.query.social)
+  const narrowed = await people({ ...twins, social: 4 }, options)
+  assert.ok('total' in narrowed && narrowed.total < 4 && narrowed.totalWithoutSocialFilter === 4)
+  for (const social of [1, 2, 3, 4]) await people({ ...twins, social }, options)
+  assert.ok(matches.slice(1).every((visual) => visual.kind === 'results' && visual.page.query.social))
+  const before = matches.length
+  await people({ ...twins, display: false }, options)
+  assert.equal(matches.length, before)
   const queryTypes = { dimension: 'type', bottom: 8, includeZero: true } as const
   const plain = await lookup({ ...queryTypes, display: false }, options)
   assert.deepEqual(shown, [])

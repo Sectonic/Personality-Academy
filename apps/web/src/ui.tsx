@@ -78,6 +78,8 @@ export function SheetHandle({ className = '' }: { className?: string }) {
 }
 
 const ICONS = {
+  attach: <path d="M15.8 9.3l-5.9 5.9a3.7 3.7 0 0 1-5.2-5.2l6.3-6.3a2.5 2.5 0 0 1 3.5 3.5l-6.2 6.2a1.2 1.2 0 0 1-1.7-1.7l5.4-5.4" />,
+  file: <path d="M5 3h6.5L15 6.5V17H5zM11.5 3v3.5H15M7.5 10.5h5M7.5 13.5h3.5" />,
   send: <path d="M10 16V4M5 9l5-5 5 5" />,
   stop: <rect x="5.5" y="5.5" width="9" height="9" rx="2" fill="currentColor" />,
   share: <path d="M10 12.5V3.5M6.5 6.5L10 3l3.5 3.5M4.5 10.5v5.5h11v-5.5" />,
