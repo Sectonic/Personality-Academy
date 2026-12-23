@@ -26,6 +26,10 @@ export function installFakeDiscord() {
     if (url.hostname !== 'discord.com') return real(input, init)
     if (url.pathname === '/api/oauth2/token') {
       const form = new URLSearchParams(await request.text())
+      // The application is not a public client, so Discord turns away a request without its secret.
+      if (!form.get('client_id') || !form.get('client_secret')) return Response.json({ error: 'invalid_client' }, { status: 401 })
+      if (form.get('grant_type') === 'authorization_code' && form.get('redirect_uri') !== process.env.BETTER_AUTH_URL + '/api/auth/callback/discord')
+        return Response.json({ error: 'invalid_grant' }, { status: 400 })
       if (form.get('grant_type') === 'refresh_token') {
         discord.refreshes++
         if (discord.mode === 'stalled') return new Promise<Response>(() => {})

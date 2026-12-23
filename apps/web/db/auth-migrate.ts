@@ -22,4 +22,5 @@ await sql`create table if not exists pa_discord (
   failed_at timestamptz,
   tried_at timestamptz not null default now()
 )`
+await sql`alter table pa_discord enable row level security`
 await sql.end()
