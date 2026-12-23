@@ -60,5 +60,6 @@ export async function snapshot(id: string): Promise<Snapshot | null> {
       botRow({ ...turn, id: String(i), run: null, status: 'done' }))
   })
   const entry = row.entry_context
-  return { ...(entry && { entry }), title: row.title, createdAt: row.created_at.toISOString(), messages }
+  // Copies made earlier also stored what was on show. Only the place goes out.
+  return { ...(entry && { entry: { place: entry.place } }), title: row.title, createdAt: row.created_at.toISOString(), messages }
 }

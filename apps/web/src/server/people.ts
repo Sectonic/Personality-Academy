@@ -1,7 +1,10 @@
 import { portraitUrls } from './portrait'
 import { z } from 'zod'
 import { functions, modalities, parseType } from '../codec'
+import { COINS, matchesOf } from '../coins'
+import type { CoinId, Selection } from '../coins'
 import type { Page, Profile, Search } from '../contracts'
+import { codeOf } from '../ops'
 import { db } from './db'
 
 export const filters = z
@@ -38,8 +41,11 @@ export const filters = z
       .describe('Optional extra filter, separate from the 512 code. Omit unless requested.'),
   })
   .strict()
+// The Type Chart's ten coins, as Type Search sends them. Kept out of `filters`, which the agent's tools use.
+const coin = (options: readonly string[]) => z.enum(options).optional()
+const selection = z.object(Object.fromEntries(COINS.map(({ id, options }) => [id, coin(options)])) as Record<CoinId, ReturnType<typeof coin>>).strict()
 // `recent` lists people in the archive's own order instead of by name.
-export const pagination = z.object({ query: filters, offset: z.number().int().min(0).max(100000).default(0), recent: z.boolean().default(false) })
+export const pagination = z.object({ query: filters, selection: selection.default({}), offset: z.number().int().min(0).max(100000).default(0), recent: z.boolean().default(false) })
 type Row = Pick<Profile, 'id' | 'name' | 'links' | 'code'> & {
   portrait_key: string | null
   image: string | null
@@ -78,8 +84,9 @@ export function previewPeople(query: Search) {
   return search(query, 0, 4)
 }
 
-export async function search(query: Search, offset = 0, pageSize: 4 | 12 = 12, recent = false): Promise<Page> {
+export async function search(query: Search, offset = 0, pageSize: 4 | 12 = 12, recent = false, selection: Selection = {}): Promise<Page> {
   const sql = db()
+  const codes = Object.keys(selection).length ? matchesOf(selection).map(codeOf) : null
   const rows = await sql<Row[]>`
     with matches as (
       select p.id, p.name, p.archive_page, p.image, case when p.portrait_source=p.image then p.portrait_key end as portrait_key, p.social, p.links, t.code,
@@ -87,13 +94,15 @@ export async function search(query: Search, offset = 0, pageSize: 4 | 12 = 12, r
       from person p join ops_type t on p.type_code=t.code
       where p.listed
       ${conditions(query)}
+      ${codes ? sql`and t.code = any(${codes}::text[])` : sql``}
     )
     select *, count(*) over()::int as total from matches
     where strpos(label,term)>0
     order by ${recent ? sql`archive_page, id` : sql`(label=term) desc, starts_with(label,term) desc,
       (name in ('Will Smith','Keanu Reeves','Kristen Stewart','Ryan Gosling')) desc,label,id`}
     limit ${pageSize} offset ${offset}`
-  const total = rows[0]?.total ?? 0
+  // A page past the end has no rows to carry the count.
+  const total: number = rows[0]?.total ?? (offset ? (await search(query, 0, 4, recent, selection)).total : 0)
   const people = rows.map(({ id, name, image, portrait_key, code, social, links }) => ({
     id,
     name,
