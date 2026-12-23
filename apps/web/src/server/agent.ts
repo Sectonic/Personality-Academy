@@ -21,7 +21,7 @@ import { practiceSchema } from './practice'
 import { replyBlocks, visualMarker } from '../inline'
 import { parseType } from '../codec'
 import type { beginTurn } from './chats'
-import type { AgentVisual as Visual } from '../contracts'
+import type { AgentVisual as Visual, ParsedType } from '../contracts'
 import { previewPeople } from './people'
 import { logServerError } from './log'
 
@@ -38,8 +38,9 @@ export function respond(
     meter: Meter
     onSource?: (reference: SourceReference) => void
   },
+  saved?: ParsedType,
 ) {
-  const plan = planTurn(body)
+  const plan = planTurn(body, saved)
   const { question, lesson, memory, prose, fixed, catalog, focus, codes, direct } = plan
   const encoder = new TextEncoder()
   const cancel = new AbortController()
@@ -449,7 +450,7 @@ export function respond(
           }
           if (requestSignal.aborted) status = 'stopped'
         }
-        const details = { ...(steps.length && { steps }), ...(covered && { covered }) }
+        const details = { ...(steps.length && { steps }), ...(covered && { covered }), ...(plan.savedType && { personalized: true }) }
         const savedTitle = await save({ ...reply, status, visuals, title, recallKeys: recall.used, details })
         if (covered && status === 'done') emit({ covered })
         if (savedTitle) emit({ title: savedTitle })

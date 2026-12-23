@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Textarea } from '@ui-sdk/react/textarea'
 
@@ -13,6 +13,8 @@ type Props = {
   onSend: (text: string) => boolean
   busy?: boolean
   onStop?: () => void
+  // Sits at the foot of the big composer, across from its button.
+  tools?: ReactNode
 }
 
 // What the one button does right now. With nothing running it sends. While a reply is running it
@@ -21,7 +23,7 @@ export const actionOf = (busy: boolean, text: string): 'send' | 'stop' | 'queue'
 
 const ACTION_ICON = 'col-start-1 row-start-1 transition-[opacity,scale] duration-150 ease-strong'
 
-export function Composer({ variant, label, placeholder, onSend, busy = false, onStop }: Props) {
+export function Composer({ variant, label, placeholder, onSend, busy = false, onStop, tools }: Props) {
   const [text, setText] = useState('')
   const hero = variant === 'hero'
   // Examples take turns, slowly: one fades out, the next fades in, in the same place. They hold still
@@ -91,6 +93,8 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
       </span>
       {/* One button, one place, one size. Only as Stop is it not the form's submit, so stopping can
           never send, and sending can never stop. */}
+      <div className={hero ? 'flex items-center justify-between gap-2' : 'contents'}>
+      {hero && <div className="-ml-2.5 min-w-0">{tools}</div>}
       <Button
         type={action === 'stop' ? 'button' : 'submit'}
         aria-label={name}
@@ -107,6 +111,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
           ))}
         </span>
       </Button>
+      </div>
     </form>
   )
 }

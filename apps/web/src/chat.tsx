@@ -20,6 +20,8 @@ import { HERO, PLACES } from './home'
 import { Composer } from './composer'
 import { replyBlocks } from './inline'
 import { Markdown } from './markdown'
+import { TypePill } from './MyType'
+import { savedType, useSavedType } from './saved-type'
 import { ResultsCard, Types } from './agent'
 import type { Usage } from './contracts'
 import { AnimalStack, Spectra, Spectrum, TypingExercise } from './diagrams'
@@ -539,6 +541,11 @@ export function Chat() {
   const lessonId = thread?.entry?.kind === 'lesson' ? thread.entry.id : thread?.lessonId ?? undefined
   const { progress, lastLesson } = useLearning(state.threads, lessonId)
   const guest = state.usage?.accounts && !state.usage.email
+  const email = state.usage?.email
+  const hasType = !!useSavedType().saved
+  useEffect(() => {
+    if (email) void savedType.load()
+  }, [email])
   const last = thread?.messages.at(-1)
   const encourage = guest && !thread?.busy && last?.role === 'bot' && last.status === 'done' &&
     (Object.keys(progress).some(id => progress[id].length === findLesson(id)?.objectives.length)
@@ -703,6 +710,10 @@ export function Chat() {
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
   }, [thread, lessonId])
+  // The switch for a saved type takes a row from the thread. One that was at its end stays there.
+  useLayoutEffect(() => {
+    if (wasAtEnd.current) scroller.current!.scrollTop = scroller.current!.scrollHeight
+  }, [hasType])
   // Home and the tools open at their top, wherever the place before them had been scrolled to.
   useLayoutEffect(() => {
     if (stage !== 'thread') scroller.current!.scrollTop = 0
@@ -928,7 +939,7 @@ export function Chat() {
                       {HERO[stage].title}
                     </span>
                   </h2>
-                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} />
+                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill />} />
                 </div>
                 <div key={stage} className="below @container w-full animate-rise">
                   {stage === 'home' && path && PathExample ? (
@@ -960,6 +971,7 @@ export function Chat() {
         {thread && (
           <div ref={foot} className="animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
+              {hasType && <div className="flex pb-2"><TypePill /></div>}
               {lessonId ? (
                 <LessonHeader key={lessonId} id={lessonId} progress={progress} onLesson={setPreview}>
                   {input}

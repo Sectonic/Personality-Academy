@@ -5,7 +5,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { Icon, button } from './ui'
 
 // One link to a copy of a chat. The newest comes first.
-type SharedLink = { id: string; title: string; createdAt: string }
+type SharedLink = { id: string; title: string; createdAt: string; personalized?: boolean }
 
 const address = (id: string) => `${import.meta.env.DEV ? window.location.origin : site}/share/${id}`
 
@@ -19,9 +19,9 @@ async function link(threadId: string): Promise<SharedLink | 'busy'> {
   })
   if (response.status === 409) return 'busy'
   if (!response.ok) throw new Error(`share ${response.status}`)
-  const body = (await response.json()) as { links?: SharedLink[] }
+  const body = (await response.json()) as { links?: SharedLink[]; personalized?: boolean }
   if (!body.links?.[0]?.id) throw new Error('share: unexpected reply')
-  return body.links[0]
+  return { ...body.links[0], personalized: body.personalized }
 }
 
 // The thread menu's look, from chat.tsx, which this file cannot import a constant from without a cycle at load.
@@ -87,6 +87,9 @@ export function ShareButton({ threadId }: { threadId: string }) {
             <Icon name="share" className="size-5 text-mist" />
             Share
           </MenuItem>
+        )}
+        {ready?.personalized && (
+          <p role="note" className="type-small max-w-[240px] px-3 py-2 text-mist">Replies here used your saved type and may mention it.</p>
         )}
         {(made === 'busy' || made === 'failed') && (
           <p role="status" className="type-small max-w-[240px] px-3 py-2 text-mist">

@@ -17,6 +17,8 @@ export type ParsedType = {
   order: SpectrumOrder
   social: 1 | 2 | 3 | 4 | null
 }
+// The user's own type, and whether replies may use it.
+export type SavedType = { type: ParsedType; use: boolean }
 export type Search = {
   name?: string
   first?: Fn

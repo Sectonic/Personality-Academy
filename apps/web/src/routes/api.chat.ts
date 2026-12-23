@@ -3,6 +3,7 @@ import { chatMode } from '../server/provider'
 import { readJson, rate, slowDown, AdmissionError } from '../server/guards'
 import { z } from 'zod'
 import { startRun } from '../server/run'
+import { typeForChat } from '../server/saved-type'
 import { readRun } from '../server/chats'
 import { networkKey, sameOriginJson, validSession } from '../server/network'
 import { createFileRoute } from '@tanstack/react-router'
@@ -50,7 +51,7 @@ export const Route = createFileRoute('/api/chat')({
         headers.set('X-PA-Used', String(result.usage.used))
         headers.set('X-PA-Reset', result.usage.resetAt)
         const run = z.uuid().catch(() => crypto.randomUUID()).parse(request.headers.get('X-PA-Run'))
-        return new Response(await startRun(id, run, body.data, network, reservation), { headers })
+        return new Response(await startRun(id, run, body.data, network, reservation, email ? await typeForChat(id) : undefined), { headers })
       },
     },
   },
