@@ -1,9 +1,9 @@
-import { AccountMenu, Places, SavePrompt } from './AccountControls'
+import { AccountMenu, Places, SavePrompt, SettingsDialog } from './AccountControls'
 import { accountLink } from './account'
 import { lazy, Suspense, memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/react/alert-dialog'
 import { Button } from '@ui-sdk/react/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/react/dialog'
@@ -16,6 +16,8 @@ import { Analytics } from './analytics'
 import { ChartWorkspace } from './ChartWorkspace'
 import { DISCORD } from './community'
 import type { EntryContext } from './entry'
+import { discordLimit, limit, limitPrompt } from './limits'
+import type { LimitPrompt } from './limits'
 import { HERO, PLACES } from './home'
 import { Composer } from './composer'
 import { replyBlocks } from './inline'
@@ -41,7 +43,7 @@ import { UNTITLED, chat } from './threads'
 import { useChatState, useChatView } from './useChatState'
 import type { View } from './useChatState'
 import type { ChatState, Message, Thread } from './threads'
-import { MODAL, Brand, Expanded, Icon, SheetHandle, button, calm, sheet, sheetNow } from './ui'
+import { MODAL, Brand, DiscordMark, Expanded, Icon, SheetHandle, button, calm, sheet, sheetNow } from './ui'
 import type { Expansion } from './ui'
 
 const MENU_ITEM = 'flex min-h-11 w-full cursor-default items-center gap-3 rounded-xl px-3 text-[15px]/5 font-medium outline-none data-highlighted:bg-sky/15'
@@ -186,7 +188,7 @@ export function UsageMeter({ usage }: { usage: Usage }) {
       </Meter>
       <p className="type-small flex flex-wrap justify-between gap-x-3 text-haze tabular-nums">
         <span>
-          {usage.used} of {usage.limit} messages today
+          {Math.min(usage.used, usage.limit)} of {usage.limit} messages today
         </span>
         {out && resets ? <span>Resets {resets}</span> : usage.mode === 'local' && <span>Sample replies</span>}
       </p>
@@ -261,7 +263,7 @@ function Sidebar({ state, onOpen, onGo, onPick, bare = false }: { state: ChatSta
         )}
       </nav>
       {state.usage ? (
-        state.usage.email ? <AccountMenu email={state.usage.email}><UsageMeter usage={state.usage} /></AccountMenu>
+        state.usage.email ? <AccountMenu email={state.usage.email} discord={!!state.usage.discord}><UsageMeter usage={state.usage} /></AccountMenu>
           : state.usage.accounts ? <a className={button.link + ' px-3'} href={accountLink(true)}>Create free account</a>
           : <UsageMeter usage={state.usage} />
       ) : (
@@ -416,7 +418,7 @@ function Retry({ id, busy }: { id: string; busy: boolean }) {
 
 // `busy` is whether a reply is running in this chat.
 // `readOnly` is a chat someone else is reading: nothing in it asks, retries or writes.
-export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, upgrade = false }: { upgrade?: boolean; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
+export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, offer = 'community', onSettings }: { offer?: LimitPrompt; onSettings?: () => void; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
   const enter = fresh ? 'animate-rise' : ''
   if (message.role === 'user') {
     return (
@@ -458,8 +460,33 @@ export const MessageView = memo(function MessageView({ message, fresh, busy = fa
       {/* Out of messages, for one person or a whole network. It is said in the reply's own words, which
           arrive like any reply, in the same place and the same type, so nothing is drawn twice when the
           last of them lands. Under them, one plain link to where the conversation can carry on. */}
-      {status === 'limit' && upgrade && <a className={button.link} href={accountLink(true)}>Create a free account for 50 messages a day</a>}
-      {status === 'limit' && !upgrade && (
+      {status === 'limit' && offer === 'signup' && <a className={button.link} href={accountLink(true)}>Create a free account for {limit} messages a day</a>}
+      {status === 'limit' && (offer === 'connect' || offer === 'join') && (
+        <div className={`grid gap-4 ${fresh ? 'animate-word' : ''}`}>
+          <p className="text-[16.5px]/7">
+            {offer === 'connect'
+              ? `Join the PA Discord server and connect your Discord account to get ${discordLimit} messages a day.`
+              : `Your Discord is connected. Join the PA Discord server, then re-check in Settings to get ${discordLimit} messages a day.`}
+          </p>
+          {/* Too wide for one row on a phone, so there they stack at one width. */}
+          <div className="grid w-fit gap-2 md:flex">
+            <a href={DISCORD} target="_blank" rel="noopener noreferrer" className={button.primary}>
+              Join the server
+              <Icon name="external" className="size-4" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+            <Button onClick={onSettings} className={button.ghost}>
+              {offer === 'connect' ? <><DiscordMark />Connect Discord</> : 'Open Settings'}
+            </Button>
+          </div>
+        </div>
+      )}
+      {status === 'limit' && offer === 'unlocked' && (
+        <p className={`text-[16.5px]/7 ${fresh ? 'animate-word' : ''}`}>
+          You’re verified and now have {discordLimit} messages a day. Send your message again to continue.
+        </p>
+      )}
+      {status === 'limit' && offer === 'community' && (
         <p className={`text-[16.5px]/7 ${fresh ? 'animate-word' : ''}`}>
           <a href={DISCORD} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky underline decoration-sky/40 underline-offset-2 transition-colors duration-150 hover:text-ice">
             Keep the conversation going with <span className="whitespace-nowrap">our community<Icon name="external" className="ml-1.5 inline-block size-4 align-[-2px]" /></span>
@@ -513,7 +540,10 @@ const PathSwitch = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m 
 const PathExample = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathExample }))) : null
 
 export function Chat() {
-  const { path } = useSearch({ from: '/app' })
+  const { path, settings: returned, error: returnedError } = useSearch({ from: '/app' })
+  const navigate = useNavigate()
+  const [settings, setSettings] = useState(!!returned)
+  const showSettings = useCallback(() => setSettings(true), [])
   const state = useChatState()
   const view = useChatView()
   // What the middle of the page shows: a conversation once one is selected, otherwise Home or a tool.
@@ -893,7 +923,7 @@ export function Chat() {
                 {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
                   <div key={message.id} data-turn={message.id} className="grid min-w-0">
                     {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
-                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} upgrade={guest && !state.usage?.networkBlocked} />
+                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} offer={limitPrompt(state.usage)} onSettings={showSettings} />
                   </div>
                 ))}
               </Expanded>
@@ -972,6 +1002,20 @@ export function Chat() {
       </main>
 
       {preview && <LessonPreview id={preview} progress={progress} onStart={openLesson} onClose={() => setPreview(undefined)} />}
+
+      {state.usage?.email && (
+        <SettingsDialog
+          email={state.usage.email}
+          discord={!!state.usage.discord}
+          error={returnedError}
+          open={settings}
+          onOpenChange={(open) => {
+            setSettings(open)
+            // Coming back from Discord is over once this closes. A reload should not open it again.
+            if (!open && returned) void navigate({ to: '.', search: {}, replace: true, resetScroll: false })
+          }}
+        />
+      )}
 
       <Dialog presentation={target?.sheet ? 'sheet' : 'dialog'} open={target?.kind === 'rename' && target.open} onOpenChange={(open) => !open && closeTarget()}>
         <DialogContent className={MODAL}>

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { MessageView, ReplyStatus, followTo } from './chat'
+import type { LimitPrompt } from './limits'
 import type { UserMessage } from './threads'
 import type { BotMessage } from './threads'
 
@@ -128,6 +129,30 @@ test('daily and network limits offer a direct Discord invite without retry or em
     expect(notice.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')).toContain('Keep the conversation going with our community')
     expect(notice).not.toMatch(/mailto:|Retry/)
   }
+})
+
+test('each kind of limit offers the next step that applies', () => {
+  const view = (offer: LimitPrompt) => renderToStaticMarkup(<MessageView message={reply({ status: 'limit', text: 'Limit.' })} fresh={false} offer={offer} />)
+  const words = (offer: LimitPrompt) => view(offer).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  const invite = 'href="https://discord.com/invite/s4v5yQdnE9"'
+
+  expect(words('signup')).toContain('Create a free account for 50 messages a day')
+  expect(view('signup')).not.toContain(invite)
+
+  expect(words('connect')).toContain('Join the PA Discord server and connect your Discord account to get 200 messages a day.')
+  expect(view('connect')).toContain(invite)
+  expect(view('connect')).toMatch(/<button[^>]*>.*Connect Discord<\/button>/)
+
+  expect(words('join')).toContain('Your Discord is connected. Join the PA Discord server, then re-check in Settings to get 200 messages a day.')
+  expect(view('join')).toContain(invite)
+  expect(view('join')).toMatch(/<button[^>]*>Open Settings<\/button>/)
+
+  expect(words('unlocked')).toContain('now have 200 messages a day. Send your message again')
+  expect(view('unlocked')).not.toContain(invite)
+
+  expect(words('community')).toContain('Keep the conversation going with our community')
+  expect(view('community')).toContain(invite)
+  expect(words('community')).not.toMatch(/200|Connect/)
 })
 
 test('composer announces only the active reply, including tool work and retries', () => {

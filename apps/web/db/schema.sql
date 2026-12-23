@@ -22,24 +22,24 @@ create index if not exists person_type on person(type_code);
 create table if not exists daily_usage (
   visitor uuid primary key,
   day date not null,
-  used smallint not null constraint daily_usage_50_check check (used between 1 and 50)
+  used smallint not null constraint daily_usage_200_check check (used between 1 and 200)
 );
 create index if not exists usage_day on daily_usage(day);
 
 create table if not exists network_usage (
   fingerprint text primary key,
   day date not null,
-  used smallint not null constraint network_usage_125_check check (used between 1 and 125)
+  used smallint not null constraint network_usage_500_check check (used between 1 and 500)
 );
--- Upgrade existing counters without resetting today’s usage.
+-- Widen existing counters without resetting today’s usage. The application enforces each tier.
+alter table daily_usage drop constraint if exists daily_usage_used_check, drop constraint if exists daily_usage_50_check;
+alter table network_usage drop constraint if exists network_usage_used_check, drop constraint if exists network_usage_125_check;
 do $$ begin
-  if exists (select 1 from pg_constraint where conrelid = 'daily_usage'::regclass and conname = 'daily_usage_used_check') then
-    alter table daily_usage drop constraint daily_usage_used_check,
-      add constraint daily_usage_50_check check (used between 1 and 50);
+  if not exists (select 1 from pg_constraint where conrelid = 'daily_usage'::regclass and conname = 'daily_usage_200_check') then
+    alter table daily_usage add constraint daily_usage_200_check check (used between 1 and 200);
   end if;
-  if exists (select 1 from pg_constraint where conrelid = 'network_usage'::regclass and conname = 'network_usage_used_check') then
-    alter table network_usage drop constraint network_usage_used_check,
-      add constraint network_usage_125_check check (used between 1 and 125);
+  if not exists (select 1 from pg_constraint where conrelid = 'network_usage'::regclass and conname = 'network_usage_500_check') then
+    alter table network_usage add constraint network_usage_500_check check (used between 1 and 500);
   end if;
 end $$;
 create table if not exists chat_thread (

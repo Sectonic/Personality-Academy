@@ -33,7 +33,7 @@ Open [the landing page](http://localhost:3210/) or [the app](http://localhost:32
 - Accepted generations run on the server. Run `bun run db:migrate` before upgrading for the run ID and lease columns. Refresh reconnects to saved progress without a second model request. Explicit Stop clears the lease. Retry sends the original question as a new message and uses one allowance. Automatic tool corrections stay within the current message.
 - The worker uses Vercel waitUntil and a three-minute generation deadline. Configure the host to allow that duration. An interrupted server process cannot resume inference. Its unfinished turn becomes stopped after the four-minute lease expires.
 - Recent loads 25 summaries at a time by last activity. The first page also includes pinned titles and the selected chat, even when it is older. Opening a saved chat loads its last 20 turns. Scrolling up fetches earlier turns by ID. Run `bun run db:migrate` when upgrading an existing database to backfill the activity index without reimporting the directory.
-- At midnight UTC both daily allowances reset. Each accepted send counts against 20 per guest when accounts are enabled, 50 per account and 125 per shared IP. Only a keyed digest of the IP is stored. On Vercel the server uses the platform’s client address header. For local runs without a client address all requests share the loopback bucket. Clearing cookies does not reset the network counter.
+- At midnight UTC both daily allowances reset. Each accepted send counts against 20 per guest when accounts are enabled, 50 per account and 125 per shared IP. An account with verified membership of the PA Discord server gets 200, counted against a separate 500 per shared IP. Only a keyed digest of the IP is stored. On Vercel the server uses the platform’s client address header. For local runs without a client address all requests share the loopback bucket. Clearing cookies does not reset the network counter.
 - The Aside scan reads the OPS Celebrity Archive into `.review.local/ops.json`. Keep this file local. Import validates the codes against 512 types and upserts people. Missing Social Types stay unknown. Portraits load from Wix. The archive cards provide no individual profile URLs.
 - The agent selects directory filters. Search shows four people initially. Show more opens numbered pages of up to twelve matches from `/api/people`. Show less restores the original four. Paging does not spend a message.
 
@@ -41,7 +41,7 @@ Open [the landing page](http://localhost:3210/) or [the app](http://localhost:32
 
 Run `bun run db:migrate` before starting the updated server. The Postgres database is the shared ledger for all instances. Chat history has no automatic expiry.
 
-- Admission stops at 10,000 accepted messages or a $300 estimated budget each UTC day, whichever comes first. Set `PA_DAILY_BUDGET_USD` to lower the budget, including zero to disable paid requests. Each new reply must have $1.50 available. Reservations, 50/125 counters and concurrency checks commit together. Two simultaneous replies per visitor and four per network are allowed.
+- Admission stops at 10,000 accepted messages or a $300 estimated budget each UTC day, whichever comes first. Set `PA_DAILY_BUDGET_USD` to lower the budget, including zero to disable paid requests. Each new reply must have $1.50 available. Reservations, personal and network counters and concurrency checks commit together. Two simultaneous replies per visitor and four per network are allowed.
 - Completed replies release unused funds based on estimated Inkling, Flash and Flash-Lite token costs and reported Google Search queries. Failure or interruption retains at least the reservation. A lost worker releases its concurrency slot after four minutes. The app cannot guarantee the provider invoice. Prices, delayed billing, unreported usage and other clients sharing the key can differ. Review [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and set a separate [provider spend cap](https://ai.google.dev/gemini-api/docs/billing#project-spend-caps) where available.
 - Each fixed minute allows 10 chat requests, 40 directory searches or pages and 20 analytics queries per browser cookie. Shared network limits are 25, 100 and 50 respectively. Network-only limits are 20 sharing requests, 120 history or usage requests and 360 reconnect polls. Request counts include rejected attempts. Only temporary accounting rows are pruned.
 - Chat silently checks same-origin JSON requests and a signed, short-lived HttpOnly session cookie from the usage endpoint. The browser renews it once if needed. This checks session continuity, not human identity. No CAPTCHA or third-party verification script runs.
@@ -117,8 +117,32 @@ Indexing and automatic memory processing finish separately. The [extraction guid
 Keep the existing guest-only behavior until the database and at least one sign-in method are ready. Use a strong random `BETTER_AUTH_SECRET` and set `BETTER_AUTH_URL` to the origin serving the app. Use a separate secret and database in development. Run `bun db/auth-migrate.ts` against the intended `DATABASE_URL` after the ordinary migration and before enabling sign-in. This creates Better Auth tables, an internal owner mapping and a record of retired guest IDs.
 
 - Email uses `RESEND_API_KEY` and `RESEND_FROM` with a verified sending domain. Signup and password reset use six-digit codes valid for ten minutes.
-- Google uses `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact callback path `/api/auth/callback/google` on the app origin.
-- Discord uses `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. Register `/api/auth/callback/discord` on the same origin.
+- Google uses `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact callback path `/api/auth/callback/google` on the app origin. The account page does not offer Google, only Discord and email.
+- Discord uses `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. See [Discord membership](#discord-membership).
 - For local testing only, set `BETTER_AUTH_URL` to http://localhost:3272 and `PA_AUTH_TEST_DIR` to a fresh private temporary directory outside the project. Run `bun run dev --host localhost --port 3272 --strictPort` and `bun db/verify-accounts.ts`. The local mail sink replaces Resend and is disabled in production and on Vercel. Remove the temporary directory after testing.
 
-Signing in imports this browser’s guest history, shares, lesson progress and daily usage. Overlapping lessons use the account thread. Each guest can be claimed once. The daily limit totals 50 messages including guest use. Logging out returns to a fresh guest. Workspace shortcuts stay in the browser.
+Signing in imports this browser’s guest history, shares, lesson progress and daily usage. Overlapping lessons use the account thread. Each guest can be claimed once. The daily limit includes guest use. Logging out returns to a fresh guest. Workspace shortcuts stay in the browser.
+
+## Discord membership
+
+Signing in with Discord, or connecting it in Settings, lets the server confirm that someone is in the PA Discord server. Verified members get 200 messages a day instead of 50.
+
+1. Run `bun run db:migrate` and then `bun db/auth-migrate.ts` against the intended `DATABASE_URL`. The first widens the usage counters. The second creates `pa_discord` and makes each Google or Discord identity unique. It stops if one is already attached to two accounts. Do both before setting the Discord variables.
+2. In the Discord Developer Portal, open the application's OAuth2 page and add these redirects exactly:
+   - `https://personality.academy/api/auth/callback/discord`
+   - `http://localhost:3210/api/auth/callback/discord` for development, matching the port in `BETTER_AUTH_URL`
+3. Set the server variables.
+
+| Variable | Value |
+| --- | --- |
+| `DISCORD_CLIENT_ID` | The application's client ID |
+| `DISCORD_CLIENT_SECRET` | The application's client secret |
+| `DISCORD_GUILD_ID` | Optional. The server to check, `834150982811123782` by default |
+
+The app requests `identify`, `email` and `guilds`. It needs no bot. The server asks Discord for the person's server list and stores only whether the PA server is in it, plus their display name and avatar. Better Auth encrypts the stored tokens.
+
+- Membership is checked on sign-in, on linking and when someone presses Re-check membership. A positive answer is refreshed after a day and a negative one after 15 minutes. That refresh runs after the response, so chat never waits for Discord.
+- A rate limit or outage keeps the last answer. The larger allowance ends three days after checks start failing.
+- A Discord account needs a verified email address to sign up or link. One Discord account can belong to one Personality Academy account. The 200 messages are also counted against a keyed digest of the Discord ID, so moving it to another account or signing up again does not reset the day.
+
+Run `bun run check:discord` against a migrated local database to exercise these flows through the real routes with a simulated Discord.

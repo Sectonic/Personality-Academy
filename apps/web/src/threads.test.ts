@@ -430,7 +430,7 @@ test('a blocked request reports the applicable limit and the server reset time',
       const last = store.getState().threads[0].messages.at(-1)
       expect(last).toMatchObject({
         role: 'bot', status: 'limit',
-        text: (networkBlocked ? 'This network has reached its daily message limit.' : 'You’ve reached your message limit for today.')
+        text: (networkBlocked ? 'This network has reached its daily message limit.' : 'You’ve reached today’s limit of 50 messages.')
           + ' You can chat again at ' + new Date(resetAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.',
       })
     }

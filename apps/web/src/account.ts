@@ -12,6 +12,21 @@ export function accountLink(register: boolean | 'forgot' = false) {
   )
 }
 
+const oauthErrors: Record<string, string> = {
+  access_denied: 'You cancelled before finishing. Nothing was changed.',
+  email_not_verified: 'Verify your email address in Discord, then try again.',
+  email_not_found: 'Your Discord account has no email address. Add and verify one in Discord, then try again.',
+  account_not_linked: 'You already have an account with this email. Log in to it, then connect Discord in Settings.',
+  account_already_linked_to_different_user: 'That Discord account is already connected to another Personality Academy account.',
+  state_mismatch: 'That link expired. Please try again.',
+}
+
+// The code a provider or the server adds to the address after a failed attempt. Never show it as is.
+export function oauthError(code: unknown) {
+  if (typeof code !== 'string' || !code) return ''
+  return Object.hasOwn(oauthErrors, code) ? oauthErrors[code] : 'That didn’t work. Please try again in a moment.'
+}
+
 export async function post(path: string, data: object = {}) {
   const res = await fetch('/api/auth/' + path, {
     method: 'POST',

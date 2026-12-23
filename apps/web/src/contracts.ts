@@ -51,7 +51,21 @@ export type AgentVisual =
   | { kind: 'results'; page: Page }
 
 export type ChatMode = 'gemini' | 'inkling' | 'local'
-export type Usage = { accounts?: boolean; email?: string; networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: ChatMode }
+// Where a signed-in person stands with the Academy's Discord server. Absent when Discord is not configured.
+export type DiscordStanding = 'unlinked' | 'linked' | 'verified'
+// Why a membership check has no new answer: Discord refused the token, was unavailable, or was asked too soon.
+export type DiscordProblem = 'reconnect' | 'busy' | 'wait'
+export type DiscordAccount =
+  | { standing: 'unlinked' }
+  | {
+      standing: Exclude<DiscordStanding, 'unlinked'>
+      name: string | null
+      avatar: string | null
+      // Discord answered that they are not in the server, rather than not answering.
+      absent: boolean
+      removable: boolean
+    }
+export type Usage = { accounts?: boolean; email?: string; discord?: DiscordStanding; networkBlocked?: boolean; used: number; limit: number; resetAt: string; mode: ChatMode }
 
 export type Subject = { kind: 'person'; person: Profile } | { kind: 'type'; type: ParsedType } | { kind: 'animals'; order: SpectrumOrder }
 

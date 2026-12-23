@@ -2,12 +2,16 @@ import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { privateHeaders, unlisted } from '../seo'
-import { changeSession, post, returnPath } from '../account'
+import { changeSession, oauthError, post, returnPath } from '../account'
 import { Aurora } from '../Aurora'
-import { Icon, button } from '../ui'
+import { DiscordMark, Icon, button } from '../ui'
 
 export const Route = createFileRoute('/account')({
-  validateSearch: (s) => ({ back: returnPath(s.back), mode: String(s.mode ?? '') }),
+  validateSearch: (s): { back: string; mode: string; error?: string } => ({
+    back: returnPath(s.back),
+    mode: String(s.mode ?? ''),
+    ...(typeof s.error === 'string' && { error: s.error }),
+  }),
   headers: () => privateHeaders,
   head: () => ({ meta: [{ name: 'robots', content: unlisted }, { title: 'Account | Personality Academy' }] }),
   component: Account,
@@ -25,13 +29,13 @@ const field =
   'w-full rounded-2xl bg-abyss/40 border border-sky/20 px-4 py-3 text-base text-ice placeholder:text-haze focus:border-sky transition-colors hover:border-sky/40'
 const secondary = 'min-h-11 text-sm font-semibold text-sky transition-colors hover:text-ice'
 function Account() {
-  const { back, mode } = Route.useSearch()
+  const { back, mode, error: returned } = Route.useSearch()
   const [step, setStep] = useState<keyof typeof titles>(mode === 'forgot' || mode === 'finish' || mode === 'signup' ? mode : 'login')
   const [providers, configure] = useState<Record<string, boolean>>()
   const otpInput = useRef<HTMLInputElement>(null)
   const [email, address] = useState('')
   const [busy, waiting] = useState(false)
-  const [error, fail] = useState('')
+  const [error, fail] = useState(() => oauthError(returned))
   const [note, notify] = useState('')
   const start = step === 'signup' || step === 'login'
   const code = step === 'verify' || step === 'reset'
@@ -39,6 +43,8 @@ function Account() {
   useEffect(() => {
     if (code) otpInput.current?.focus()
   }, [code])
+  // A provider's error belongs beside the Discord button, not under the email form.
+  const refused = start && !!error && error === oauthError(returned)
   const go = (next: keyof typeof titles) => {
     fail('')
     notify('')
@@ -145,6 +151,11 @@ function Account() {
             className="size-14 justify-self-center"
           />
           <h1 className="mb-1 text-center text-[32px]/10 font-bold tracking-[-0.045em]">{titles[step]}</h1>
+          {refused && (
+            <p role="alert" className="text-center text-sm leading-6 text-mist">
+              {error}
+            </p>
+          )}
           {code && (
             <p className="text-center text-sm leading-6 text-mist">
               Enter the six-digit code sent to{' '}
@@ -159,29 +170,32 @@ function Account() {
             )
           ) : (
             <>
-              {start &&
-                ['google', 'discord']
-                  .filter((p) => providers?.[p])
-                  .map((provider) => (
-                    <button
-                      key={provider}
-                      disabled={busy}
-                      className="min-h-12 rounded-full border border-sky/30 bg-sky/10 hover:bg-sky/20"
-                      onClick={() =>
-                        run(async () => {
-                          const { url } = await post('sign-in/social', {
-                            provider,
-                            callbackURL: '/account?mode=finish&back=' + encodeURIComponent(back),
-                            disableRedirect: true,
-                          })
-                          if (!url) throw Error('Sign-in unavailable')
-                          location.assign(url)
-                        })
-                      }
-                    >
-                      Continue with {provider === 'google' ? 'Google' : 'Discord'}
-                    </button>
-                  ))}
+              {start && providers?.discord && (
+                <button
+                  disabled={busy}
+                  className={button.ghost + ' min-h-12'}
+                  onClick={() =>
+                    run(async () => {
+                      const { url } = await post('sign-in/social', {
+                        provider: 'discord',
+                        callbackURL: '/account?mode=finish&back=' + encodeURIComponent(back),
+                        errorCallbackURL: '/account?' + new URLSearchParams({ mode: step, back }),
+                        disableRedirect: true,
+                      })
+                      if (!url) throw Error('Sign-in unavailable')
+                      location.assign(url)
+                    })
+                  }
+                >
+                  <DiscordMark />
+                  Continue with Discord
+                </button>
+              )}
+              {start && providers?.email && providers.discord && (
+                <p className="flex items-center gap-3 text-sm text-haze before:h-px before:flex-1 before:bg-sky/15 after:h-px after:flex-1 after:bg-sky/15">
+                  or use your email
+                </p>
+              )}
               {providers?.email && (
                 <form
                   key={step}
@@ -303,11 +317,11 @@ function Account() {
                   )}
                 </form>
               )}
-              {providers && !Object.values(providers).some(Boolean) && <p>Sign-in is unavailable right now.</p>}
+              {providers && !providers.email && !providers.discord && <p>Sign-in is unavailable right now.</p>}
             </>
           )}
           <div role="status" className="text-center text-sm text-mist empty:hidden">
-            {error || note}
+            {refused ? '' : error || note}
           </div>
         </div>
       </section>
