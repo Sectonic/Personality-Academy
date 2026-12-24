@@ -155,6 +155,38 @@
     @media (pointer: coarse) { animation-iteration-count: 1; }
   }
 }
+/* The chat composer. The same parts in every mode, in the same order, so the field is never made again:
+   only where they sit changes. Compact is one line. Otherwise the words have the full width and the buttons
+   a row beneath. Expanded is a page to write in, as tall as the screen in view allows once the header, a
+   strip of the thread and a lesson's bar (--above) have their room. Files and notes come out of its height. */
+@utility composer-dock {
+  display: grid;
+  min-height: 56px;
+  grid-template: 'files files files' auto 'tools field send' minmax(auto, 1fr) 'note note note' auto / auto minmax(0, 1fr) auto;
+  align-items: end;
+  align-content: end;
+  column-gap: 4px;
+  > ul { grid-area: files; }
+  > .composer-tools { grid-area: tools; }
+  > .composer-field { grid-area: field; }
+  > .composer-note { grid-area: note; }
+  /* Its wrapper has no box of its own here. */
+  > .contents > [data-action] { grid-area: send; }
+  &:not([data-mode='compact']) {
+    grid-template: 'files files files' auto 'field field field' minmax(auto, 1fr) 'tools . send' auto 'note note note' auto / auto minmax(0, 1fr) auto;
+    > .composer-field { align-self: start; }
+    /* Words scrolled past an edge fade out there. At rest the fade falls on the padding, clear of any line. */
+    textarea { mask-image: linear-gradient(transparent, #000 12px calc(100% - 8px), transparent); }
+  }
+  &[data-mode='expanded'] {
+    height: min(var(--seen, 100dvh) * 0.6 + 58px, 518px, var(--seen, 100dvh) - 92px - var(--above, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    > .composer-field { align-self: stretch; }
+    /* Files keep to one row, which scrolls sideways, and leave the rest to the words. */
+    > ul { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    > ul > li { flex-shrink: 0; }
+  }
+}
 /* Attach and My type, side by side in the chat composer. Each keeps a full 44 by 44 to press, and the two
    meet without overlapping. The icons lean towards the edge they share, 28 apart, and each lights or
    rings a 32 disc round itself. Attach's icon stays where it is on its own. */

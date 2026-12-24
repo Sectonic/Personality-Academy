@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { chapters } from './curriculum'
 import { coveredFor, lessons } from './lessons'
@@ -7,6 +7,8 @@ import { Icon, button } from './ui'
 type Progress = Record<string, number[]>
 
 const ENTER = 'transition-[scale,opacity,background-color] duration-420 ease-strong motion-reduce:transition-none'
+// Never taller than about half the screen, so the bar and the composer stay in view on a phone.
+const PANEL = 'clamp(96px, var(--seen, 100dvh) - 350px, min(52dvh, 480px))'
 // A row that opens from nothing, in the flow, so what is above it moves up instead of being covered.
 const FOLD = 'grid transition-[grid-template-rows,opacity,visibility] duration-420 ease-strong motion-reduce:transition-none'
 
@@ -36,6 +38,8 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
   return (
     <nav
       aria-label="Lesson"
+      // How much of the screen this takes above the composer, so one opened tall still leaves it room.
+      style={{ '--above': `calc(${complete ? 104 : 52}px + ${open ? PANEL : '0px'})` } as CSSProperties}
       className="w-full rounded-[28px] bg-raised inset-ring inset-ring-sky/14"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return
@@ -43,10 +47,9 @@ export function LessonHeader({ id, progress, onLesson, children }: { id: string;
         toggle.current?.focus()
       }}
     >
-      {/* Never taller than about half the screen, so the bar and the composer stay in view on a phone. */}
       <div id={panel} inert={!open} className={`${FOLD} ${open ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr] opacity-0'}`}>
         <div className="min-h-0 overflow-hidden">
-          <div tabIndex={0} aria-label="Lesson objectives" role="region" className="max-h-[clamp(96px,calc(var(--seen,100dvh)-350px),min(52dvh,480px))] overflow-y-auto overscroll-contain focus-visible:outline-sky px-5 pt-5 pb-3 [scrollbar-width:thin]">
+          <div tabIndex={0} aria-label="Lesson objectives" role="region" style={{ maxHeight: PANEL }} className="overflow-y-auto overscroll-contain focus-visible:outline-sky px-5 pt-5 pb-3 [scrollbar-width:thin]">
             <p className="text-[12.5px]/4 font-medium text-haze">
               Chapter {chapterAt + 1} · {chapters[chapterAt].title}
             </p>

@@ -769,6 +769,29 @@ export function Chat() {
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
   }, [thread, lessonId])
+  // The composer grows and shrinks with the message being written. A thread that was at its end stays there.
+  useEffect(() => {
+    const log = scroller.current
+    if (stage !== 'thread' || !log) return
+    // How the thread last stood, once settled. The browser moves it on its own when it grows, so a scroll
+    // that comes with a new height says nothing about the reader.
+    const look = () => ({ height: log.clientHeight, full: log.scrollHeight, atEnd: log.scrollHeight - log.scrollTop - log.clientHeight < 80 })
+    let was = look()
+    const settle = () => {
+      if (log.clientHeight === was.height) was = look()
+    }
+    const watch = new ResizeObserver(() => {
+      // More of a reply may have arrived since, without a scroll.
+      if (log.scrollHeight === was.full ? was.atEnd : log.scrollHeight - log.scrollTop - was.height < 80) log.scrollTop = log.scrollHeight
+      was = look()
+    })
+    log.addEventListener('scroll', settle, { passive: true })
+    watch.observe(log)
+    return () => {
+      log.removeEventListener('scroll', settle)
+      watch.disconnect()
+    }
+  }, [stage])
   // Home and the tools open at their top, wherever the place before them had been scrolled to.
   useLayoutEffect(() => {
     if (stage !== 'thread') scroller.current!.scrollTop = 0
