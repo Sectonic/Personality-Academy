@@ -1,7 +1,7 @@
 import { AccountMenu, Places, SavePrompt, SettingsDialog } from './AccountControls'
 import { accountLink } from './account'
-import { lazy, Suspense, memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/react/alert-dialog'
@@ -569,6 +569,25 @@ function since(state: ChatState): number {
 // moving to another chat and back.
 const openIn = new Map<string, string>()
 
+// Whether the page is laid out as on a phone, the same line as `md` in the styles. The server cannot know.
+const MD = '(min-width: 43.75rem)'
+const phoneNow = () => !matchMedia(MD).matches
+const watchPhone = (changed: () => void) => {
+  const query = matchMedia(MD)
+  query.addEventListener('change', changed)
+  return () => query.removeEventListener('change', changed)
+}
+const usePhone = () => useSyncExternalStore(watchPhone, phoneNow, () => undefined)
+
+// Where Type Search's bar goes, over the ground that covers the cards passing under it. Until the bar is
+// there, its ghost holds the room.
+const BarPlace = ({ at, ghost, q, className }: { at?: Ref<HTMLDivElement>; ghost: boolean; q?: string; className: string }) => (
+  <div ref={at} className={`group/bar w-full max-w-[680px] animate-word ${className}`}>
+    <div aria-hidden="true" className="page-ground pointer-events-none absolute -top-[60px] -bottom-3.5 left-1/2 w-[100cqw] -translate-x-1/2 opacity-0 transition-opacity duration-150 group-data-stuck/bar:opacity-100" />
+    {ghost && <BarGhost q={q} />}
+  </div>
+)
+
 // Only the local design review links load the prototypes.
 const PathSwitch = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathSwitch }))) : null
 const PathExample = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathExample }))) : null
@@ -587,8 +606,9 @@ export function Chat() {
   // browser's Back button. Moving from one conversation to another is not a change of stage.
   const goal: View | 'thread' = state.activeId ? 'thread' : view
   const [stage, setStage] = useState(goal)
-  // Where Type Search puts its bar: in the place of the big composer. Its query is read here for the first
-  // paint alone.
+  // Where Type Search puts its bar: in the place of the big composer, or on a phone above what scrolls. Its
+  // query is read here for the first paint alone.
+  const phone = usePhone()
   const [bar, setBar] = useState<HTMLElement | null>(null)
   const typed = useRouterState({ select: (s) => readPlace(s.location.search).q })
   const aim = useRef(goal)
@@ -600,7 +620,7 @@ export function Chat() {
     // Between Home and the tools only what sits under the big composer changes. The whole middle of the page
     // changes when Learn or a conversation arrives or leaves, and Type Search on a phone, where it has no
     // heading. stage.css reads this.
-    document.documentElement.dataset.shift = [stage, goal].some((place) => place === 'thread' || place === 'learn' || (place === 'search' && !matchMedia('(min-width: 43.75rem)').matches)) ? 'stage' : 'below'
+    document.documentElement.dataset.shift = [stage, goal].some((place) => place === 'thread' || place === 'learn' || (place === 'search' && phoneNow())) ? 'stage' : 'below'
     document.startViewTransition(() => flushSync(() => setStage(aim.current)))
   }, [goal, stage])
   const active = state.threads.find((t) => t.id === state.activeId)
@@ -955,114 +975,120 @@ export function Chat() {
             )}
           </div>
         </div>
-        <div
-          ref={scroller}
-          data-scroller=""
-          role={stage === 'thread' ? 'log' : undefined}
-          aria-label={stage === 'thread' ? 'Conversation' : undefined}
-          tabIndex={0}
-          onWheel={takeOver}
-          onPointerDown={takeOver}
-          onTouchMove={takeOver}
-          onKeyDown={takeOver}
-          onScrollEnd={() => {
-            gliding.current = 0
-          }}
-          onScroll={(event) => {
-            const el = event.currentTarget
-            const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-            if (window.visualViewport?.width === lastWidth.current) wasAtEnd.current = nearEnd
-            // A scroll this page started says nothing about the reader. One the reader made says how to
-            // follow from here: taken to the end, stay at the end as more arrives. Anywhere else, stay put.
-            if (!touched.current) return
-            follow.current = nearEnd ? 'end' : null
-          }}
-          className={`stage relative overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : stage === 'search' ? '' : 'pt-3'}`}
-        >
-          {thread ? (
-            <div className="mx-auto grid max-w-[720px] gap-[22px]">
-              {/* Above the first turn: where earlier turns arrive. It keeps one height whatever it shows. */}
-              {unloaded && !historyError && thread.messages.length === 0 ? (
-                <ThreadSkeleton />
-              ) : (
-                (before || loading || historyError || unloaded) && (
-                  <div ref={older} className="grid h-11 place-items-center">
-                    {historyError ? (
-                      <Button onClick={() => void chat.loadOlder(thread.id)} className={RETRY}>
-                        {unloaded ? 'This chat did not load. Try again' : 'Earlier messages did not load. Try again'}
-                      </Button>
+        <div className="stage flex min-h-0 min-w-0 flex-col">
+          {/* iOS draws the text cursor in the wrong place when a field in something sticky is first focused, so on a
+              phone the bar stands outside what scrolls. It is there from the start, so it has nothing to stick to. */}
+          {stage === 'search' && (
+            <div className="relative z-20 flex animate-rise justify-center px-5 pt-[60px] md:hidden">
+              <BarPlace at={phone === true ? setBar : undefined} ghost={!bar} q={typed} className="relative" />
+            </div>
+          )}
+          <div
+            ref={scroller}
+            data-scroller=""
+            role={stage === 'thread' ? 'log' : undefined}
+            aria-label={stage === 'thread' ? 'Conversation' : undefined}
+            tabIndex={0}
+            onWheel={takeOver}
+            onPointerDown={takeOver}
+            onTouchMove={takeOver}
+            onKeyDown={takeOver}
+            onScrollEnd={() => {
+              gliding.current = 0
+            }}
+            onScroll={(event) => {
+              const el = event.currentTarget
+              const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+              if (window.visualViewport?.width === lastWidth.current) wasAtEnd.current = nearEnd
+              // A scroll this page started says nothing about the reader. One the reader made says how to
+              // follow from here: taken to the end, stay at the end as more arrives. Anywhere else, stay put.
+              if (!touched.current) return
+              follow.current = nearEnd ? 'end' : null
+            }}
+            className={`relative min-h-0 flex-1 overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : stage === 'search' ? '' : 'pt-3'}`}
+          >
+            {thread ? (
+              <div className="mx-auto grid max-w-[720px] gap-[22px]">
+                {/* Above the first turn: where earlier turns arrive. It keeps one height whatever it shows. */}
+                {unloaded && !historyError && thread.messages.length === 0 ? (
+                  <ThreadSkeleton />
+                ) : (
+                  (before || loading || historyError || unloaded) && (
+                    <div ref={older} className="grid h-11 place-items-center">
+                      {historyError ? (
+                        <Button onClick={() => void chat.loadOlder(thread.id)} className={RETRY}>
+                          {unloaded ? 'This chat did not load. Try again' : 'Earlier messages did not load. Try again'}
+                        </Button>
+                      ) : (
+                        loading && <Dots label="Loading earlier messages" />
+                      )}
+                    </div>
+                  )
+                )}
+                <Expanded value={expansion}>
+                  {/* LessonHeader already identifies the automatic opening turn. */}
+                  {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
+                    <div key={message.id} data-turn={message.id} className="grid min-w-0">
+                      {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
+                      <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} offer={limitPrompt(state.usage)} canJoin={offers.account} canConnect={offers.discord} onSettings={showSettings} onPutInType={email ? putInType : undefined} />
+                    </div>
+                  ))}
+                </Expanded>
+                {encourage && <SavePrompt />}
+              </div>
+            ) : awaited ? (
+              <div className="mx-auto max-w-[720px]">
+                {state.recentError ? (
+                  <p role="status" className={`${NOTICE} flex flex-wrap items-center gap-x-2`}>
+                    This chat did not load.
+                    <Button onClick={() => void chat.loadRecent()} className={RETRY}>
+                      Try again
+                    </Button>
+                  </p>
+                ) : (
+                  <ThreadSkeleton />
+                )}
+              </div>
+            ) : stage === 'learn' ? (
+              <LearningPath lastLesson={lastLesson} progress={progress} onLesson={setPreview} />
+            ) : (
+              // Home and the tools share one heading and one big composer, which never move: the same
+              // place and the same size on each, on a phone too. Only the words of the heading, the
+              // examples in the field and what sits underneath belong to the place. A conversation on its
+              // way out leaves this empty for the one frame before Home takes it.
+              stage !== 'thread' && (
+                <div className={`flex animate-rise flex-col items-center ${stage === 'home' ? 'gap-10 md:gap-[clamp(1.75rem,10dvh-44px,3rem)]' : `pb-6 md:gap-8 ${stage === 'search' ? '' : 'gap-7'}`} ${stage === 'search' ? 'pt-4 md:pt-[calc(clamp(0px,25dvh-180px,3.5rem)+72px)]' : 'pt-[clamp(0px,25dvh-180px,3.5rem)]'}`}>
+                  {/* Type Search's bar stays in view while its cards scroll, so it stands beside them, not in a box above. */}
+                  <div ref={foot} className={stage === 'search' ? 'contents' : 'grid w-full max-w-[780px] justify-items-center gap-6 text-center md:gap-7'}>
+                    {/* Room for two lines whatever the words, set on the lower one, so the composer never moves. */}
+                    <h2 className={`type-display min-h-[2.12em] items-end !text-[2rem] md:!text-[2.25rem] lg:!text-[3rem] ${stage === 'search' ? 'relative z-10 hidden text-center md:flex' : 'flex'}`}>
+                      <span key={stage} className="animate-word">
+                        {HERO[stage].title}
+                      </span>
+                    </h2>
+                    {stage === 'search' ? (
+                      <BarPlace at={phone === false ? setBar : undefined} ghost={!bar} q={typed} className="sticky top-[60px] -mt-1 data-stuck:z-20 max-md:hidden" />
                     ) : (
-                      loading && <Dots label="Loading earlier messages" />
+                      <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill state={pill} onSettings={addType} />} />
                     )}
                   </div>
-                )
-              )}
-              <Expanded value={expansion}>
-                {/* LessonHeader already identifies the automatic opening turn. */}
-                {thread.messages.map((message, index) => !index && !before && lessonId ? null : (
-                  <div key={message.id} data-turn={message.id} className="grid min-w-0">
-                    {!index && !before && thread.entry && <WorkspaceAttachment entry={thread.entry} />}
-                    <MessageView message={message} fresh={message.seq > opened.seq} busy={thread.busy} offer={limitPrompt(state.usage)} canJoin={offers.account} canConnect={offers.discord} onSettings={showSettings} onPutInType={email ? putInType : undefined} />
+                  <div key={stage} className="below @container w-full animate-rise">
+                    {stage === 'home' && path && PathExample ? (
+                      <Suspense fallback={null}><PathExample selected={path} onLesson={setPreview} /></Suspense>
+                    ) : stage === 'home' ? (
+                      <HomeCards onGo={go} />
+                    ) : stage === 'search' ? (
+                      <SearchWorkspace onContext={onContext} onAsk={send} bar={bar} />
+                    ) : stage === 'analytics' ? (
+                      <AnalyticsWorkspace onContext={onContext} />
+                    ) : (
+                      <ChartWorkspace onContext={onContext} />
+                    )}
                   </div>
-                ))}
-              </Expanded>
-              {encourage && <SavePrompt />}
-            </div>
-          ) : awaited ? (
-            <div className="mx-auto max-w-[720px]">
-              {state.recentError ? (
-                <p role="status" className={`${NOTICE} flex flex-wrap items-center gap-x-2`}>
-                  This chat did not load.
-                  <Button onClick={() => void chat.loadRecent()} className={RETRY}>
-                    Try again
-                  </Button>
-                </p>
-              ) : (
-                <ThreadSkeleton />
-              )}
-            </div>
-          ) : stage === 'learn' ? (
-            <LearningPath lastLesson={lastLesson} progress={progress} onLesson={setPreview} />
-          ) : (
-            // Home and the tools share one heading and one big composer, which never move: the same
-            // place and the same size on each, on a phone too. Only the words of the heading, the
-            // examples in the field and what sits underneath belong to the place. A conversation on its
-            // way out leaves this empty for the one frame before Home takes it.
-            stage !== 'thread' && (
-              <div className={`flex animate-rise flex-col items-center ${stage === 'home' ? 'gap-10 md:gap-[clamp(1.75rem,10dvh-44px,3rem)]' : `pb-6 md:gap-8 ${stage === 'search' ? 'gap-4' : 'gap-7'}`} ${stage === 'search' ? 'pt-[60px] md:pt-[calc(clamp(0px,25dvh-180px,3.5rem)+72px)]' : 'pt-[clamp(0px,25dvh-180px,3.5rem)]'}`}>
-                {/* Type Search's bar stays in view while its cards scroll, so it stands beside them, not in a box above. */}
-                <div ref={foot} className={stage === 'search' ? 'contents' : 'grid w-full max-w-[780px] justify-items-center gap-6 text-center md:gap-7'}>
-                  {/* Room for two lines whatever the words, set on the lower one, so the composer never moves. */}
-                  <h2 className={`type-display min-h-[2.12em] items-end !text-[2rem] md:!text-[2.25rem] lg:!text-[3rem] ${stage === 'search' ? 'relative z-10 hidden text-center md:flex' : 'flex'}`}>
-                    <span key={stage} className="animate-word">
-                      {HERO[stage].title}
-                    </span>
-                  </h2>
-                  {stage === 'search' ? (
-                    <div ref={setBar} className="group/bar sticky top-[60px] w-full max-w-[680px] animate-word data-stuck:z-20 md:-mt-1">
-                      <div aria-hidden="true" className="page-ground pointer-events-none absolute -top-[60px] -bottom-3.5 left-1/2 w-[100cqw] -translate-x-1/2 opacity-0 transition-opacity duration-150 group-data-stuck/bar:opacity-100" />
-                      {!bar && <BarGhost q={typed} />}
-                    </div>
-                  ) : (
-                    <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill state={pill} onSettings={addType} />} />
-                  )}
                 </div>
-                <div key={stage} className="below @container w-full animate-rise">
-                  {stage === 'home' && path && PathExample ? (
-                    <Suspense fallback={null}><PathExample selected={path} onLesson={setPreview} /></Suspense>
-                  ) : stage === 'home' ? (
-                    <HomeCards onGo={go} />
-                  ) : stage === 'search' ? (
-                    <SearchWorkspace onContext={onContext} onAsk={send} bar={bar} />
-                  ) : stage === 'analytics' ? (
-                    <AnalyticsWorkspace onContext={onContext} />
-                  ) : (
-                    <ChartWorkspace onContext={onContext} />
-                  )}
-                </div>
-              </div>
-            )
-          )}
+              )
+            )}
+          </div>
         </div>
 
         {awaited && (
