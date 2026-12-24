@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { maxSentFiles } from '../attachments'
 import type { Attachment, MediaType } from '../attachments'
-import { historyMax, messageMax } from '../limits'
+import { historyBudget, messageMax, tokensOf } from '../limits'
 import type { Message } from '../threads'
 import { history } from '../transport'
 import { readBody } from './guards'
@@ -31,9 +31,10 @@ test('a long message, a large request and a malformed one are three different pr
   expect(await readBody(request('{"a":1}'), 100)).toEqual({ value: { a: 1 } })
   expect(await readBody(request(JSON.stringify('a'.repeat(200))), 100)).toEqual({ problem: 'large' })
   expect(await readBody(request('{"a":'), 100)).toEqual({ problem: 'invalid' })
-  // An older message is never resent in full, whatever a client does.
-  const old = { threadId, messages: [{ role: 'user', content: 'a'.repeat(historyMax + 1) }, { role: 'assistant', content: 'Ok' }, { role: 'user', content: 'Hi' }] }
-  expect(problem(old)).toBe('invalid_request')
+  // Older messages stay within their budget, whatever a client does.
+  const old = (length: number) => ({ threadId, messages: [{ role: 'user', content: 'a'.repeat(length) }, { role: 'user', content: 'Hi' }] })
+  expect(problem(old(historyBudget.sent.tokens * 4))).toBeNull()
+  expect(problem(old(historyBudget.sent.tokens * 4 + 1))).toBe('invalid_request')
 })
 
 test('a message names its files. It never carries them, and a bad reference is refused', () => {
@@ -75,14 +76,31 @@ const conversation = (turns: { text: string; attachments?: readonly Attachment[]
   return history({ id: threadId, title: '', pinned: false, busy: false, messages })
 }
 
-test('long chats stay bounded: the newest message goes whole and older ones are cut', () => {
+const past = (body: ReturnType<typeof history>) => body.messages.slice(0, -1).reduce((sum, { content }) => sum + tokensOf(content), 0)
+
+test('a long chat sends its newest turns whole, within a budget', () => {
   const long = 'a'.repeat(messageMax)
   const body = conversation(Array.from({ length: 12 }, () => ({ text: long })))
-  expect(body.messages).toHaveLength(15)
-  expect(body.messages.at(-1)!.content).toBe(long)
-  expect(body.messages.slice(0, -1).every((message) => message.content.length <= historyMax)).toBe(true)
-  expect(body.messages[0].content).toContain('The rest of this message was cut')
+  // Five turns of about 8,000 tokens fit, and the question itself goes in full.
+  expect(body.messages).toHaveLength(11)
+  expect(body.messages.every(({ role, content }) => content === (role === 'user' ? long : 'Answer '.repeat(1000)))).toBe(true)
+  expect(past(body)).toBeLessThanOrEqual(historyBudget.sent.tokens)
+  expect(body.messages[0].role).toBe('user')
   expect(problem(body)).toBeNull()
+  // Many short turns, or text in another script, stay within what the server takes.
+  const short = Array.from({ length: 200 }, (_, i): Message[] => [
+    { id: 'q' + i, seq: i, role: 'user', text: 'Question ' + i, queued: false },
+    ...(i < 199 ? [{ id: 'r' + i, seq: i, role: 'bot' as const, text: '回答'.repeat(400), status: 'done' as const }] : []),
+  ]).flat()
+  const many = history({ id: threadId, title: '', pinned: false, busy: false, messages: short })
+  expect(problem(many)).toBeNull()
+  expect(many.messages.at(-1)!.content).toBe('Question 199')
+  // One oversized turn is left out rather than cut.
+  const huge = history({ id: threadId, title: '', pinned: false, busy: false, messages: [
+    { id: 'a', seq: 1, role: 'user', text: 'First', queued: false }, { id: 'b', seq: 2, role: 'bot', text: 'x'.repeat(historyBudget.sent.tokens * 4), status: 'done' },
+    { id: 'c', seq: 3, role: 'user', text: 'Second', queued: false },
+  ] })
+  expect(huge.messages.map(({ content }) => content)).toEqual(['Second'])
 })
 
 test('a follow-up still has the files of earlier questions, before and after a reload', () => {

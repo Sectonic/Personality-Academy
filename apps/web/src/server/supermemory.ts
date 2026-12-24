@@ -57,7 +57,7 @@ export function recallWindow(previous: string[] = []) {
   }
 }
 
-// The current user message plus seven completed user/assistant pairs make 15 messages.
+// Passages shown in the last seven replies are not repeated.
 export async function recentRecall(visitor: string, thread: string, run: string) {
   const rows = await db()<{ recall_keys: string[] }[]>`
     select recall_keys from chat_turn where visitor=${visitor} and thread=${thread} and status='done'

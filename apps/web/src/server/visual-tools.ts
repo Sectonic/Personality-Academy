@@ -8,7 +8,7 @@ import { previewPeople } from './people'
 import { normalize, possible, usesSocial, withoutSocial } from '../people-filter'
 import { rate } from './guards'
 import { requestedRows, traitChoices } from '../traits'
-import { resolveSubject, spectrumGroup } from './spectra'
+import { personNamed, resolveSubject, spectrumGroup } from './spectra'
 import { exerciseFrom, practiceSchema } from './practice'
 
 // The names of the traits, by pattern. A test holds this to the full list.
@@ -17,6 +17,7 @@ export const TRAIT_WORDS =
 export const searchInput = z
   .object({
     name: z.string().trim().min(1).max(100).optional().describe('All or part of one person’s name.'),
+    names: z.array(z.string().trim().min(1).max(100)).min(1).max(20).optional().describe('Several people to look up at once by full name. Returns each one’s type, and who is not in the directory, with no card. Leave out name and match.'),
     match: z
       .array(
         z
@@ -84,11 +85,21 @@ export function visualTools(
     }),
     searchPeople: tool({
       description:
-        'Find people in the OPS Celebrity Archive and show them as a gallery, or a single profile card. Each card shows the name, photo and full OPS type code directly to the user. Set display to false to look someone up without showing a card, for a text-only request or while coaching someone who is still guessing. Pass every constraint the user gave and none they did not. Each thing they join with “and” is a condition of its own, even when no one could meet both: then the answer is 0. Put traits in one anyOf only for “or”. When the user narrows an earlier search, repeat its conditions and add to them. ' + TRAIT_WORDS + ' For MBTI shorthand use the four-letter trait (INTJ) and label it as an approximation. People who share a type, or type twins, match on the 512 code: pass that code as one trait and nothing else. Social Type is not part of that code and most people have none on record, so a Social Type trait hides real matches. Use one only when the user asks for a Social Type in so many words, never because a saved or quoted code ends in #1–4.',
+        'Find people in the OPS Celebrity Archive and show them as a gallery, or a single profile card. Each card shows the name, photo and full OPS type code directly to the user. To check several people in one call, pass names. Set display to false to look someone up without showing a card, for a text-only request or while coaching someone who is still guessing. Pass every constraint the user gave and none they did not. Each thing they join with “and” is a condition of its own, even when no one could meet both: then the answer is 0. Put traits in one anyOf only for “or”. When the user narrows an earlier search, repeat its conditions and add to them. ' + TRAIT_WORDS + ' For MBTI shorthand use the four-letter trait (INTJ) and label it as an approximation. People who share a type, or type twins, match on the 512 code: pass that code as one trait and nothing else. Social Type is not part of that code and most people have none on record, so a Social Type trait hides real matches. Use one only when the user asks for a Social Type in so many words, never because a saved or quoted code ends in #1–4.',
       inputSchema: searchInput,
-      execute: async ({ display, name, match: asked = [] }, { toolCallId }) => {
+      execute: async ({ display, name, names, match: asked = [] }, { toolCallId }) => {
         if (scope && !(await rate(scope.network, 'people', scope.visitor)).allowed)
           return { error: 'Search limit reached. Do not retry this turn.' }
+        if (names) {
+          if (name || asked.length) return { error: 'No search was made. Use names alone, or name and match without it.' }
+          const people = await Promise.all([...new Set(names)].map(async (each) => ({ asked: each, subject: await personNamed(each) })))
+          return {
+            found: people.flatMap(({ asked, subject }) => (subject ? [{ asked, ...summary(subject) }] : [])),
+            notInDirectory: people.flatMap(({ asked, subject }) => (subject ? [] : [asked])),
+            display: 'No card. Answer in text.',
+            instruction: 'Give no type to anyone in notInDirectory.',
+          }
+        }
         const read = normalize(asked)
         if ('unknown' in read) return { error: 'No search was made. These are not traits: ' + read.unknown.join(', ') + '. Retry with traits written exactly as the tool describes.' }
         const { match } = read

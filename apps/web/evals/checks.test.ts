@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { check, inspect, type Turn } from './checks'
+import { check, inspect, typeErrors, type Turn } from './checks'
 import { cases } from './cases'
 
 function turn(text: string): Turn {
@@ -32,4 +32,15 @@ test('flag invalid notation for review and fail missing output or tools against 
   const answer = { ...turn('A short explanation.'), steps: ['Searching the web'] }
   expect(check({ ...cases[0], noTools: true }, [answer]).errors).toContain('Unexpected lookup')
   expect(check(cases[0], [answer]).errors).toEqual([])
+})
+
+test('a type that differs from the directory fails the case, and one the person gave does not', () => {
+  const listed = [{ name: 'Ellen DeGeneres', code: 'MM Ne/Fe PC/B(S)' }]
+  expect(typeErrors('* **Ellen DeGeneres**: `MM Ne/Fe PC/B(S)`\nA teaching example: `FF Ni/Te BP/C(S)`', listed)).toEqual([])
+  expect(typeErrors('| Ellen DeGeneres | `FM Fe/Se PC/S(B)` |\n* **Ricky Martin**: `MF Fe/Se PC/S(B)`', listed)).toHaveLength(2)
+  expect(typeErrors('* **Mara Lee**: `MF Ti/Ne CP/S(B)`', listed, ['MF Ti/Ne CP/S(B)'])).toEqual([])
+  const scenario = cases.find((c) => c.id === 'unrecorded-attribute')!
+  const turns = scenario.turns.map((question) => ({ ...turn('An answer.'), question }))
+  expect(check(scenario, turns).errors).toEqual([])
+  expect(check(scenario, [turns[0], { ...turns[1], typeErrors: ['Ellen'] }]).errors).toEqual(['Ellen'])
 })

@@ -246,7 +246,7 @@ test('reload restores a saved conversation without sending anything, and the nex
       firstTurn: false,
       messages: [
         { role: 'user', content: 'Teach me' },
-        { role: 'assistant', content: 'Let’s start' },
+        { role: 'assistant', content: expect.stringMatching(/^Let’s start\nDisplayed: .*reading everything about a camera/) },
         { role: 'user', content: 'Next' },
       ],
     })

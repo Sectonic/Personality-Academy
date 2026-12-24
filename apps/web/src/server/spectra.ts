@@ -1,20 +1,25 @@
 import { allTypes, normalizeCode, parseType } from '../codec'
 import { ANIMALS, ORDERS, codeOf, orderCode } from '../ops'
-import type { SpectrumRow, Subject } from '../contracts'
+import type { Profile, SpectrumRow, Subject } from '../contracts'
 import { previewPeople } from './people'
 import { axes, pole, scales, traitRow, type Group } from '../traits'
 
 const types = [...allTypes().values()]
+
+// The one person a name means: an exact match, or the only one it could be.
+export async function personNamed(input: string): Promise<Profile | null> {
+  const { people, total } = await previewPeople({ name: input.trim() })
+  const [person] = people
+  return person && (total === 1 || person.name.toLowerCase() === input.trim().toLowerCase()) ? person : null
+}
 
 export async function resolveSubject(input: string): Promise<Subject | null> {
   const type = parseType(input)
   if (type) return { kind: 'type', type }
   const order = ORDERS.find((o) => o === normalizeCode(input))
   if (order) return { kind: 'animals', order }
-  const { people, total } = await previewPeople({ name: input.trim() })
-  const person = people[0]
-  if (!person || (total !== 1 && person.name.toLowerCase() !== input.toLowerCase())) return null
-  return { kind: 'person', person }
+  const person = await personNamed(input)
+  return person && { kind: 'person', person }
 }
 
 function partialGroup(input: string): Group | null | undefined {

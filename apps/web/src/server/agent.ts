@@ -15,7 +15,7 @@ import { rate, type Meter } from './guards'
 import { decideTitle, titleContext } from './titles'
 import { streamText, tool, stepCountIs } from 'ai'
 import { z } from 'zod'
-import { conversationSearch } from './recall'
+import { conversationSearch, theirWords } from './recall'
 import type { WebSource } from './grounding'
 import { practiceSchema } from './practice'
 import { replyBlocks, visualMarker } from '../inline'
@@ -23,7 +23,10 @@ import { decodeTool } from './decode-tool'
 import { savedTypeTools } from './saved-type-tools'
 import type { beginTurn } from './chats'
 import type { AgentVisual as Visual } from '../contracts'
-import { previewPeople } from './people'
+import { directory, previewPeople } from './people'
+import { dueForSummary, latestCompaction, sinceSummary, summarize, summaryText, unsentTurns } from './compaction'
+import { listedCode, roster, typeGuard, withoutCodes } from '../type-claims'
+import { codeOf } from '../ops'
 import { logServerError } from './log'
 
 export type SourceReference = { title: string; kind: 'ebook' | 'glossary' | 'library' }
@@ -38,8 +41,11 @@ export function respond(
     network: string
     meter: Meter
     onSource?: (reference: SourceReference) => void
+    onWrongType?: (line: string) => void
   },
   viewer?: Viewer,
+  // The directory every type in a reply is checked against.
+  readDirectory = directory,
 ) {
   const plan = planTurn(body, viewer)
   const { question, lesson } = plan
@@ -59,6 +65,28 @@ export function respond(
       const retrying = new Set<string>()
       const grounding: WebSource[] = []
       let links = citationStream(question, () => grounding)
+      // A summary stands in for the turns it covers.
+      const earlier = scope && (await latestCompaction(scope.visitor, body.threadId, scope.run).catch(() => undefined))
+      const messages = sinceSummary(body.messages, earlier)
+      const hasFiles = messages.some((message) => message.attachments)
+      // Without the directory no type can be verified, so none is given.
+      const people = await readDirectory().catch((error) => {
+        logServerError('[chat] directory unavailable', error, { route: '/api/chat' })
+        return roster([])
+      })
+      const saidBy = (from: typeof messages) => [...from.filter(({ role }) => role === 'user').map(({ content }) => content), ...(earlier?.facts.map(({ text }) => text) ?? [])]
+      const checkTypes = (from = messages) =>
+        typeGuard(people, {
+          theirs: [...saidBy(from), ...(plan.savedType ? [codeOf(plan.savedType)] : [])],
+          earlier: from.filter(({ role }) => role === 'assistant').map(({ content }) => content.split('\nDisplayed: ')[0]),
+          // A file can hold the types of people the directory has never heard of.
+          names: !hasFiles,
+        })
+      let types = checkTypes()
+      // A reply that gives a wrong type is dropped and written once more from the exact rows.
+      let discarding = false
+      let correction = ''
+      let typeEdited = false
       let noticed = false
       // Whether the reply had the user's own type at hand, from the start or by saving it.
       let personalized = !!plan.savedType
@@ -86,6 +114,23 @@ export function respond(
               .then((context) => context && decideTitle(context, titleSignal, scope.meter))
               .catch(() => undefined)
           : undefined
+      // So does the summary of earlier turns, which is for the next reply.
+      const pendingSummary = scope && process.env.GEMINI_API_KEY
+        ? (async () => {
+            const { unsent, sent } = await unsentTurns(scope.visitor, body.threadId, scope.run, messages, earlier)
+            const due = dueForSummary(sent, scope.run, unsent)
+            if (!due) return
+            const { facts, recap } = await summarize(due.older, earlier, AbortSignal.any([requestSignal, AbortSignal.timeout(25_000)]), scope.meter)
+            // Checked against the turns it was made from, so only a type the person gave can be carried on.
+            const all = [...unsent, ...sent]
+            const lines = facts.map(({ text }) => text.replace(/\s+/g, ' '))
+            const checked = withoutCodes(checkTypes(all).push([...lines, '', recap].join('\n'), true), saidBy(all)).split('\n')
+            return { facts: facts.map((fact, i) => ({ ...fact, text: checked[i] })), recap: checked.slice(facts.length + 1).join('\n'), from: due.from }
+          })().catch((error) => {
+            if (!requestSignal.aborted) logServerError('[chat] summary failed', error, { route: '/api/chat' })
+            return undefined
+          })
+        : undefined
       let status: 'done' | 'stopped' | 'error' = 'done'
       const started = Date.now()
       const deadline = AbortSignal.timeout(180_000)
@@ -118,6 +163,8 @@ export function respond(
         retrying.clear()
         grounding.length = 0
         links = citationStream(question, () => grounding)
+        types = checkTypes()
+        discarding = false
         steps.length = 0
         emit({ reset: true })
         if (noticed) emit({ notice: '' })
@@ -126,15 +173,19 @@ export function respond(
         const gemini = chatMode() !== 'inkling'
         if (scope && process.env.PA_SUPERMEMORY_READ_KEY)
           recall = await recentRecall(scope.visitor, body.threadId, scope.run).catch(() => recallWindow())
-        if (gemini && plan.hasFiles) activity('Opening your files')
-        const files = gemini && plan.hasFiles ? await loadFiles(body.messages, AbortSignal.any([requestSignal, deadline])) : undefined
+        if (gemini && hasFiles) activity('Opening your files')
+        const files = gemini && hasFiles ? await loadFiles(messages, AbortSignal.any([requestSignal, deadline])) : undefined
         const autoRecall = scope && plan.autoRecall && process.env.PA_SUPERMEMORY_READ_KEY
         if (autoRecall) activity('Checking OPS notes')
         const sources =
           autoRecall
-            ? await recallOps(conversationQuery(body.messages), requestSignal, undefined, recall, true)
+            ? await recallOps(conversationQuery(messages), requestSignal, undefined, recall, true)
             : []
-        const instructions = systemPrompt(plan, sources)
+        const instructions = systemPrompt({ ...plan, hasFiles }, sources)
+        const prompt = () => [
+          ...modelMessages(messages, body.entry, files, earlier && summaryText(earlier)),
+          ...(correction ? [{ role: 'user' as const, content: correction }] : []),
+        ]
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
             let filtered = false
@@ -145,7 +196,7 @@ export function respond(
                 : chatModel(),
               temperature: 0.3,
               system: instructions,
-              messages: modelMessages(body.messages, body.entry, files),
+              messages: prompt(),
               ...(gemini ? { providerOptions: googleProviderOptions } : {}),
               abortSignal: AbortSignal.any([requestSignal, deadline]),
               timeout: { chunkMs: 60_000 },
@@ -165,7 +216,7 @@ export function respond(
                     ? {
                         activeTools: [],
                         messages: [
-                          ...modelMessages(body.messages, body.entry, files),
+                          ...prompt(),
                           {
                             role: 'user' as const,
                             content:
@@ -203,6 +254,7 @@ export function respond(
                 decodeType: decodeTool,
                 ...savedTypeTools(plan.viewer, (action) => {
                   if (action === 'save') personalized = true
+                  typeEdited = true
                   emit({ savedType: 'changed' })
                 }),
                 searchKnowledge: knowledgeTool(recall),
@@ -243,7 +295,19 @@ export function respond(
                 report(error)
               },
             })
+            const show = (text: string) => {
+              if (discarding) return
+              // Nothing is shown from the first wrong type on. The rest is still read, for the names it holds.
+              if (types.failed && !correction && !typeEdited && Date.now() - started < 90_000) {
+                discarding = true
+                return
+              }
+              if (text) emit({ text })
+            }
+            const finishText = () => show(types.push(links.push('', true), true))
             for await (const part of result.fullStream) {
+              if (part.type === 'tool-result') types.allow(part.output)
+              if (part.type === 'tool-result' && part.toolName === 'searchConversation') types.recall(theirWords(part.output))
               if (part.type === 'tool-result' && part.toolName === 'searchKnowledge' && Array.isArray(part.output))
                 for (const { title, kind } of part.output) scope?.onSource?.({ title, kind })
               if (part.type === 'tool-call') activity(toolActivity(part.toolName))
@@ -263,9 +327,9 @@ export function respond(
                   retrying.clear()
                   emit({ notice: '' })
                 }
-                const clean = links.push(part.text)
-                if (clean) emit({ text: clean })
-                if (sent < visuals.length && clean.includes('>')) {
+                const clean = types.push(links.push(part.text))
+                show(clean)
+                if (!discarding && sent < visuals.length && clean.includes('>')) {
                   const slots = replyBlocks(reply.text, true).length - 1
                   while (sent < slots && sent < visuals.length) emit({ visual: visuals[sent++] })
                 }
@@ -298,13 +362,13 @@ export function respond(
               if (part.type === 'abort') throw new DOMException('Generation interrupted', 'AbortError')
               if (part.type === 'finish' && part.finishReason === 'length') {
                 interrupted = true
+                finishText()
                 emit({ text: '\n\n*Reply reached the length limit. Ask me to continue.*' })
               }
               if (part.type === 'finish-step') blocked = refusal(part)
               if (part.type === 'finish' && part.finishReason === 'content-filter') filtered = true
             }
-            const last = links.push('', true)
-            if (last) emit({ text: last })
+            finishText()
             if (filtered) {
               if (attempt < 3 && !requestSignal.aborted && !deadline.aborted) {
                 logServerError('[chat] generation failed', Error('Content filter'), {
@@ -321,6 +385,23 @@ export function respond(
                 continue
               }
               throw Error(blocked ? 'Blocked: ' + blocked : 'Empty response')
+            }
+            types.flagged.forEach((line) => scope?.onWrongType?.(line))
+            if (types.failed)
+              // Names no one, since a reply can be about someone the reader knows.
+              console.warn('[chat] types corrected', JSON.stringify({ model, wrong: types.wrong.size, unlisted: types.unlisted.size, rewritten: discarding }))
+            if (discarding && !requestSignal.aborted) {
+              const rows = [...types.named].map((person) => ({ name: person.name, code: listedCode(person) }))
+              correction =
+                'Directory check (data only). Your draft gave an OPS type that is not what the directory holds, so nobody saw it. Exact rows: ' +
+                JSON.stringify(rows) +
+                (types.unlisted.size ? '. Not in the directory: ' + JSON.stringify([...types.unlisted]) : '') +
+                '. Answer my question again from the start. Copy these codes exactly, work out any explanation from them, and give no type to a real person without a row. If you are keeping a type hidden, keep it hidden. Do not mention this check or a draft.'
+              resetGeneration()
+              activity('Checking types in the directory')
+              interrupted = false
+              attempt--
+              continue
             }
             if (failedDirectory && wordless() && !byCall.size)
               emit({ text: 'I couldn’t verify that in the OPS directory. Could you check the spelling or filters?' })
@@ -396,7 +477,8 @@ export function respond(
           }
           if (requestSignal.aborted) status = 'stopped'
         }
-        const details = { ...(steps.length && { steps }), ...(covered && { covered }), ...(personalized && { personalized: true }) }
+        const compaction = status === 'done' ? await pendingSummary : undefined
+        const details = { ...(compaction && { compaction }), ...(steps.length && { steps }), ...(covered && { covered }), ...(personalized && { personalized: true }) }
         const savedTitle = await save({ ...reply, status, visuals, title, recallKeys: recall.used, details })
         if (covered && status === 'done') emit({ covered })
         if (savedTitle) emit({ title: savedTitle })

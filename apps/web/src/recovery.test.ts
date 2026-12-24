@@ -2,6 +2,8 @@ import { checkpoint } from './server/inkling'
 import { expect, test } from 'bun:test'
 import { respond } from './server/agent'
 import { parseType } from './codec'
+import { roster } from './type-claims'
+import type { Listed } from './type-claims'
 import { replyText, replyVisuals, type ChatEvent, type Viewer } from './server/turn'
 
 // Exercise the SDK loop with deterministic Inkling responses and no external requests.
@@ -75,7 +77,7 @@ test('a rejected quiz returns to Inkling while the successful diagram stays in t
 type Request = { model: string; temperature: number; reasoning_effort: number; tool_choice?: unknown; tools?: { function: { name: string; parameters: { properties: object } } }[]; messages: { role: string; content: string }[] }
 
 // Answers each request with the next reply: words, or the tools to call.
-async function converse(content: string, replies: (string | { name: string; args: object }[])[], viewer?: Viewer) {
+async function converse(content: string, replies: (string | { name: string; args: object }[])[], viewer?: Viewer, listed: Listed[] = []) {
   const original = globalThis.fetch
   const env = { PA_CHAT_PROVIDER: process.env.PA_CHAT_PROVIDER, TINKER_API_KEY: process.env.TINKER_API_KEY }
   Object.assign(process.env, { PA_CHAT_PROVIDER: 'inkling', TINKER_API_KEY: 'test-only' })
@@ -92,7 +94,7 @@ async function converse(content: string, replies: (string | { name: string; args
   try {
     const saved: { status: string; visuals: number }[] = []
     const stream = respond({ threadId: crypto.randomUUID(), messages: [{ role: 'user', content }] }, new AbortController().signal,
-      async (reply) => void saved.push({ status: reply.status, visuals: reply.visuals?.length ?? 0 }), undefined, viewer)
+      async (reply) => void saved.push({ status: reply.status, visuals: reply.visuals?.length ?? 0 }), undefined, viewer, async () => roster(listed))
     const events: ChatEvent[] = (await new Response(stream).text()).trim().split('\n').map((line) => JSON.parse(line))
     return { requests, saved, events, text: replyText(events), visuals: replyVisuals(events) }
   } finally {
@@ -133,7 +135,7 @@ test('the model chooses every tool: no wording forces, hides or answers in place
     names.push(requests[0].tools!.map((tool) => tool.function.name))
     // The search takes the model's own filters. A saved type never locks them.
     const search = requests[0].tools!.find((tool) => tool.function.name === 'searchPeople')!
-    expect(Object.keys(search.function.parameters.properties)).toEqual(['name', 'match', 'display'])
+    expect(Object.keys(search.function.parameters.properties)).toEqual(['name', 'names', 'match', 'display'])
   }
   for (const each of names) expect(each).toEqual(names[0])
   expect(names[0]).toEqual(expect.arrayContaining(['searchPeople', 'decodeType', 'practice', 'searchKnowledge']))
@@ -151,4 +153,40 @@ test('a card with no words is tried again, and is never saved as done if it stil
   const recovered = await converse('Show PB/C(S)', [card, '', card, 'Play first.\n<!--visual-->'])
   expect(recovered.saved).toEqual([{ status: 'done', visuals: 1 }])
   expect(recovered.visuals).toHaveLength(1)
+})
+
+const listed: Listed[] = [
+  { name: 'Ellen DeGeneres', code: 'MM Ne/Fe PC/B(S)', social: null },
+  { name: 'Neil Patrick Harris', code: 'MF Ni/Ti SC/P(B)', social: 3 },
+]
+const guessed = '* **Ellen DeGeneres**: `FM Fe/Se PC/S(B)`, so Fe leads.\n* **Neil Patrick Harris**: `MM Ne/Ti CP/B(S)`\n* **Ricky Martin**: `MF Fe/Se PC/S(B)`'
+const shownBefore = (events: ChatEvent[]) => events.flatMap((event) => ('text' in event ? [event.text] : [])).join('')
+
+test('a reply with guessed types is dropped unseen and written again from the directory’s rows', async () => {
+  const right = '* **Ellen DeGeneres**: `MM Ne/Fe PC/B(S)`, so Ne leads.\n* **Neil Patrick Harris**: `MF Ni/Ti SC/P(B) #3`\n\nRicky Martin is not in the directory.'
+  const { requests, text, events, saved } = await converse('What are all the people in the directory that is gay', [guessed, right], undefined, listed)
+  expect(text).toBe(right)
+  expect(saved).toEqual([{ status: 'done', visuals: 0 }])
+  expect(shownBefore(events)).not.toMatch(/FM Fe|MM Ne\/Ti|MF Fe/)
+  // Every person the draft named comes with an exact row, or is said to have none.
+  expect(requests).toHaveLength(2)
+  const check = requests[1].messages.at(-1)!
+  expect(check.role).toBe('user')
+  expect(check.content).toContain('{"name":"Ellen DeGeneres","code":"MM Ne/Fe PC/B(S)"},{"name":"Neil Patrick Harris","code":"MF Ni/Ti SC/P(B) #3"}')
+  expect(check.content).toContain('Not in the directory: ["Ricky Martin"]')
+})
+
+test('a second guess is corrected in place, so no guessed type is ever shown or saved', async () => {
+  const { requests, text, events } = await converse('Who is gay in the directory?', [guessed, guessed], undefined, listed)
+  expect(requests).toHaveLength(2)
+  expect(text).toBe('* **Ellen DeGeneres**: `MM Ne/Fe PC/B(S)`\n* **Neil Patrick Harris**: `MF Ni/Ti SC/P(B)`\n* **Ricky Martin**: no verified type in the OPS directory')
+  expect(shownBefore(events)).not.toMatch(/FM Fe|MM Ne\/Ti|MF Fe/)
+})
+
+test('right types and lessons cost no second request', async () => {
+  for (const reply of ['Ellen DeGeneres is `MM Ne/Fe PC/B(S)`.', 'For example, `FF Ni/Te BP/C(S)` leads with Ni.\n\n* **Play**: Oe + De']) {
+    const { requests, text } = await converse('Tell me more', [reply], undefined, listed)
+    expect(requests).toHaveLength(1)
+    expect(text).toBe(reply)
+  }
 })

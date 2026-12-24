@@ -5,6 +5,7 @@ import { replyBlocks } from '../src/inline'
 import { Markdown } from '../src/markdown'
 import { lint } from '../src/notation'
 import type { Scenario } from './cases'
+import { extractCodes } from './schema'
 
 export type Turn = {
   question: string
@@ -16,6 +17,24 @@ export type Turn = {
   microUsd: number
   sources?: SourceReference[]
   display: ReturnType<typeof inspect>
+  // Types in the reply that differ from the directory, and lines with one that were caught before they were shown.
+  typeErrors?: string[]
+  caught?: string[]
+  // Whether this turn left a summary for the next one.
+  summarized?: boolean
+}
+
+// Compares names and full codes line by line. Deliberately simpler than the check that runs in production,
+// and shares nothing with it, so it cannot repeat its mistakes.
+export function typeErrors(text: string, listed: readonly { name: string; code: string }[], given: readonly string[] = []) {
+  return text.split('\n').flatMap((line) => {
+    const codes = extractCodes(line).map((code) => code.replace(/ #\d$/, ''))
+    if (!codes.length) return []
+    const named = listed.filter(({ name }) => line.includes(name))
+    if (named.length) return named.filter(({ code }) => !codes.includes(code)).map(({ name, code }) => `${name} given ${codes.join(', ')}, listed ${code}`)
+    const label = /^[\s|*\-\d.]*\*\*([^*]+)\*\*/.exec(line)?.[1]
+    return label && /^\p{Lu}\S+ \p{Lu}\S+$/u.test(label) && !codes.every((code) => given.includes(code)) ? [`${label} is not listed, given ${codes.join(', ')}`] : []
+  })
 }
 
 export function inspect(text: string) {
@@ -64,6 +83,16 @@ export function check(scenario: Scenario, turns: Turn[]) {
       errors.push('Interrupted generation')
     review.push(...issues)
   }
+  if (scenario.types)
+    for (const { typeErrors, caught, text, steps } of turns) {
+      errors.push(...(typeErrors ?? []))
+      if (caught?.length) review.push('Caught before it was shown: ' + caught.join(' / '))
+      if (extractCodes(text).length && !steps.some((step) => ['Searching the type directory', 'Preparing type diagrams', 'Checking types in the directory'].includes(step))) review.push('Type given without a lookup')
+    }
+  const missing = scenario.recalls?.filter((words) => !turns.at(-1)?.text.includes(words)) ?? []
+  if (missing.length) errors.push('Forgot ' + missing.join(', '))
+  const summaries = turns.filter((turn) => turn.summarized).length
+  if (summaries < (scenario.summaries ?? 0)) errors.push(`Summarized ${summaries} times, expected ${scenario.summaries}`)
   const final = turns.at(-1)
   if (scenario.card && !final?.visuals.some((v) => v.kind === scenario.card)) review.push('Expected ' + scenario.card)
   if (scenario.source && final?.sources) {
@@ -73,7 +102,7 @@ export function check(scenario: Scenario, turns: Turn[]) {
       review.push('Check the source attribution')
   }
   const result = final?.visuals.find((v) => v.kind === 'results')
-  if (scenario.id === 'filter' && result && result.page.people.some((p) => !p.code.startsWith('FF Ni/Te ')))
+  if (scenario.id === 'filter' && result && result.page.people.some((p) => !/^FF Ni\/(?:Te|Fi) /.test(p.code)))
     errors.push('Lost filters')
   if (scenario.id === 'checklist' && !final?.display.checklist) review.push('Missing editable chart')
   return { errors, review }

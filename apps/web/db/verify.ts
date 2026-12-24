@@ -3,6 +3,8 @@ import { recentRecall } from '../src/server/supermemory'
 import { titleContext, acceptedTitle } from '../src/server/titles'
 import { manageShares, snapshot } from '../src/server/sharing'
 import { recall, recallInput } from '../src/server/recall'
+import { unsentTurns } from '../src/server/compaction'
+import { history as pageHistory } from '../src/transport'
 import { editSavedType, readSavedType, savedTypeEdit, typeForChat } from '../src/server/saved-type'
 import { fullCode } from '../src/ops'
 // Integration checks on the configured database. Only a random test visitor is changed.
@@ -53,6 +55,27 @@ try {
   assert.equal((await readRun(id, run))?.message.status, 'stopped')
   assert.equal((await readRun(id, run))?.message.text, '')
   await editThread(id, { action: 'remove', id: inProgress })
+  // A summary is made from saved turns, so none is lost when the page no longer has it.
+  const longChat = randomUUID(), runs = Array.from({ length: 30 }, () => randomUUID())
+  await sql.begin(async (tx) => {
+    await tx`insert into chat_thread (visitor,id,title) values (${id},${longChat},'Long')`
+    // The first turn is from before runs were kept, and the fourth was stopped.
+    // Their ids run from -1015 to -986, which sort differently as text, and no real turn has one below zero.
+    for (const [i, each] of runs.entries())
+      await tx`insert into chat_turn (id,visitor,thread,question,answer,run_id,status) overriding system value
+        values (${i - 1015},${id},${longChat},${'Q' + i},${'A' + i},${i ? each : null},${i === 3 ? 'stopped' : 'done'})`
+  })
+  const loaded = pageHistory({ id: longChat, title: '', pinned: false, busy: false, ...(await turns(id, longChat)) }).messages
+  const asking = [...loaded, { role: 'user' as const, content: 'Now' }]
+  const asked = (messages: typeof loaded) => messages.filter((message) => message.role === 'user').map((message) => message.content)
+  const reopened = await unsentTurns(id, longChat, randomUUID(), asking)
+  assert.deepEqual(asked(reopened.unsent), ['Q0', 'Q1', 'Q2', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9'])
+  assert.deepEqual(asked(reopened.sent), [...Array.from({ length: 20 }, (_, i) => 'Q' + (i + 10)), 'Now'])
+  assert.equal((await unsentTurns(secondId, longChat, randomUUID(), asking)).unsent.length, 0)
+  // After a summary that ends at the eighth turn, only the two between it and the page are missing.
+  assert.deepEqual(asked((await unsentTurns(id, longChat, randomUUID(), asking, { facts: [], recap: 'Earlier', from: runs[8] })).unsent), ['Q8', 'Q9'])
+  assert.equal((await unsentTurns(id, longChat, randomUUID(), asking, { facts: [], recap: 'Earlier', from: runs[12] })).unsent.length, 0)
+  await editThread(id, { action: 'remove', id: longChat })
   // A turn knows when it was asked, what it cost, and where its files are. Never the files.
   const spendRun = randomUUID(), withFiles = randomUUID()
   assert.ok((await usage(id, network, true, new Date(+now + 2000), spendRun)).allowed)

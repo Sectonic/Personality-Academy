@@ -18,6 +18,8 @@ Choose the smallest interface that makes the answer easier to use. For “How do
 | --- | --- | --- |
 | What the user and workspace supplied | [turn.ts](../src/server/turn.ts), [entry.ts](../src/entry.ts), [transport.ts](../src/transport.ts) | Keep prior cards as data. A newer correction wins. |
 | When to teach, ask or look up evidence. The model decides, from the guidance and tool descriptions. Never from a pattern match on the question | [guidance.ts](../src/server/guidance.ts), [turn.ts](../src/server/turn.ts), [curriculum.ts](../src/curriculum.ts) | Test personal stories, changed filters, short answers and ambiguous requests. |
+| Which types a reply may give | [type-claims.ts](../src/type-claims.ts), [agent.ts](../src/server/agent.ts) | Every person and code pair matches the directory. Nothing guessed reaches the stream, the saved reply or a summary. A contrast or a lesson passes unchanged. |
+| What an older turn is worth | [limits.ts](../src/limits.ts), [compaction.ts](../src/server/compaction.ts), [transport.ts](../src/transport.ts) | Turns are kept whole or summarized, never cut. Facts the person gave outlast every later summary. A summary is no source for a type. |
 | How the agent acts | [agent.ts](../src/server/agent.ts), [visual-tools.ts](../src/server/visual-tools.ts) | Stream validated tool results. Keep retries bounded. Preserve source and visitor scope. |
 | What a complete code settles | [decode.ts](../src/decode.ts), [decode-tool.ts](../src/server/decode-tool.ts) | Slots, Animals, dominance, activation and Glass Lizard come from this function, never from the model. |
 | Which choices are possible | [coins.ts](../src/coins.ts), [ops.ts](../src/ops.ts), [traits.ts](../src/traits.ts), [rank.ts](../src/rank.ts) | Derive constraints from matching types. Directory frequencies and calculated ranks have different denominators. |
@@ -40,7 +42,7 @@ bun run eval:run full
 bun run eval:grade full --judge
 ```
 
-The runner uses the website's history format, server response stream and Markdown renderer. Each case gets a fresh identity. The runner bypasses HTTP admission and the website's daily spend cap. It can use paid services and local tool counters. It keeps the conversation in memory, so test persistence, older-message searches and actual interactions separately in the browser.
+The runner uses the website's history format, server response stream and Markdown renderer. Each case gets a fresh identity. The runner bypasses HTTP admission and the website's daily spend cap. It can use paid services and local tool counters. It saves each turn to the local database so summaries and older-message searches work, then deletes the conversation. Test reloads and actual interactions separately in the browser. Cases marked `types` fail when a named person's type differs from the directory.
 
 Grading without `--judge` is local. Hard failures include incomplete exchanges, duplicate identical cards, repeated Play pills in the single-example tests, broken placement, and violations of an explicit no-tools or text-only request. A missing expected card, invalid notation or questionable attribution is a review prompt. A clear text explanation can be the right choice.
 
