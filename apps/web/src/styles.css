@@ -272,6 +272,14 @@
 @utility glow-pool {
   background: radial-gradient(closest-side, rgb(43 85 200 / 0.42), rgb(43 85 200 / 0.14) 60%, transparent);
 }
+/* The ground of the main panel, once more, for what has to cover something that scrolls under it. Laid with its
+   top on the panel's top and as wide as the panel, it cannot be told from the panel itself. */
+@utility page-ground {
+  --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top));
+  background: radial-gradient(120cqw calc(var(--panel) * 0.6) at 50% 0, rgb(43 85 200 / 0.28), transparent 70%) var(--color-night);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  @variant md { --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top) - 16px); }
+}
 /* A function as a coin in its own colour. The part sets --hue.
    A Savior is a lit disc: bright fill, white ring, dark label.
    A Demon is dark glass: near-navy inside, a crisp contour and label in its colour, a faint glow within.

@@ -13,8 +13,10 @@ export type View = (typeof PLACES)[number]['view']
 export const viewOf = (path: string): View => PLACES.find(place => place.to === path.replace(/\/$/, ''))?.view ?? 'home'
 
 // The heading over the big composer in each place, and the examples its empty field shows in turn.
-export const HERO: Record<Exclude<View, 'learn' | 'search'>, { title: string; examples: readonly string[] }> = {
+export const HERO: Record<Exclude<View, 'learn'>, { title: string; examples: readonly string[] }> = {
   home: { title: 'What would you like to ask?', examples: ['Ask anything about personality', 'What is a Savior function?', 'Compare Will Smith and Keanu Reeves'] },
+  // Its field is the search bar, which has a hint of its own.
+  search: { title: 'Discover People and Their Types', examples: [] },
   chart: { title: 'Analyze Personality Types', examples: ['What does this chart say about a person?', 'Which famous people share this type?', 'What changes if the last Animal moves up?'] },
   analytics: { title: 'Explore Personality Trends', examples: ['How common is Play among NT types?', 'Which first Animal is the rarest?', 'What do the five most common types share?'] },
 }

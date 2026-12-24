@@ -75,13 +75,16 @@ function useReading(q: string) {
   return { reading, words: kept.traces.get(q), failed: failed?.q === q && !reading ? failed : null, retry: () => setAttempt((n) => n + 1) }
 }
 
+// Between the bar and the first card.
+const GAP = 16
+
 const PAGE_LINK =
   'grid h-11 min-w-11 place-items-center rounded-full px-1 text-sm/5 font-semibold text-mist tabular-nums transition-[background-color,color,box-shadow] duration-150 hover:bg-sky/12 hover:text-ice data-current:bg-sky/18 data-current:text-ice data-current:inset-ring data-current:inset-ring-sky/40 data-disabled:pointer-events-none data-disabled:opacity-35'
 
 // Everyone in the archive, most recently added first, twelve to a page, narrowed by one bar that takes a
 // type, a trait, a name or a mix of them in plain words. The address says what is on show. Every time the
 // people on show change, `onContext` is told who they are, so a question taken to a chat brings them along.
-// `bar` is where the bar goes: above what scrolls.
+// `bar` is where the bar goes, over the cards. It stays in view while they scroll.
 export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: EntryContext) => void; onAsk: (q: string) => void; bar: HTMLElement | null }) {
   const [open, dialog] = useProfile()
   const navigate = useNavigate()
@@ -138,17 +141,38 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
     setLive(true)
     void navigate({ to: '/app/search', search: (latest) => change(readPlace(latest)), replace: true, resetScroll: false })
   }
+  // How far the first card has gone up under the bar. Below zero there is still room between them.
+  const under = () => (bar && section.current ? bar.getBoundingClientRect().bottom - section.current.getBoundingClientRect().top : 0)
+  // Brings the first card back into view when it has been scrolled past, with the bar left where it is.
+  const reveal = (behavior: ScrollBehavior) => {
+    const by = under() + GAP
+    if (by > 0 && bar?.hasAttribute('data-stuck')) section.current?.closest('[data-scroller]')?.scrollBy({ top: -by, behavior })
+  }
   const search = (next: string) => {
+    // Fewer people make a shorter page. While the bar is held at the top the page keeps its length, or the bar
+    // would drop down under the hand that is typing.
+    const log = section.current?.closest('[data-scroller]')
+    if (log && bar?.hasAttribute('data-stuck')) section.current!.style.minHeight = `${log.clientHeight}px`
     go(() => (next ? { q: next } : {}))
-    section.current?.closest('[data-scroller]')?.scrollTo({ top: 0 })
+    reveal('auto')
   }
   const turn = (n: number) => {
     go((latest) => ({ ...latest, page: n > 1 ? n : undefined }))
-    // Bring the first card back into view when the grid's top has been scrolled past.
-    const log = section.current?.closest('[data-scroller]')
-    const by = log ? section.current!.getBoundingClientRect().top - log.getBoundingClientRect().top - 12 : 0
-    if (by < 0) log!.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' })
+    reveal(calm() ? 'auto' : 'smooth')
   }
+  const watch = useEffectEvent((log: Element) => {
+    // 60 is where it sticks, under the page's name.
+    bar!.toggleAttribute('data-stuck', log.scrollTop > 0 && bar!.getBoundingClientRect().top - log.getBoundingClientRect().top < 60.5)
+    if (!log.scrollTop) section.current!.style.minHeight = ''
+  })
+  useEffect(() => {
+    const log = section.current?.closest('[data-scroller]')
+    if (!log || !bar) return
+    const look = () => watch(log)
+    look()
+    log.addEventListener('scroll', look, { passive: true })
+    return () => log.removeEventListener('scroll', look)
+  }, [bar])
 
   const toLast = useEffectEvent((count: number) => go((latest) => ({ ...latest, page: Math.ceil(count / SIZE) })))
   useEffect(() => {
@@ -195,7 +219,7 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
   const said = reading ? [...(asked.name ? [asked.name] : []), ...chipsOf(asked.wishes).map(({ label, not }) => (not ? 'not ' : '') + label)].join(', ') : ''
 
   return (
-    <section ref={section} aria-label="People on record" className="@container mx-auto grid max-w-[720px] grid-cols-1 gap-3">
+    <section ref={section} aria-label="People on record" className="@container mx-auto grid max-w-[720px] grid-cols-1 content-start gap-3">
         {bar &&
           createPortal(
             <div role="search" aria-label="People">

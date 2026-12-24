@@ -15,7 +15,8 @@ const TYPING_PAUSE = 280
 export const STARTERS = ['Ni/Te', '(S)', 'jumpers, not NF', 'Oprah']
 
 const HINT = 'Type, trait or name'
-const BAR = 'composer-surface flex min-h-12 min-w-0 items-start rounded-[25px] py-1 pr-1 pl-4'
+// The big composer's own ring, light, width and corners. On a phone, and once cards pass under it, it is quieter.
+const BAR = 'composer-surface composer-hero relative flex min-h-12 min-w-0 items-start rounded-[25px] py-1 pr-1 pl-4 text-left max-md:[--glow:0_0_0_0_transparent]! group-data-stuck/bar:[--glow:0_0_0_0_transparent]! md:rounded-[32px] md:py-3 md:pr-2.5 md:pl-[22px]'
 // The field and the copy of its text behind it. Both set exactly the same lines.
 const LINES = 'search-lines m-0 w-full border-0 p-0 text-[17px]/[38px] break-words whitespace-pre-wrap'
 // A pill reaches this far past its words, and stands this high in a line of 38.
@@ -29,7 +30,7 @@ export const BarGhost = ({ q }: { q?: string }) => (
       <span className="grid h-[38px] place-items-center text-haze"><Icon name="search" /></span>
       <span className={`mr-14 ml-4 min-w-0 flex-1 text-left ${LINES} ${q ? 'text-ice' : 'truncate text-haze'}`}>{q ?? HINT}</span>
     </div>
-    <span className="block h-12" />
+    <span className="block h-12 md:h-[72px]" />
   </div>
 )
 
@@ -258,7 +259,7 @@ export function SearchBar({ q, onQuery, reading, read, said }: BarProps) {
 
 // One line under the bar that never changes height: searches to try, or how many people there are.
 export const Rail = ({ children, label }: { children: ReactNode; label?: string }) => (
-  <div role={label && 'group'} aria-label={label} className="-mx-5 flex h-12 items-center gap-1.5 md:gap-2 overflow-x-auto overscroll-x-contain px-5 pt-2 [scrollbar-width:none] md:-mx-1 md:px-1">
+  <div role={label && 'group'} aria-label={label} className="relative -mx-5 flex h-12 items-center gap-1.5 overflow-x-auto overscroll-x-contain px-5 pt-2 [scrollbar-width:none] md:-mx-1 md:h-[72px] md:justify-center md:gap-2 md:px-1 md:pt-0">
     {children}
   </div>
 )
