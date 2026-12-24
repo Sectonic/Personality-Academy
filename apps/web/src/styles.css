@@ -155,6 +155,22 @@
     @media (pointer: coarse) { animation-iteration-count: 1; }
   }
 }
+/* Attach and My type, side by side in the chat composer. Each keeps a full 44 by 44 to press, and the two
+   meet without overlapping. The icons lean towards the edge they share, 28 apart, and each lights or
+   rings a 32 disc round itself. Attach's icon stays where it is on its own. */
+@utility composer-tools {
+  display: flex;
+  &:has(> button + button) {
+    margin-inline: -6px -4px;
+    > button { justify-content: center; border-radius: 0; background: none !important; outline: none; }
+    > button:first-child { padding-left: 12px; }
+    > button + button { padding-right: 20px; }
+    > button::before { content: ''; width: 32px; height: 32px; border-radius: 50%; transition: background-color 150ms; pointer-events: none; }
+    > button::before, > button > svg { grid-area: 1 / 1; }
+    > button:focus-visible::before { outline: 2px solid var(--color-sky); }
+    @media (hover: hover) { > button:hover::before { background: rgb(163 206 255 / 0.12); } }
+  }
+}
 /* The hero's composer is the same control with a brighter ring and more light around it. */
 @utility composer-hero {
   --ring: linear-gradient(120deg, var(--color-ice), var(--color-sky) 40%, var(--color-azure));

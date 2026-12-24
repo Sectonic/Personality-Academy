@@ -123,7 +123,7 @@ export function ChatType({ state, onSettings }: { state: PillState | null; onSet
       <PopoverTrigger
         aria-label={on ? 'My type, on in this chat' : 'My type, off in this chat'}
         title="My type"
-        className={`${button.tool} ${on ? '!text-azure' : ''} ${late ? '!transition-[width,opacity,color,background-color] motion-reduce:!transition-none starting:w-0 starting:opacity-0' : ''}`}
+        className={`${button.tool} ${on ? '!text-azure' : ''} ${late ? '!transition-[width,padding,opacity,color] motion-reduce:!transition-none starting:w-2.5 starting:!pr-0 starting:opacity-0' : ''}`}
       >
         <Icon name="person" className={`size-5 ${on ? '*:fill-current' : ''}`} />
       </PopoverTrigger>
