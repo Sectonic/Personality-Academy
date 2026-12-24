@@ -245,7 +245,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        className={`${mode === 'expanded' ? 'h-full' : 'max-h-[130px]'} w-full min-w-0 resize-none bg-transparent text-ice placeholder:text-transparent focus-visible:outline-none ${hero ? 'min-h-[70px]' : ''} ${type}`}
+        className={`${mode === 'expanded' ? 'h-full' : 'max-h-[130px]'} w-full min-w-0 resize-none bg-transparent text-ice placeholder:text-transparent focus-visible:outline-none ${hero ? 'min-h-[70px]' : 'placeholder:truncate'} ${type}`}
       />
       {!hero && mode !== 'compact' && (
         <button

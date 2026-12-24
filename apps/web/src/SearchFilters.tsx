@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from '@ui-sdk/react/button'
 import { Input, InputClear, InputGroup } from '@ui-sdk/react/input'
 
@@ -10,13 +11,15 @@ import { SocialMark } from './diagrams'
 import { ANIMALS } from './ops'
 import { NAME_MAX, SOCIAL, STACK, chipsOf, chosenIn, typesOf } from './search-filter'
 import type { Filter, FilterId } from './search-filter'
-import { Icon, Smooth } from './ui'
+import type { Layout } from './layout-lab'
+import { Icon, Smooth, button } from './ui'
 
 const TYPING_PAUSE = 250
 
 // The field keeps what is being typed and passes it on at a pause. A name that arrives from outside,
 // as when a link or Back changes the address, replaces it. The echo of what was just passed on does not.
-function NameField({ name, onName }: { name?: string; onName: (name?: string) => void }) {
+// `onEnter` is for what else Enter does once the name has been passed on.
+function NameField({ name, onName, onEnter }: { name?: string; onName: (name?: string) => void; onEnter?: (field: HTMLInputElement) => void }) {
   const [draft, setDraft] = useState(name ?? '')
   const [sent, setSent] = useState(name)
   const [seen, setSeen] = useState(name)
@@ -46,7 +49,11 @@ function NameField({ name, onName }: { name?: string; onName: (name?: string) =>
           timer.current = setTimeout(() => pass(value), TYPING_PAUSE)
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) pass(draft)
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+          // Or the button that has the cursor next would take the same press.
+          event.preventDefault()
+          pass(draft)
+          onEnter?.(event.currentTarget)
         }}
         aria-label="Search by name"
         placeholder="Search by name"
@@ -123,19 +130,44 @@ type FiltersProps = {
   clears: number
   // The button that opens the panel. The cursor goes to it when the button just pressed is removed.
   toggle: RefObject<HTMLButtonElement | null>
+  layout?: Layout
+  bar?: HTMLElement | null
 }
+
+const people = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`
+
+// Layout A's name field and Filters button before the page has come to life, in the same place and size.
+export const BarGhost = () => (
+  <div aria-hidden="true" className="flex gap-2">
+    <span className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-sky/8 pl-3.5 text-haze inset-ring inset-ring-sky/14">
+      <Icon name="search" />
+      Search by name
+    </span>
+    <span className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-sky/8 px-4 text-[15px]/5 font-semibold text-mist inset-ring inset-ring-sky/14">
+      <Icon name="settings" />
+      Filters
+    </span>
+  </div>
+)
 
 // The name field, the filter panel, and one line saying what is on. An answer the other filters rule
 // out cannot be pressed, and one they settle is tinted, just as on the Type Chart.
-export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, clears, toggle }: FiltersProps) {
+export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, clears, toggle, layout, bar }: FiltersProps) {
+  // Layout B counts the name as one more filter, and keeps its field in the panel.
+  const folded = layout === 'b'
   const id = useId()
   const chosen = chosenIn(filter)
   const matches = typesOf(filter)
   const set = (key: keyof Filter, value?: Filter[keyof Filter]) =>
     onChange((latest) => ({ ...latest, [key]: value }))
   const fits = (key: FilterId, value: string) => typesOf({ ...filter, [key]: value }).length > 0
-  const chips = open ? [] : chipsOf(filter)
-  const drop = (ids: FilterId[]) => {
+  const count = chosen.length + (folded && filter.name ? 1 : 0)
+  const chips: { label: string; code?: boolean; ids: (keyof Filter)[] }[] = open ? [] : [...(folded && filter.name ? [{ label: filter.name, ids: ['name' as const] }] : []), ...chipsOf(filter)]
+  const close = () => {
+    onOpen(false)
+    toggle.current?.focus({ preventScroll: true })
+  }
+  const drop = (ids: (keyof Filter)[]) => {
     onChange((latest) => ({ ...latest, ...Object.fromEntries(ids.map((id) => [id, undefined])) }))
     toggle.current?.focus()
   }
@@ -164,26 +196,53 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
     />
   )
 
+  const nameField = (
+    <NameField
+      key={clears}
+      name={filter.name}
+      onName={(name) => set('name', name)}
+      // B shows what was found. A lets a touch keyboard go, which would cover it.
+      onEnter={folded ? close : layout === 'a' ? (field) => matchMedia('(hover: hover)').matches || field.blur() : undefined}
+    />
+  )
+  const label = folded ? 'Filter by name or type' : 'Filters'
+  const filtersButton = (
+    <Button
+      ref={toggle}
+      aria-expanded={open}
+      aria-controls={id}
+      aria-label={`${label}${count ? `, ${count} on` : ''}`}
+      onClick={() => {
+        onOpen(!open)
+        // One press and the name can be typed. On a touch screen that would raise the keyboard over the panel.
+        if (folded && !open && matchMedia('(hover: hover)').matches) requestAnimationFrame(() => document.getElementById(id)?.querySelector('input')?.focus({ preventScroll: true }))
+      }}
+      className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px]/5 font-semibold inset-ring transition-[background-color,color,scale,box-shadow] duration-150 ease-strong active:scale-96 ${open ? 'bg-sky/18 text-ice inset-ring-sky/40' : 'bg-sky/8 text-mist inset-ring-sky/14 hover:bg-sky/15 hover:text-ice'}`}
+    >
+      {/* The count takes the icon's place, so the button keeps its width. */}
+      {count ? <span className="grid size-5 place-items-center rounded-full bg-ice text-xs/none font-bold text-abyss tabular-nums">{count}</span> : <Icon name="settings" />}
+      {folded ? <><span className="@max-[300px]:hidden">{label}</span><span className="hidden @max-[300px]:inline">Filters</span></> : label}
+    </Button>
+  )
+  const row = folded ? (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-[15px]/5 font-semibold whitespace-nowrap text-ice tabular-nums">{total === undefined ? '' : people(total)}</p>
+      {filtersButton}
+    </div>
+  ) : (
+    <div className="flex gap-2">
+      {nameField}
+      {filtersButton}
+    </div>
+  )
+
   return (
-    <div role="search" aria-label="People" className="grid grid-cols-1 gap-3">
-      <div className="flex gap-2">
-        <NameField key={clears} name={filter.name} onName={(name) => set('name', name)} />
-        <Button
-          ref={toggle}
-          aria-expanded={open}
-          aria-controls={id}
-          aria-label={chosen.length ? `Filters, ${chosen.length} on` : 'Filters'}
-          onClick={() => onOpen(!open)}
-          className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px]/5 font-semibold inset-ring transition-[background-color,color,scale,box-shadow] duration-150 ease-strong active:scale-96 ${open ? 'bg-sky/18 text-ice inset-ring-sky/40' : 'bg-sky/8 text-mist inset-ring-sky/14 hover:bg-sky/15 hover:text-ice'}`}
-        >
-          {/* The count takes the icon's place, so the button keeps its width. */}
-          {chosen.length ? <span className="grid size-5 place-items-center rounded-full bg-ice text-xs/none font-bold text-abyss tabular-nums">{chosen.length}</span> : <Icon name="settings" />}
-          Filters
-        </Button>
-      </div>
+    <div role={layout === 'a' ? undefined : 'search'} aria-label={layout === 'a' ? undefined : 'People'} className="grid grid-cols-1 gap-3">
+      {layout !== 'a' ? row : bar && createPortal(<div role="search" aria-label="People">{row}</div>, bar)}
       <Smooth>
         <div className="grid grid-cols-1 gap-3">
           <div id={id} hidden={!open} className="surface-panel animate-word rounded-[26px] p-3 pb-4 @[560px]:p-5">
+            {folded && <div className="mb-4 flex">{nameField}</div>}
             {/* Each pair of groups has the same number of rows, so headings and tracks line up across. */}
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 @[560px]:grid-cols-2">
               <Group title="Needs">{coins('Needs')}</Group>
@@ -198,14 +257,24 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
                 </Group>
               </div>
             </div>
+            {folded && (
+              <div className="mt-4 flex items-center justify-between gap-3 pl-5">
+                <Button onClick={onClear} className={`${button.link} ${count ? '' : 'invisible'}`}>
+                  Clear all
+                </Button>
+                <Button onClick={close} className={button.ghost}>
+                  {total ? `Show ${people(total)}` : 'Done'}
+                </Button>
+              </div>
+            )}
           </div>
-          {(chosen.length > 0 || filter.name) && (
+          {(folded ? count > 0 && !open : chosen.length > 0 || filter.name) && (
             // The count and Clear all hold the two ends of one line. Chips sit between them where there is
             // room, wrapping among themselves, and otherwise take the line below.
             <div className="flex flex-wrap items-start gap-2">
-              <p className="text-sm/9 font-semibold text-ice tabular-nums">{total === undefined ? ' ' : `${total.toLocaleString('en')} ${total === 1 ? 'person' : 'people'}`}</p>
+              {!folded && <p className="text-sm/9 font-semibold text-ice tabular-nums">{total === undefined ? '\u00a0' : people(total)}</p>}
               {chips.length > 0 && (
-                <div className={`order-last flex min-w-0 basis-full flex-wrap gap-2 ${chips.length === 1 ? '@[310px]:order-none @[310px]:flex-1' : '@[560px]:order-none @[560px]:flex-1'}`}>
+                <div className={`flex min-w-0 flex-wrap gap-2 ${folded ? 'flex-1' : 'order-last basis-full'} ${chips.length === 1 ? '@[310px]:order-none @[310px]:flex-1' : '@[560px]:order-none @[560px]:flex-1'}`}>
                   {chips.map(({ label, code, ids }) => (
                     <Button
                       key={label}
@@ -213,7 +282,8 @@ export function SearchFilters({ filter, total, open, onOpen, onChange, onClear, 
                       onClick={() => drop(ids)}
                       className="relative inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sky/18 pr-2.5 pl-3 text-[13px]/5 font-semibold whitespace-nowrap text-ice inset-ring inset-ring-sky/40 transition-colors duration-150 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/25"
                     >
-                      {ids[0] === 'social' ? <SocialMark level={filter.social!} size="sm" /> : <span className={code ? 'font-mono font-medium tracking-[-0.02em]' : ''}>{label}</span>}
+                      {ids[0] === 'name' && <Icon name="search" className="size-3.5 text-mist" />}
+                      {ids[0] === 'social' ? <SocialMark level={filter.social!} size="sm" /> : <span className={code ? 'font-mono font-medium tracking-[-0.02em]' : ids[0] === 'name' ? 'max-w-[20ch] truncate' : ''}>{label}</span>}
                       <Icon name="close" className="size-3.5 text-mist" />
                     </Button>
                   ))}

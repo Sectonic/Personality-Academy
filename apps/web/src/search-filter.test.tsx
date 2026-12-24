@@ -6,6 +6,8 @@ import { SocialMark } from './diagrams'
 import { entryContext } from './entry'
 import { codeOf } from './ops'
 import { describeOrigin } from './origin'
+import { readLayout } from './layout-lab'
+import type { Layout } from './layout-lab'
 import { SearchFilters } from './SearchFilters'
 import { chipsOf, chosenIn, readPlace, requestOf, typesOf } from './search-filter'
 import type { Filter } from './search-filter'
@@ -44,8 +46,8 @@ test('the people API accepts what Type Search sends, and refuses a coin that is 
   for (const selection of [{ lead: 'Boss' }, { boss: 'Observer' }, { lead: ['Observer'] }]) expect(pagination.safeParse({ query: {}, selection }).success).toBe(false)
 })
 
-const draw = (filter: Filter, open: boolean) =>
-  renderToStaticMarkup(<SearchFilters filter={filter} total={73} open={open} onOpen={() => {}} onChange={() => {}} onClear={() => {}} clears={0} toggle={{ current: null }} />)
+const draw = (filter: Filter, open: boolean, layout?: Layout) =>
+  renderToStaticMarkup(<SearchFilters layout={layout} filter={filter} total={73} open={open} onOpen={() => {}} onChange={() => {}} onClear={() => {}} clears={0} toggle={{ current: null }} />)
 
 test('the panel offers every filter and rules out answers no type has', () => {
   const html = draw({ first: 'S' }, true)
@@ -94,6 +96,24 @@ test('one whole type is one chip while the button counts every filter', () => {
   expect(html).toContain('aria-label="Filters, 12 on"')
   expect(html).toContain('73 people')
   expect(draw({}, false)).not.toContain('Clear all')
+})
+
+test('with the name inside Filters, it is counted, shown as a chip and removed like any other filter', () => {
+  const filter: Filter = { name: 'will', lead: 'Observer' }
+  const closed = draw(filter, false, 'b')
+  expect(closed).toContain('aria-label="Filter by name or type, 2 on"')
+  expect(closed).toContain('aria-label="Remove will"')
+  expect(closed).toContain('aria-label="Remove Observer lead"')
+  // Its field is in the panel, which is shut.
+  expect(closed.indexOf('aria-label="Search by name"')).toBeGreaterThan(closed.indexOf('hidden=""'))
+  expect(draw(filter, true, 'b')).toContain('Show 73 people')
+  // As it was: the field stands on its own and says itself what is in it.
+  expect(draw(filter, false)).toContain('aria-label="Filters, 1 on"')
+  expect(draw(filter, false)).not.toContain('Remove will')
+})
+
+test('only the two trial layouts can be asked for', () => {
+  expect([readLayout('a'), readLayout('b'), readLayout('c'), readLayout(undefined)]).toEqual(['a', 'b', undefined, undefined])
 })
 
 test('Social Type is chosen by the mark the person cards use', () => {

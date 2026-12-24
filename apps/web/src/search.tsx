@@ -6,6 +6,7 @@ import { Pagination, PaginationEllipsis, PaginationItem, PaginationLink, Paginat
 import type { Page, Profile } from './contracts'
 import type { EntryContext } from './entry'
 import { PersonTile, fromRecord, useProfile } from './profile'
+import type { Layout } from './layout-lab'
 import { SearchFilters } from './SearchFilters'
 import { SIZE, chosenIn, readPlace, requestOf } from './search-filter'
 import type { Filter, Place } from './search-filter'
@@ -38,7 +39,9 @@ const PAGE_LINK =
 // type. Nothing here asks the assistant anything: it is all read from the directory. The address says
 // what is on show. The page's own composer sits above. Every time the people on show change,
 // `onContext` is told who they are, so a question sent from that composer takes them along with it.
-export function SearchWorkspace({ onContext }: { onContext: (entry: EntryContext) => void }) {
+//
+// `bar` is where layout A keeps the name field and the Filters button: above what scrolls.
+export function SearchWorkspace({ onContext, layout, bar }: { onContext: (entry: EntryContext) => void; layout?: Layout; bar?: HTMLElement | null }) {
   const [open, dialog] = useProfile()
   const navigate = useNavigate()
   // On the way to another place the address has already changed while this is still on screen. What
@@ -78,7 +81,7 @@ export function SearchWorkspace({ onContext }: { onContext: (entry: EntryContext
     if (!address) return
     pause.current = wait
     setLive(true)
-    void navigate({ to: '/app/search', search: (latest) => change(readPlace(latest)), replace: true, resetScroll: false })
+    void navigate({ to: '/app/search', search: (latest) => ({ ...change(readPlace(latest)), layout: latest.layout }), replace: true, resetScroll: false })
   }
   const narrow = (change: (latest: Filter) => Filter) => go((latest) => ({ ...change(latest), page: undefined }), FLIP_PAUSE)
   const clear = () => {
@@ -86,12 +89,15 @@ export function SearchWorkspace({ onContext }: { onContext: (entry: EntryContext
     setClears((n) => n + 1)
     toggle.current?.focus()
   }
-  const turn = (n: number) => {
-    go((latest) => ({ ...latest, page: n > 1 ? n : undefined }))
-    // Bring the first card back into view when the grid's top has been scrolled past.
+  // Bring the top of the results back into view when it has been scrolled past, or `always` up to the top.
+  const reveal = (always = false) => {
     const log = section.current?.closest('[data-scroller]')
     const by = log ? section.current!.getBoundingClientRect().top - log.getBoundingClientRect().top - 12 : 0
-    if (by < 0) log!.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' })
+    if (log && (always || by < 0)) log.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' })
+  }
+  const turn = (n: number) => {
+    go((latest) => ({ ...latest, page: n > 1 ? n : undefined }))
+    reveal()
   }
 
   const toLast = useEffectEvent((count: number) => go((latest) => ({ ...latest, page: Math.ceil(count / SIZE) })))
@@ -138,7 +144,12 @@ export function SearchWorkspace({ onContext }: { onContext: (entry: EntryContext
           onOpen={(next) => {
             kept.open = next
             setPanel(next)
+            // A's button can be pressed with the panel's place scrolled out of view. B's panel opens under the
+            // big composer, with room for half of it, so it is brought up.
+            if (layout) reveal(layout === 'b' && next)
           }}
+          layout={layout}
+          bar={bar}
           onChange={narrow}
           onClear={clear}
           clears={clears}
