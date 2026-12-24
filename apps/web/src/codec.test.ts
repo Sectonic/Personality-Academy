@@ -41,5 +41,5 @@ test('queued messages never leak ahead into a model turn and filters follow the 
   }
   const turns = history(thread).messages
   expect(turns.map((m) => m.content.split('\n')[0])).toEqual(['first', 'found', 'second', 'answer', 'third'])
-  expect(turns[1].content).toContain('"first":"Ni","second":"Te"')
+  expect(turns[1].content).toContain('"match":[{"anyOf":["Ni/Te"]}]')
 })

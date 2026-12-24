@@ -3,7 +3,7 @@ import { accountLink } from './account'
 import { lazy, Suspense, memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/react/alert-dialog'
 import { Button } from '@ui-sdk/react/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/react/dialog'
@@ -35,6 +35,8 @@ import { EXAMPLE } from './ops'
 import { PeopleGallery } from './people'
 import { fromFeatured, fromRecord, sideOf } from './profile'
 import { SearchWorkspace } from './search'
+import { BarGhost } from './SearchBar'
+import { readPlace } from './type-query'
 import { AnalyticsWorkspace } from './overview'
 import { ShareButton } from './ShareButton'
 import { HomeCards } from './HomeCards'
@@ -585,15 +587,20 @@ export function Chat() {
   // browser's Back button. Moving from one conversation to another is not a change of stage.
   const goal: View | 'thread' = state.activeId ? 'thread' : view
   const [stage, setStage] = useState(goal)
+  // Where Type Search puts its bar: in the place of the big composer. Its query is read here for the first
+  // paint alone.
+  const [bar, setBar] = useState<HTMLElement | null>(null)
+  const typed = useRouterState({ select: (s) => readPlace(s.location.search).q })
   const aim = useRef(goal)
   useLayoutEffect(() => {
     aim.current = goal
     if (stage === goal) return
     // oxlint-disable-next-line react/set-state-in-effect -- Synchronize the route before paint when native transitions are unavailable.
     if (calm() || !('startViewTransition' in document)) return setStage(goal)
-    // Between Home and the tools only what sits under the big composer changes. Learn or a conversation
-    // arriving or leaving changes the whole middle of the page. stage.css reads this.
-    document.documentElement.dataset.shift = stage !== 'thread' && goal !== 'thread' && stage !== 'learn' && goal !== 'learn' ? 'below' : 'stage'
+    // Between Home and the tools only what sits under the big composer changes. The whole middle of the page
+    // changes when Learn or a conversation arrives or leaves, and Type Search on a phone, where it has no
+    // heading. stage.css reads this.
+    document.documentElement.dataset.shift = [stage, goal].some((place) => place === 'thread' || place === 'learn' || (place === 'search' && !matchMedia('(min-width: 43.75rem)').matches)) ? 'stage' : 'below'
     document.startViewTransition(() => flushSync(() => setStage(aim.current)))
   }, [goal, stage])
   const active = state.threads.find((t) => t.id === state.activeId)
@@ -903,9 +910,11 @@ export function Chat() {
         </DialogContent>
       </Dialog>
 
-      <main className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-night bg-[radial-gradient(120%_60%_at_50%_0,rgb(43_85_200/0.28),transparent_70%)] md:my-2 md:mr-2 md:rounded-[22px]">
-        {/* Learn has its own chapter navigation. Only the mobile menu needs a hit area above the path. */}
-        <div className={stage === 'learn' ? 'pointer-events-none relative z-10 h-0' : 'min-w-0'}>
+      <main className={`${stage === 'search' ? '@container/page' : ''} grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-night bg-[radial-gradient(120%_60%_at_50%_0,rgb(43_85_200/0.28),transparent_70%)] md:my-2 md:mr-2 md:rounded-[22px]`}>
+        {/* Learn has its own chapter navigation. Only the mobile menu needs a hit area above the path. In Type
+            Search the cards pass under this row, on the ground its bar brings along, so what scrolls there
+            starts at the panel's top and leaves this row its room. */}
+        <div className={stage === 'learn' ? 'pointer-events-none relative z-10 h-0' : stage === 'search' ? 'pointer-events-none relative z-30 h-0' : 'min-w-0'}>
           <div className="flex min-h-[60px] items-center gap-1 px-2.5">
             <Button aria-label="Open chats" data-open-chats="" onClick={() => setDrawer(true)} className={`${button.bare} pointer-events-auto md:hidden ${stage === 'learn' ? 'rounded-full bg-night/75 backdrop-blur-md' : ''}`}>
               <Icon name="menu" />
@@ -968,7 +977,7 @@ export function Chat() {
             if (!touched.current) return
             follow.current = nearEnd ? 'end' : null
           }}
-          className={`stage relative overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : 'pt-3'}`}
+          className={`stage relative overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : stage === 'search' ? '' : 'pt-3'}`}
         >
           {thread ? (
             <div className="mx-auto grid max-w-[720px] gap-[22px]">
@@ -1020,15 +1029,23 @@ export function Chat() {
             // examples in the field and what sits underneath belong to the place. A conversation on its
             // way out leaves this empty for the one frame before Home takes it.
             stage !== 'thread' && (
-              <div className={`grid justify-items-center pt-[clamp(0px,25dvh-180px,3.5rem)] ${stage === 'home' ? 'gap-10 md:gap-[clamp(1.75rem,10dvh-44px,3rem)]' : 'gap-7 pb-6 md:gap-8'}`}>
-                <div ref={foot} className="grid w-full max-w-[780px] animate-rise justify-items-center gap-6 text-center md:gap-7">
+              <div className={`flex animate-rise flex-col items-center ${stage === 'home' ? 'gap-10 md:gap-[clamp(1.75rem,10dvh-44px,3rem)]' : `pb-6 md:gap-8 ${stage === 'search' ? 'gap-4' : 'gap-7'}`} ${stage === 'search' ? 'pt-[60px] md:pt-[calc(clamp(0px,25dvh-180px,3.5rem)+72px)]' : 'pt-[clamp(0px,25dvh-180px,3.5rem)]'}`}>
+                {/* Type Search's bar stays in view while its cards scroll, so it stands beside them, not in a box above. */}
+                <div ref={foot} className={stage === 'search' ? 'contents' : 'grid w-full max-w-[780px] justify-items-center gap-6 text-center md:gap-7'}>
                   {/* Room for two lines whatever the words, set on the lower one, so the composer never moves. */}
-                  <h2 className="type-display flex min-h-[2.12em] items-end !text-[2rem] md:!text-[2.25rem] lg:!text-[3rem]">
+                  <h2 className={`type-display min-h-[2.12em] items-end !text-[2rem] md:!text-[2.25rem] lg:!text-[3rem] ${stage === 'search' ? 'relative z-10 hidden text-center md:flex' : 'flex'}`}>
                     <span key={stage} className="animate-word">
                       {HERO[stage].title}
                     </span>
                   </h2>
-                  <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill state={pill} onSettings={addType} />} />
+                  {stage === 'search' ? (
+                    <div ref={setBar} className="group/bar sticky top-[60px] w-full max-w-[680px] animate-word data-stuck:z-20 md:-mt-1">
+                      <div aria-hidden="true" className="page-ground pointer-events-none absolute -top-[60px] -bottom-3.5 left-1/2 w-[100cqw] -translate-x-1/2 opacity-0 transition-opacity duration-150 group-data-stuck/bar:opacity-100" />
+                      {!bar && <BarGhost q={typed} />}
+                    </div>
+                  ) : (
+                    <Composer key={draft} variant="hero" label="Message" placeholder={HERO[stage].examples} onSend={send} tools={<TypePill state={pill} onSettings={addType} />} />
+                  )}
                 </div>
                 <div key={stage} className="below @container w-full animate-rise">
                   {stage === 'home' && path && PathExample ? (
@@ -1036,7 +1053,7 @@ export function Chat() {
                   ) : stage === 'home' ? (
                     <HomeCards onGo={go} />
                   ) : stage === 'search' ? (
-                    <SearchWorkspace onContext={onContext} />
+                    <SearchWorkspace onContext={onContext} onAsk={send} bar={bar} />
                   ) : stage === 'analytics' ? (
                     <AnalyticsWorkspace onContext={onContext} />
                   ) : (

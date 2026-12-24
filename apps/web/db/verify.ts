@@ -22,6 +22,7 @@ import { networkPool, takeUpload, usage } from '../src/server/quota'
 import { settle } from '../src/server/guards'
 import { axes, traitRow } from '../src/traits'
 import { resolveSubject, spectrumGroup } from '../src/server/spectra'
+import { usesSocial } from '../src/people-filter'
 import { previewPeople, search } from '../src/server/people'
 
 const id = randomUUID()
@@ -213,16 +214,18 @@ try {
   const lookup = visualTools((visual) => shown.push(visual.kind)).analytics.execute!
   const options = { toolCallId: 'verify', messages: [], context: {} }
   // Type twins match on the 512 code. A Social Type filter is only ever asked for, and always on show.
-  const twins = { mod: 'FF', first: 'Fe', second: 'Se', animals: 'PCBS' } as const
+  const twins = { match: [{ anyOf: ['FF Fe/Se PC/B(S)'] }] }
+  const levelled = (level: number) => ({ match: [...twins.match, { anyOf: ['Social Type ' + level] }] })
+  const onShow = (visual: AgentVisual) => visual.kind === 'results' && usesSocial(visual.page.query.match ?? [])
   const matches: AgentVisual[] = []
   const people = visualTools((visual) => matches.push(visual)).searchPeople.execute!
   const all = await people(twins, options)
   assert.ok('total' in all && all.total === 4)
-  assert.ok(matches[0].kind === 'results' && matches[0].page.people.length === 4 && !matches[0].page.query.social)
-  const narrowed = await people({ ...twins, social: 4 }, options)
+  assert.ok(matches[0].kind === 'results' && matches[0].page.people.length === 4 && !onShow(matches[0]))
+  const narrowed = await people(levelled(4), options)
   assert.ok('total' in narrowed && narrowed.total < 4 && narrowed.totalWithoutSocialFilter === 4)
-  for (const social of [1, 2, 3, 4]) await people({ ...twins, social }, options)
-  assert.ok(matches.slice(1).every((visual) => visual.kind === 'results' && visual.page.query.social))
+  for (const level of [1, 2, 3, 4]) await people(levelled(level), options)
+  assert.ok(matches.slice(1).every(onShow))
   const before = matches.length
   await people({ ...twins, display: false }, options)
   assert.equal(matches.length, before)

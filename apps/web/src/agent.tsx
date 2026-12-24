@@ -6,17 +6,18 @@ import { Pagination, PaginationEllipsis, PaginationItem, PaginationLink, Paginat
 import type { Page, Profile, Search } from './contracts'
 import { AnimalStack, Photo, TypeCard, TypeChart, TypeId } from './diagrams'
 import { ANIMALS, orderCode } from './ops'
+import { wordsOf } from './people-filter'
 import { Identifier, Links, PersonTile, describe, fromRecord, useProfile } from './profile'
 import type { Shown, Side } from './profile'
 import { Expanded, Icon, Smooth, button, calm } from './ui'
 
 const PANEL = 'surface-panel rounded-3xl p-[18px] md:rounded-[28px] md:p-6'
 
-// The filters the agent searched with, written the way a type code is: modality, family, functions,
-// Savior, Animals, last Animal, Social Type. People cannot edit a search. They ask, and the agent changes the filters.
+// The filters the agent searched with: `NT · not Blast last`. Searches saved earlier are written the way a type
+// code is: modality, family, functions, Savior, Animals, last Animal, Social Type. People cannot edit a search. They ask, and the agent changes the filters.
 export function filtersOf(query: Search): string {
   const functions = query.first && query.second ? `${query.first}/${query.second}` : query.first ? `${query.first} first` : query.second ? `${query.second} second` : ''
-  return [query.name && `“${query.name}”`, query.mod, query.coins?.join(' '), query.family, functions, query.savior && `${query.savior} Savior`, query.animals, query.lastAnimal && `(${ANIMALS[query.lastAnimal].name}) last`, query.social && `· Social Type ${query.social}`].filter(Boolean).join(' ')
+  return [query.name && `“${query.name}”`, query.mod, query.coins?.join(' '), query.family, functions, query.savior && `${query.savior} Savior`, query.animals, query.lastAnimal && `(${ANIMALS[query.lastAnimal].name}) last`, query.social && `· Social Type ${query.social}`, query.match?.length && (query.name ? '· ' : '') + wordsOf(query.match)].filter(Boolean).join(' ')
 }
 
 const count = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`

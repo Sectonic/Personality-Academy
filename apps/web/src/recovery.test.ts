@@ -133,7 +133,7 @@ test('the model chooses every tool: no wording forces, hides or answers in place
     names.push(requests[0].tools!.map((tool) => tool.function.name))
     // The search takes the model's own filters. A saved type never locks them.
     const search = requests[0].tools!.find((tool) => tool.function.name === 'searchPeople')!
-    expect(Object.keys(search.function.parameters.properties)).toEqual(expect.arrayContaining(['mod', 'first', 'second', 'animals', 'social']))
+    expect(Object.keys(search.function.parameters.properties)).toEqual(['name', 'match', 'display'])
   }
   for (const each of names) expect(each).toEqual(names[0])
   expect(names[0]).toEqual(expect.arrayContaining(['searchPeople', 'decodeType', 'practice', 'searchKnowledge']))

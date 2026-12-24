@@ -140,23 +140,8 @@ export function chipsOf(filter: Filter): Chip[] {
   return filter.social ? [...chips, { label: labelOf('social', filter), ids: ['social'] }] : chips
 }
 
-// The same filters as the assistant's own people search takes them. That search has no field for a
-// single modality or for some Animal coins, and then `exact` is false: it finds everyone here and more.
-export function toolQueryOf(filter: Filter): { query: Search; exact: boolean } {
-  const types = typesOf(filter)
-  const { name, social } = filter
-  if (!types.length) return { query: { name, social }, exact: false }
-  const agreed = <T>(read: (t: ParsedType) => T) => (types.every((t) => read(t) === read(types[0])) ? read(types[0]) : undefined)
-  const chosen = coinsOf(filter)
-  const [first, second, mod] = [agreed((t) => t.saviors[0]), agreed((t) => t.saviors[1]), agreed((t) => t.mod)]
-  const animals = types[0].order.slice(0, [4, 3, 2, 1, 0].find((n) => agreed((t) => t.order.slice(0, n)) !== undefined))
-  const lastAnimal = animals.length < 4 ? (agreed((t) => t.order[3]) as Animal | undefined) : undefined
-  const letter = (word?: string) => (word === 'Intuition' ? 'N' : word?.[0])
-  const coins = first && second ? [] : ([chosen.lead, chosen.observing, chosen.deciding, letter(chosen.perception), letter(chosen.judgment)].filter(Boolean) as NonNullable<Search['coins']>)
-  const reach = TYPES.filter(
-    (t) =>
-      (!first || t.saviors[0] === first) && (!second || t.saviors[1] === second) && (!mod || t.mod === mod) && t.order.startsWith(animals) && (!lastAnimal || t.order[3] === lastAnimal) &&
-      coins.every((coin) => (coin === 'Observer' || coin === 'Decider' ? 'NS'.includes(t.saviors[0][0]) === (coin === 'Observer') : t.saviors.some((fn) => (coin.length === 1 ? fn[0] === coin : ('NS'.includes(fn[0]) ? 'O' : 'D') + fn[1] === coin)))),
-  )
-  return { query: { name, social, mod, first, second, ...(coins.length && { coins }), ...(animals && { animals }), lastAnimal }, exact: reach.length === types.length }
+// The same filters as the assistant's own people search takes them.
+export function toolQueryOf(filter: Filter): Search {
+  const match = chosenIn(filter).map((id) => ({ anyOf: [id === 'observing' || id === 'deciding' ? `${filter[id]} Savior` : labelOf(id, filter)] }))
+  return { ...(filter.name && { name: filter.name }), ...(match.length && { match }) }
 }

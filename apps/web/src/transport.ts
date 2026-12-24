@@ -1,3 +1,4 @@
+import { upgraded } from './people-filter'
 import { isStored, maxSentFiles, missingFiles } from './attachments'
 import type { StoredFile } from './attachments'
 import { historyMax, messageMax } from './limits'
@@ -27,7 +28,7 @@ function displayed(v?: Visual) {
     case 'analytics':
       return v.chart
     case 'results':
-      return { query: v.page.query, total: v.page.total, people: v.page.people.map((p) => p.name) }
+      return { query: upgraded(v.page.query), total: v.page.total, people: v.page.people.map((p) => p.name) }
     case 'profile':
       return { person: v.person.name, code: v.person.code }
     case 'pair':

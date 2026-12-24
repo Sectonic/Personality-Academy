@@ -1,9 +1,10 @@
 import { portraitUrls } from './portrait'
 import { z } from 'zod'
 import { functions, modalities, parseType } from '../codec'
-import { COINS, matchesOf } from '../coins'
+import { COINS, TYPES, matchesOf } from '../coins'
 import type { CoinId, Selection } from '../coins'
 import type { Page, Profile, Search } from '../contracts'
+import { meets, termOf } from '../people-filter'
 import { codeOf } from '../ops'
 import { db } from './db'
 
@@ -41,16 +42,27 @@ export const filters = z
       .describe('Optional extra filter, separate from the 512 code. Omit unless requested.'),
   })
   .strict()
-// The Type Chart's ten coins, as Type Search sends them. Kept out of `filters`, which the agent's tools use.
+// The Type Chart's ten coins, which Type Search used to send. Kept out of `filters`, which the agent's tools use.
 const coin = (options: readonly string[]) => z.enum(options).optional()
 const selection = z.object(Object.fromEntries(COINS.map(({ id, options }) => [id, coin(options)])) as Record<CoinId, ReturnType<typeof coin>>).strict()
 // `recent` lists people in the archive's own order instead of by name.
-export const pagination = z.object({ query: filters, selection: selection.default({}), offset: z.number().int().min(0).max(100000).default(0), recent: z.boolean().default(false) })
+const condition = z.object({ anyOf: z.array(z.string().max(40).refine((text) => !!termOf(text))).min(1).max(16), not: z.boolean().optional() }).strict()
+export const pagination = z.object({ query: filters.extend({ match: z.array(condition).max(24).optional() }), selection: selection.default({}), offset: z.number().int().min(0).max(100000).default(0), recent: z.boolean().default(false) })
 type Row = Pick<Profile, 'id' | 'name' | 'links' | 'code'> & {
   portrait_key: string | null
   image: string | null
   social: number | null
   total: number
+}
+
+// Who meets the conditions is worked out over the 512 types, once for each Social Type and once for none,
+// so the database holds no rules of its own.
+function matching(match: NonNullable<Search['match']>) {
+  const sql = db()
+  const codes = ([null, 1, 2, 3, 4] as const).map((social) => TYPES.filter((t) => meets(match, t, social)).map(codeOf))
+  if (codes.every((list) => list.length === codes[0].length && list.every((code, i) => code === codes[0][i]))) return sql`and t.code = any(${codes[0]}::text[])`
+  return sql`and case coalesce(p.social,0) when 1 then t.code = any(${codes[1]}::text[]) when 2 then t.code = any(${codes[2]}::text[])
+    when 3 then t.code = any(${codes[3]}::text[]) when 4 then t.code = any(${codes[4]}::text[]) else t.code = any(${codes[0]}::text[]) end`
 }
 
 // Both search results and statistics count exactly the same directory rows.
@@ -69,6 +81,7 @@ export function conditions(query: Search) {
     sql``,
   )
   return sql`
+      ${query.match?.length ? matching(query.match) : sql``}
       ${coins}
       ${query.family ? sql`and (left(t.lead,1) || left(t.support,1)) in (${query.family}, ${query.family[1] + query.family[0]})` : sql``}
       ${query.savior ? sql`and ${query.savior} in (t.lead,t.support)` : sql``}

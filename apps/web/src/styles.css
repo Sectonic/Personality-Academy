@@ -7,6 +7,10 @@
 @font-face { font-family: 'Manrope'; font-weight: 200 800; font-style: normal; font-display: block; src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-style: normal; font-display: block; src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2') format('woff2'); }
 
+/* The room round a pill in the search bar, as wide on every device. U+2003 is 1.5 em and U+2002 0.95 em, both
+   blank. The full-width , . ; : ! ? are Manrope's own marks at 400 with 0.6 em before them. See src/pills.ts. */
+@font-face { font-family: 'Pill room'; font-display: block; unicode-range: U+2002-2003, U+FF01, U+FF0C, U+FF0E, U+FF1A-FF1B, U+FF1F; src: url('data:font/woff2;base64,d09GMgABAAAAAAI4AAoAAAAABCgAAAHvAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAZAqCfIImATYCJAMkCxQABCAFZgcgGw0DAJ4FdsN1w6SMcWgkFKFYz4HmB/Hw/+P+2+fe+4lEjxDhJEaygamMo5Bm9UmTpOiKNm9gXR7aS0rQrAQogc1yWorL/48BmMgBeUjNQzp/6qb+tybwAwYYQ5vyRNLE0jcK9xbLo0C6oNp1U2p9zm3Iz1N5i5x/RpsqRVcv41vBJYmAgVTp7/v/k5hQwRsAJpTR6YWuFhsAmtVKqgdyJTRq1m0YSHtU1w2j2j9/8UNoBtSDJFSrAnWgHQ3YD3AOAAoIEEJyvjTC8qVZJaLBsf7pxUEGIhpcfo4FxjsnEu6CLSu3VSHLuSuTzMHT1+nFUbD2KmXhob7hxcTUEFB/7W21/m1ofD1z/tvlVxNze0e0viFgSyDZO9J1HlgxQLBDMw9FX5j1587WiLlGHLM462eP2jIWHbPV22b/zWsfs/xZwLwHV+Pl/79vh8/C5y767cvF7VxuOB7zuyuIygm43zqaTB/Lfj9DcYnlXL9FwmrirZtufvAlIbsBEAiOL67aTGix/qktf4dvmwbjaFTFYkhfkSUQ3LFf9ekECCNYUAcd8jPy7tSVY9JSbkg3ub6mdaS3kpoaBOrMk0B62mKRALIOqk5q1Mmi1AntWtfRpNnQhqyjR9/ZjC+3QsJkyXXEc1rBj+eJkCZDmVxJisEaAA==') format('woff2'); }
+
 /* The angle the composer's focus shine has reached. Registered so it can animate. */
 @property --shine {
   syntax: '<angle>';
@@ -187,6 +191,7 @@
     > ul > li { flex-shrink: 0; }
   }
 }
+@utility search-lines { font-family: 'Pill room', var(--font-sans); }
 /* Attach and My type, side by side in the chat composer. Each keeps a full 44 by 44 to press, and the two
    meet without overlapping. The icons lean towards the edge they share, 28 apart, and each lights or
    rings a 32 disc round itself. Attach's icon stays where it is on its own. */
@@ -266,6 +271,14 @@
 }
 @utility glow-pool {
   background: radial-gradient(closest-side, rgb(43 85 200 / 0.42), rgb(43 85 200 / 0.14) 60%, transparent);
+}
+/* The ground of the main panel, once more, for what has to cover something that scrolls under it. Laid with its
+   top on the panel's top and as wide as the panel, it cannot be told from the panel itself. */
+@utility page-ground {
+  --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top));
+  background: radial-gradient(120cqw calc(var(--panel) * 0.6) at 50% 0, rgb(43 85 200 / 0.28), transparent 70%) var(--color-night);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  @variant md { --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top) - 16px); }
 }
 /* A function as a coin in its own colour. The part sets --hue.
    A Savior is a lit disc: bright fill, white ring, dark label.
