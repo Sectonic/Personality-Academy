@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto'
 import type { TransactionSql } from 'postgres'
 import { db } from './db'
 
-const individual = { chat: 10, people: 40, analytics: 20, upload: 20 } as const
+const individual = { chat: 10, people: 40, analytics: 20, upload: 20, reading: 60 } as const
 const networkOnly = { share: 20, history: 120, polling: 360, files: 600 } as const
 
 // One statement for both counters, sharing a fixed minute across all instances.
@@ -77,6 +78,23 @@ export async function admit(tx: TransactionSql, run: string, visitor: string, ne
     values(${run},${day},${visitor},${network},now()+interval '4 minutes',${reserve})`
 }
 
+// Reading a search query costs about $0.0014, far under a chat's reservation, and happens as someone
+// types. All of a day's readings share one row of the same ledger, under the same budget.
+const readingRun = (day: string) => createHash('md5').update('type-search:' + day).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
+const today = () => new Date().toISOString().slice(0, 10)
+export async function spare() {
+  const [row] = await db()`select coalesce(sum(micro_usd),0) as spent from ai_spend where day=${today()}`
+  return Number(row.spent) < dailyBudget()
+}
+export async function spend(inputTokens: number) {
+  const day = today()
+  const run = readingRun(day)
+  await db()`insert into ai_spend(run,day,visitor,fingerprint,micro_usd) values(${run},${day},${run},'type-search',${decisionCost(inputTokens)})
+    on conflict (run) do update set micro_usd=ai_spend.micro_usd+excluded.micro_usd`
+}
+// Gemini Decision 2 bills input only, at $0.10 per million tokens.
+const decisionCost = (inputTokens: number) => Math.ceil(inputTokens * 0.1)
+
 type Tokens = { inputTokens?: number; outputTokens?: number }
 // Paid text rates, counting cached input at full price and ignoring free search allowances.
 export function costMeter(now = Date.now()) {
@@ -90,8 +108,7 @@ export function costMeter(now = Date.now()) {
   let unknown = false
   return {
     decision(inputTokens: number) {
-      // Gemini Decision 2 bills input only, at $0.10 per million tokens.
-      total += Math.ceil(inputTokens * 0.1)
+      total += decisionCost(inputTokens)
     },
     title(usage: Tokens) {
       total += Math.ceil((usage.inputTokens ?? 4000) * 0.25 + (usage.outputTokens ?? 100) * 1.5)

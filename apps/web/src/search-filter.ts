@@ -142,12 +142,10 @@ export function chipsOf(filter: Filter): Chip[] {
 
 // The same filters as the assistant's own people search takes them. That search has no field for a
 // single modality or for some Animal coins, and then `exact` is false: it finds everyone here and more.
-export function toolQueryOf(filter: Filter): { query: Search; exact: boolean } {
-  const types = typesOf(filter)
-  const { name, social } = filter
+export const toolQueryOf = (filter: Filter) => toolQueryFor(typesOf(filter), coinsOf(filter), filter.name, filter.social)
+export function toolQueryFor(types: readonly ParsedType[], chosen: Selection, name?: string, social?: number): { query: Search; exact: boolean } {
   if (!types.length) return { query: { name, social }, exact: false }
   const agreed = <T>(read: (t: ParsedType) => T) => (types.every((t) => read(t) === read(types[0])) ? read(types[0]) : undefined)
-  const chosen = coinsOf(filter)
   const [first, second, mod] = [agreed((t) => t.saviors[0]), agreed((t) => t.saviors[1]), agreed((t) => t.mod)]
   const animals = types[0].order.slice(0, [4, 3, 2, 1, 0].find((n) => agreed((t) => t.order.slice(0, n)) !== undefined))
   const lastAnimal = animals.length < 4 ? (agreed((t) => t.order[3]) as Animal | undefined) : undefined

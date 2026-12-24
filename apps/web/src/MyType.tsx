@@ -32,19 +32,17 @@ export function TypePill({ state, onSettings }: { state: PillState | null; onSet
 
 // It looks like the switch turned off, but it is a link or a button. It is not marked disabled, which
 // would tell a screen reader that pressing it does nothing. A tap goes straight there, with no hint.
-// `icon` is the same invitation at the size of the icon it turns into, for the composer at the foot of layout A.
-export function TypeInvite({ state, onSettings, icon = false }: { state: keyof typeof HINT; onSettings: () => void; icon?: boolean }) {
+export function TypeInvite({ state, onSettings }: { state: keyof typeof HINT; onSettings: () => void }) {
   return (
     <Tooltip delay={150} closeDelay={150}>
       <TooltipTrigger
         {...(state === 'guest' ? { render: <a href={accountLink()} /> } : { 'aria-haspopup': 'dialog', onClick: onSettings })}
-        aria-label={icon ? 'Add my type' : undefined}
-        className={icon ? button.tool : 'relative inline-flex h-[34px] items-center gap-2 rounded-full pr-3 pl-2 text-[13px]/5 font-semibold whitespace-nowrap text-haze inset-ring inset-ring-sky/14 transition-[color,box-shadow] duration-150 select-none after:absolute after:inset-x-0 after:-inset-y-[5px] hover:text-mist hover:inset-ring-sky/30'}
+        className="relative inline-flex h-[34px] items-center gap-2 rounded-full pr-3 pl-2 text-[13px]/5 font-semibold whitespace-nowrap text-haze inset-ring inset-ring-sky/14 transition-[color,box-shadow] duration-150 select-none after:absolute after:inset-x-0 after:-inset-y-[5px] hover:text-mist hover:inset-ring-sky/30"
       >
-        {icon ? <Icon name="person" /> : <><span aria-hidden="true" className="inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-abyss/50 opacity-60 inset-ring inset-ring-sky/35">
+        <span aria-hidden="true" className="inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-abyss/50 opacity-60 inset-ring inset-ring-sky/35">
           <i className="block size-3 translate-x-[3px] rounded-full bg-haze" />
         </span>
-        My type</>}
+        My type
       </TooltipTrigger>
       <TooltipContent side="top" align="start" sideOffset={10} className={`${POP} px-4 py-2.5 text-[13px]/5 font-medium whitespace-nowrap text-mist`}>
         <span className="block text-sm/5 font-semibold text-ice">Add your type</span>

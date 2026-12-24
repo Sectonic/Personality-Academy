@@ -17,6 +17,7 @@ import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiOverviewRouteImport } from './routes/api.overview'
 import { Route as ApiPeopleRouteImport } from './routes/api.people'
+import { Route as ApiSearchRouteImport } from './routes/api.search'
 import { Route as ApiShareRouteImport } from './routes/api.share'
 import { Route as ApiThreadsRouteImport } from './routes/api.threads'
 import { Route as ApiTypeRouteImport } from './routes/api.type'
@@ -71,6 +72,11 @@ const ApiOverviewRoute = ApiOverviewRouteImport.update({
 const ApiPeopleRoute = ApiPeopleRouteImport.update({
   id: '/api/people',
   path: '/api/people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiShareRoute = ApiShareRouteImport.update({
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/api/files': typeof ApiFilesRouteWithChildren
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
   '/api/type': typeof ApiTypeRoute
@@ -183,6 +190,7 @@ export interface FileRoutesByTo {
   '/api/files': typeof ApiFilesRouteWithChildren
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
   '/api/type': typeof ApiTypeRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/api/files': typeof ApiFilesRouteWithChildren
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/share': typeof ApiShareRoute
   '/api/threads': typeof ApiThreadsRoute
   '/api/type': typeof ApiTypeRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/api/files'
     | '/api/overview'
     | '/api/people'
+    | '/api/search'
     | '/api/share'
     | '/api/threads'
     | '/api/type'
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/api/files'
     | '/api/overview'
     | '/api/people'
+    | '/api/search'
     | '/api/share'
     | '/api/threads'
     | '/api/type'
@@ -286,6 +297,7 @@ export interface FileRouteTypes {
     | '/api/files'
     | '/api/overview'
     | '/api/people'
+    | '/api/search'
     | '/api/share'
     | '/api/threads'
     | '/api/type'
@@ -312,6 +324,7 @@ export interface RootRouteChildren {
   ApiFilesRoute: typeof ApiFilesRouteWithChildren
   ApiOverviewRoute: typeof ApiOverviewRoute
   ApiPeopleRoute: typeof ApiPeopleRoute
+  ApiSearchRoute: typeof ApiSearchRoute
   ApiShareRoute: typeof ApiShareRoute
   ApiThreadsRoute: typeof ApiThreadsRoute
   ApiTypeRoute: typeof ApiTypeRoute
@@ -379,6 +392,13 @@ declare module '@tanstack/react-router' {
       path: '/api/people'
       fullPath: '/api/people'
       preLoaderRoute: typeof ApiPeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/share': {
@@ -528,6 +548,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFilesRoute: ApiFilesRouteWithChildren,
   ApiOverviewRoute: ApiOverviewRoute,
   ApiPeopleRoute: ApiPeopleRoute,
+  ApiSearchRoute: ApiSearchRoute,
   ApiShareRoute: ApiShareRoute,
   ApiThreadsRoute: ApiThreadsRoute,
   ApiTypeRoute: ApiTypeRoute,

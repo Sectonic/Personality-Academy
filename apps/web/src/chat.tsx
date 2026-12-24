@@ -26,7 +26,7 @@ import { SentFiles } from './SentFiles'
 import { holdOffer, replyBlocks, withOffers } from './inline'
 import type { Offer } from './inline'
 import { Markdown } from './markdown'
-import { ChatType, TypeDialog, TypeInvite, TypeOffer, TypePill } from './MyType'
+import { ChatType, TypeDialog, TypeOffer, TypePill } from './MyType'
 import { pillState, savedType, useSavedType } from './saved-type'
 import { ResultsCard, Types } from './agent'
 import type { Usage } from './contracts'
@@ -34,9 +34,9 @@ import { AnimalStack, Spectra, Spectrum, TypingExercise } from './diagrams'
 import { EXAMPLE } from './ops'
 import { PeopleGallery } from './people'
 import { fromFeatured, fromRecord, sideOf } from './profile'
-import { LayoutSwitch, readLayout } from './layout-lab'
 import { SearchWorkspace } from './search'
-import { BarGhost } from './SearchFilters'
+import { BarGhost } from './SearchBar'
+import { readPlace } from './type-query'
 import { AnalyticsWorkspace } from './overview'
 import { ShareButton } from './ShareButton'
 import { HomeCards } from './HomeCards'
@@ -573,9 +573,6 @@ const openIn = new Map<string, string>()
 const PathSwitch = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathSwitch }))) : null
 const PathExample = import.meta.env.DEV ? lazy(() => import('./path-lab').then(m => ({ default: m.PathExample }))) : null
 
-// With no heading over it, the composer at the foot first says what it is for. Each fits one line of a phone.
-const DOCK_EXAMPLES = ['Ask about people or types', 'Famous people with Ni/Te', 'What type is Keanu Reeves?']
-
 export function Chat() {
   const { path, settings: returned, error: returnedError } = useSearch({ from: '/app' })
   const navigate = useNavigate()
@@ -590,26 +587,20 @@ export function Chat() {
   // browser's Back button. Moving from one conversation to another is not a change of stage.
   const goal: View | 'thread' = state.activeId ? 'thread' : view
   const [stage, setStage] = useState(goal)
-  // Read from the same place as the view, so on the way back the two change together.
-  const asked = useRouterState({ select: (s) => readLayout((s.location.search as { layout?: unknown }).layout) })
-  // On the way out of Type Search the address has already lost its layout. It keeps the one it had.
-  const [layout, setLayout] = useState(asked)
-  if (goal === 'search' && layout !== asked) setLayout(asked)
-  const docks = layout === 'a'
-  // Layout A of Type Search: search above what scrolls, and the chat composer where a chat has it.
-  const docked = stage === 'search' && docks
+  // Type Search keeps its bar above what scrolls. Its query is read here for the first paint alone.
   const [bar, setBar] = useState<HTMLElement | null>(null)
+  const typed = useRouterState({ select: (s) => readPlace(s.location.search).q })
   const aim = useRef(goal)
   useLayoutEffect(() => {
     aim.current = goal
     if (stage === goal) return
     // oxlint-disable-next-line react/set-state-in-effect -- Synchronize the route before paint when native transitions are unavailable.
     if (calm() || !('startViewTransition' in document)) return setStage(goal)
-    // Between Home and the tools only what sits under the big composer changes. Learn or a conversation
-    // arriving or leaving changes the whole middle of the page. stage.css reads this.
-    document.documentElement.dataset.shift = [stage, goal].some((place) => place === 'thread' || place === 'learn' || (place === 'search' && docks)) ? 'stage' : 'below'
+    // Between Home and the tools only what sits under the big composer changes. Learn, Type Search or a
+    // conversation arriving or leaving changes the whole middle of the page. stage.css reads this.
+    document.documentElement.dataset.shift = [stage, goal].some((place) => place === 'thread' || place === 'learn' || place === 'search') ? 'stage' : 'below'
     document.startViewTransition(() => flushSync(() => setStage(aim.current)))
-  }, [goal, stage, docks])
+  }, [goal, stage])
   const active = state.threads.find((t) => t.id === state.activeId)
   // A conversation chosen while a tool is still on screen is not drawn until the stage is its own.
   const thread = stage === 'thread' ? active : undefined
@@ -892,17 +883,8 @@ export function Chat() {
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  // In layout A this is one composer from the first question on: it stays put while the chat opens over it.
-  const input = (thread || docked) && (
-    <Composer
-      variant="inline"
-      label="Message"
-      placeholder={thread ? 'Ask a follow-up' : DOCK_EXAMPLES}
-      busy={thread?.busy}
-      onStop={() => chat.stop()}
-      onSend={send}
-      tools={docked && (pill === 'guest' || pill === 'unsaved') ? <TypeInvite icon state={pill} onSettings={addType} /> : <ChatType state={pill} onSettings={addType} />}
-    />
+  const input = thread && (
+    <Composer variant="inline" label="Message" placeholder="Ask a follow-up" busy={thread.busy} onStop={() => chat.stop()} onSend={send} tools={<ChatType state={pill} onSettings={addType} />} />
   )
   const sidebar = <Sidebar state={state} onOpen={openThread} onGo={go} onPick={pick} />
 
@@ -926,9 +908,9 @@ export function Chat() {
         </DialogContent>
       </Dialog>
 
-      <main className="group/main relative grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-night bg-[radial-gradient(120%_60%_at_50%_0,rgb(43_85_200/0.28),transparent_70%)] md:my-2 md:mr-2 md:rounded-[22px]">
+      <main className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-night bg-[radial-gradient(120%_60%_at_50%_0,rgb(43_85_200/0.28),transparent_70%)] md:my-2 md:mr-2 md:rounded-[22px]">
         {/* Learn has its own chapter navigation. Only the mobile menu needs a hit area above the path. */}
-        <div className={stage === 'learn' ? 'pointer-events-none relative z-10 h-0' : docked ? '@container relative min-w-0' : 'min-w-0'}>
+        <div className={stage === 'learn' ? 'pointer-events-none relative z-10 h-0' : stage === 'search' ? '@container min-w-0' : 'min-w-0'}>
           <div className="flex min-h-[60px] items-center gap-1 px-2.5">
             <Button aria-label="Open chats" data-open-chats="" onClick={() => setDrawer(true)} className={`${button.bare} pointer-events-auto md:hidden ${stage === 'learn' ? 'rounded-full bg-night/75 backdrop-blur-md' : ''}`}>
               <Icon name="menu" />
@@ -968,10 +950,10 @@ export function Chat() {
               <span aria-hidden="true" className={guest ? "hidden" : "w-11 shrink-0 md:hidden"} />
             )}
           </div>
-          {docked && (
-            // Its own line under the title, or beside it where the results' column leaves room for both.
-            <div className="px-5 pb-2 md:px-10 @[1000px]:absolute @[1000px]:top-2 @[1000px]:left-1/2 @[1000px]:w-[720px] @[1000px]:-translate-x-1/2 @[1000px]:p-0">
-              <div ref={setBar} className="mx-auto max-w-[720px]">{!bar && <BarGhost />}</div>
+          {stage === 'search' && (
+            // Under the title, or beside it where the results' column leaves room for both.
+            <div className="px-5 pb-1 md:px-10 @[1000px]:relative @[1000px]:mx-auto @[1000px]:-mt-[54px] @[1000px]:w-[720px] @[1000px]:px-0">
+              <div ref={setBar} className="mx-auto max-w-[720px]">{!bar && <BarGhost q={typed} />}</div>
             </div>
           )}
         </div>
@@ -997,7 +979,7 @@ export function Chat() {
             if (!touched.current) return
             follow.current = nearEnd ? 'end' : null
           }}
-          className={`stage relative overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : `${docked ? 'pt-1 !pb-0 md:pt-3' : 'pt-3'} ${stage === 'search' && layout ? 'md:![mask-image:linear-gradient(transparent,#000_12px_calc(100%-32px),transparent)]' : ''}`}`}
+          className={`stage relative overflow-auto overscroll-contain px-5 pb-9 [overflow-anchor:none] [scrollbar-width:thin] md:px-10 md:[mask-image:linear-gradient(#000_calc(100%-32px),transparent)] ${stage === 'learn' ? 'pt-2 md:pt-9' : 'pt-3'}`}
         >
           {thread ? (
             <div className="mx-auto grid max-w-[720px] gap-[22px]">
@@ -1041,10 +1023,9 @@ export function Chat() {
                 <ThreadSkeleton />
               )}
             </div>
-          ) : docked ? (
-            // The room at its end is in here, so that a tall composer over a keyboard can close what scrolls entirely.
-            <div className="animate-rise pb-7">
-              <SearchWorkspace onContext={onContext} layout={layout} bar={bar} />
+          ) : stage === 'search' ? (
+            <div className="animate-rise pb-6">
+              <SearchWorkspace onContext={onContext} onAsk={send} bar={bar} />
             </div>
           ) : stage === 'learn' ? (
             <LearningPath lastLesson={lastLesson} progress={progress} onLesson={setPreview} />
@@ -1069,8 +1050,6 @@ export function Chat() {
                     <Suspense fallback={null}><PathExample selected={path} onLesson={setPreview} /></Suspense>
                   ) : stage === 'home' ? (
                     <HomeCards onGo={go} />
-                  ) : stage === 'search' ? (
-                    <SearchWorkspace onContext={onContext} layout={layout} />
                   ) : stage === 'analytics' ? (
                     <AnalyticsWorkspace onContext={onContext} />
                   ) : (
@@ -1091,18 +1070,15 @@ export function Chat() {
             </div>
           </div>
         )}
-        {stage === 'search' && (layout || import.meta.env.DEV) && <LayoutSwitch layout={layout} />}
-        {(thread || docked) && (
-          // On a phone the cards fade into the foot under a strip drawn over them: a mask there would be repainted
-          // on every frame of a scroll. While a name is typed on a touch keyboard the results need the room, and one field at a time is plainer.
-          <div ref={foot} className={`animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10 ${docked ? `relative z-10 pt-2 [--above:42px] pointer-coarse:group-has-[[role=search]_input:focus]/main:hidden after:pointer-events-none after:absolute after:inset-x-5 after:bottom-full after:-z-1 after:h-5 after:bg-linear-to-t after:from-night after:to-transparent md:after:hidden` : ''}`}>
+        {thread && (
+          <div ref={foot} className="animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
               {lessonId ? (
                 <LessonHeader key={lessonId} id={lessonId} progress={progress} onLesson={setPreview}>
                   {input}
                 </LessonHeader>
               ) : input}
-              {thread && <ReplyStatus thread={thread} />}
+              <ReplyStatus thread={thread} />
             </div>
           </div>
         )}

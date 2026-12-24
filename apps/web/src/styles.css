@@ -192,15 +192,15 @@
    rings a 32 disc round itself. Attach's icon stays where it is on its own. */
 @utility composer-tools {
   display: flex;
-  &:has(> button + :is(button, a)) {
+  &:has(> button + button) {
     margin-inline: -6px -4px;
-    > :is(button, a) { justify-content: center; border-radius: 0; background: none !important; outline: none; }
+    > button { justify-content: center; border-radius: 0; background: none !important; outline: none; }
     > button:first-child { padding-left: 12px; }
-    > button + :is(button, a) { padding-right: 20px; }
-    > :is(button, a)::before { content: ''; width: 32px; height: 32px; border-radius: 50%; transition: background-color 150ms; pointer-events: none; }
-    > :is(button, a)::before, > :is(button, a) > svg { grid-area: 1 / 1; }
-    > :is(button, a):focus-visible::before { outline: 2px solid var(--color-sky); }
-    @media (hover: hover) { > :is(button, a):hover::before { background: rgb(163 206 255 / 0.12); } }
+    > button + button { padding-right: 20px; }
+    > button::before { content: ''; width: 32px; height: 32px; border-radius: 50%; transition: background-color 150ms; pointer-events: none; }
+    > button::before, > button > svg { grid-area: 1 / 1; }
+    > button:focus-visible::before { outline: 2px solid var(--color-sky); }
+    @media (hover: hover) { > button:hover::before { background: rgb(163 206 255 / 0.12); } }
   }
 }
 /* Where a recording has played to: a thin track with a round handle, both in the chip's own blues. It can

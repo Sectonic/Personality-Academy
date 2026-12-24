@@ -1,14 +1,9 @@
 import { expect, test } from 'bun:test'
-import { renderToStaticMarkup } from 'react-dom/server'
 
 import { COINS, TYPES } from './coins'
-import { SocialMark } from './diagrams'
 import { entryContext } from './entry'
 import { codeOf } from './ops'
 import { describeOrigin } from './origin'
-import { readLayout } from './layout-lab'
-import type { Layout } from './layout-lab'
-import { SearchFilters } from './SearchFilters'
 import { chipsOf, chosenIn, readPlace, requestOf, typesOf } from './search-filter'
 import type { Filter } from './search-filter'
 import { pagination } from './server/people'
@@ -38,25 +33,12 @@ test('coins and Animal places narrow the 512 types together', () => {
   expect(typesOf({ first: 'S', last: 'S' })).toEqual([])
 })
 
-test('the people API accepts what Type Search sends, and refuses a coin that is not real', () => {
+test('the people API accepts the switches of the Type Chart, and refuses a coin that is not real', () => {
   const every = Object.fromEntries(COINS.map((coin) => [coin.id, coin.options[0]]))
   const sent = JSON.parse(JSON.stringify(requestOf(readPlace({ ...every, first: 'S', last: 'P', social: 1, name: 'will', page: 2 }))))
-  expect(pagination.parse(sent)).toEqual({ query: { name: 'will', animals: 'S', lastAnimal: 'P', social: 1 }, selection: every, offset: 12, recent: false } as never)
-  expect(pagination.parse(JSON.parse(JSON.stringify(requestOf({}))))).toEqual({ query: {}, selection: {}, offset: 0, recent: true })
+  expect(pagination.parse(sent)).toEqual({ query: { name: 'will', animals: 'S', lastAnimal: 'P', social: 1 }, selection: every, wishes: [], offset: 12, recent: false } as never)
+  expect(pagination.parse(JSON.parse(JSON.stringify(requestOf({}))))).toEqual({ query: {}, selection: {}, wishes: [], offset: 0, recent: true })
   for (const selection of [{ lead: 'Boss' }, { boss: 'Observer' }, { lead: ['Observer'] }]) expect(pagination.safeParse({ query: {}, selection }).success).toBe(false)
-})
-
-const draw = (filter: Filter, open: boolean, layout?: Layout) =>
-  renderToStaticMarkup(<SearchFilters layout={layout} filter={filter} total={73} open={open} onOpen={() => {}} onChange={() => {}} onClear={() => {}} clears={0} toggle={{ current: null }} />)
-
-test('the panel offers every filter and rules out answers no type has', () => {
-  const html = draw({ first: 'S' }, true)
-  expect(html.match(/type="radio"/g)).toHaveLength(COINS.length * 2)
-  expect(html.match(/aria-pressed=/g)).toHaveLength(12)
-  expect(html).toMatch(/<button[^>]*aria-label="Sleep first"[^>]*aria-pressed="true"|<button[^>]*aria-pressed="true"[^>]*aria-label="Sleep first"/)
-  const last = html.match(/<button[^>]*aria-label="Sleep last"[^>]*>/)![0]
-  expect(last).toContain('Not possible with the other filters')
-  expect(html).toContain('aria-label="Filters, 1 on"')
 })
 
 const every = (type: (typeof TYPES)[number]): Filter => ({ ...Object.fromEntries(COINS.map((coin) => [coin.id, coin.read(type)])), first: type.order[0] as 'S', last: type.order[3] as 'S' })
@@ -88,40 +70,7 @@ test('collapsed chips cover each filter once, and removing one lifts exactly wha
   })
 })
 
-test('one whole type is one chip while the button counts every filter', () => {
-  const type = TYPES.find((t) => codeOf(t) === 'FF Ni/Te BP/C(S)')!
-  const html = draw(every(type), false)
-  expect(html.match(/aria-label="Remove /g)).toHaveLength(1)
-  expect(html).toContain('aria-label="Remove FF Ni/Te BP/C(S)"')
-  expect(html).toContain('aria-label="Filters, 12 on"')
-  expect(html).toContain('73 people')
-  expect(draw({}, false)).not.toContain('Clear all')
-})
-
-test('with the name inside Filters, it is counted, shown as a chip and removed like any other filter', () => {
-  const filter: Filter = { name: 'will', lead: 'Observer' }
-  const closed = draw(filter, false, 'b')
-  expect(closed).toContain('aria-label="Filter by name or type, 2 on"')
-  expect(closed).toContain('aria-label="Remove will"')
-  expect(closed).toContain('aria-label="Remove Observer lead"')
-  // Its field is in the panel, which is shut.
-  expect(closed.indexOf('aria-label="Search by name"')).toBeGreaterThan(closed.indexOf('hidden=""'))
-  expect(draw(filter, true, 'b')).toContain('Show 73 people')
-  // As it was: the field stands on its own and says itself what is in it.
-  expect(draw(filter, false)).toContain('aria-label="Filters, 1 on"')
-  expect(draw(filter, false)).not.toContain('Remove will')
-})
-
-test('only the two trial layouts can be asked for', () => {
-  expect([readLayout('a'), readLayout('b'), readLayout('c'), readLayout(undefined)]).toEqual(['a', 'b', undefined, undefined])
-})
-
-test('Social Type is chosen by the mark the person cards use', () => {
-  const html = draw({}, true)
-  for (const level of [1, 2, 3, 4] as const) expect(html).toContain(renderToStaticMarkup(<SocialMark level={level} />))
-})
-
-test('a chat from Type Search carries its filters to the assistant in words, and only its place to the label', () => {
+test('a chat begun with the old switches still carries them to the assistant in words, and only its place to the label', () => {
   const filter: Filter = { name: 'jo', lead: 'Observer', perception: 'Intuition', last: 'B', social: 2 }
   const entry = entryContext.parse({ kind: 'search', page: 1, people: ['Jo A'], total: 4, filter })
   const [sent] = modelMessages([{ role: 'user', content: 'What do these people share?' }], entry)
