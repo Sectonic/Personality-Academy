@@ -1,11 +1,14 @@
+import { isStored } from '../attachments'
 import type { Attachment } from '../attachments'
 import { lessonTitle } from '../lessons'
 import { entryContext, type EntryContext } from '../entry'
 import { z } from 'zod'
+import type { TransactionSql } from 'postgres'
 import type { BotMessage, Message, Thread } from '../threads'
 import type { Visual } from '../script'
 import { restoreSpectrum } from './spectra'
 import { db } from './db'
+import { deleteFiles } from './files'
 
 export const edit = z.discriminatedUnion('action', [
   z.object({ action: z.literal('stop'), id: z.uuid(), run: z.uuid() }),
@@ -24,9 +27,15 @@ export async function editThread(visitor: string, change: ThreadEdit) {
       await sql`update chat_turn set running_until=null
         where visitor=${visitor} and thread=${id} and run_id=${change.run} and running_until is not null`
       break
-    case 'remove':
-      await sql`delete from chat_thread where visitor=${visitor} and id=${id}`
+    case 'remove': {
+      const paths = await sql.begin(async (tx) => {
+        const files = await chatFiles(tx, visitor, id)
+        await tx`delete from chat_thread where visitor=${visitor} and id=${id}`
+        return files
+      })
+      await deleteFiles(paths)
       break
+    }
     case 'rename':
       await sql`update chat_thread set title=${change.title}, renamed=true where visitor=${visitor} and id=${id}`
       break
@@ -35,10 +44,18 @@ export async function editThread(visitor: string, change: ThreadEdit) {
   }
 }
 
+// Where the files of one chat are stored, or of every chat a visitor has.
+export async function chatFiles(sql: TransactionSql, visitor: string, thread?: string) {
+  const rows = await sql<{ path: string }[]>`select distinct f->>'path' as path from chat_turn m
+    cross join lateral jsonb_array_elements(m.details->'attachments') f
+    where m.visitor=${visitor} ${thread ? sql`and m.thread=${thread}` : sql``} and f ? 'path'`
+  return rows.map((row) => row.path)
+}
+
 export async function beginTurn(visitor: string, thread: string, question: string, run?: string, entry?: EntryContext, attachments?: readonly Attachment[]) {
   const sql = db()
-  // Only what each file is called and what kind it is. The files themselves are never stored.
-  const files = attachments?.map(({ name, mediaType }) => ({ name, mediaType }))
+  // What each file is and where its private copy lives. Never the file itself.
+  const files = attachments?.filter(isStored).map(({ name, mediaType, size, path }) => ({ name, mediaType, size, path }))
   const title = entry?.kind === 'lesson' ? lessonTitle(entry.id, question) : question.length > 34 ? question.slice(0, 33).trim() + '…' : question
   // Keep saving replies even if the application rolls out before the recall migration.
   const { id: turn, tracks_recall } = await sql.begin(async (tx) => {
@@ -70,7 +87,7 @@ export async function beginTurn(visitor: string, thread: string, question: strin
   }
 }
 
-// Added to what the turn already has, since the names of its files were stored when it began.
+// Added to what the turn already has, since its files were stored when it began.
 export const withDetails = (details: TurnDetails = {}) => db()`details=coalesce(details,'{}'::jsonb) || ${db().json(details)}`
 
 const cursor = z.string().regex(/^[1-9]\d{0,18}$/).refine((s) => BigInt(s) <= 9223372036854775807n)

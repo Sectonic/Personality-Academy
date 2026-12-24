@@ -1,5 +1,6 @@
 import { identity } from '../server/identity'
 import { discordStanding } from '../server/discord'
+import { filesReady, ownsFiles } from '../server/files'
 import { chatMode } from '../server/provider'
 import { readBody, rate, slowDown, AdmissionError } from '../server/guards'
 import { z } from 'zod'
@@ -44,7 +45,9 @@ export const Route = createFileRoute('/api/chat')({
         if ('problem' in read) return refuse(read.problem, headers)
         const { body } = read
         if (chatMode() === 'local') return Response.json({ error: 'Chat is not configured on this server.' }, { status: 503 })
-        if (chatMode() !== 'gemini' && body.messages.some((message) => message.attachments)) return refuse('no_files', headers)
+        const files = body.messages.flatMap((message) => message.attachments ?? [])
+        if (body.messages.at(-1)!.attachments && (chatMode() !== 'gemini' || !filesReady())) return refuse('no_files', headers)
+        if (files.length && !(await ownsFiles(id, files.map((file) => file.path)))) return refuse('bad_file', headers)
         // One id for the turn and what it cost.
         const run = z.uuid().catch(() => crypto.randomUUID()).parse(request.headers.get('X-PA-Run'))
         const { standing: discord, member } = await discordStanding(user)

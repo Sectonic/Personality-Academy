@@ -2,14 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { Button } from '@ui-sdk/react/button'
 import { Textarea } from '@ui-sdk/react/textarea'
 
-import { loadFile } from './attach'
-import { accept, fileProblems, maxFiles } from './attachments'
-import type { LoadedAttachment } from './attachments'
+import { accept } from './attachments'
+import type { Attachment } from './attachments'
+import { AttachmentTray } from './AttachmentTray'
 import { collapsed, modeFor } from './composer-mode'
 import type { Fit, Mode } from './composer-mode'
-import { FileChips } from './FileChips'
 import { messageMax } from './limits'
 import { Icon, button, calm, round } from './ui'
+import { useAttachments } from './useAttachments'
 
 type Props = {
   variant: 'hero' | 'inline'
@@ -17,7 +17,7 @@ type Props = {
   // One hint, or a few examples shown in turn.
   placeholder: string | readonly string[]
   // Returns whether the text was taken, so the field only clears when it was.
-  onSend: (text: string, files: readonly LoadedAttachment[]) => boolean
+  onSend: (text: string, files: readonly Attachment[]) => boolean
   busy?: boolean
   onStop?: () => void
   // Sits beside Attach.
@@ -142,32 +142,15 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
   const hint = examples[shown.at % examples.length]
   const { form, field, tools: toolbar, ruler, toggle, mode, expand, collapse } = useRoom(!hero)
   const type = hero ? 'pt-2.5 pb-1 text-lg/7' : mode === 'compact' ? 'py-[9px] text-base/[26px]' : 'pt-[9px] pr-11 pb-1 pl-[15px] text-base/[26px]'
-  const [files, setFiles] = useState<readonly LoadedAttachment[]>([])
-  const [reading, setReading] = useState(0)
-  const [problem, setProblem] = useState('')
+  const { drafts, files, uploading, problem, attach, remove, clear } = useAttachments()
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
-  const attach = async (chosen: readonly File[]) => {
-    const room = Math.max(0, maxFiles - files.length - reading)
-    const taken = chosen.slice(0, room)
-    setProblem(chosen.length > room ? fileProblems.count : '')
-    setReading((n) => n + taken.length)
-    for (const file of taken) {
-      try {
-        const loaded = await loadFile(file)
-        setFiles((all) => [...all, loaded])
-      } catch (error) {
-        setProblem(error instanceof Error ? error.message : fileProblems.read)
-      }
-      setReading((n) => n - 1)
-    }
-  }
-  const action = actionOf(busy, text, files.length + reading)
+  const action = actionOf(busy, text, drafts.length)
   const length = lengthNote(text)
-  const blocked = action !== 'stop' && (!!length?.over || reading > 0)
+  const blocked = action !== 'stop' && (!!length?.over || uploading)
   const name = { send: hero ? 'Ask' : 'Send message', stop: 'Stop', queue: 'Add to queue' }[action]
   const attachButton = (
-    <button type="button" aria-label="Attach images or text files" title="Attach images or text files" onClick={() => picker.current?.click()} className={button.tool}>
+    <button type="button" aria-label="Attach files" title="Attach files" onClick={() => picker.current?.click()} className={button.tool}>
       <Icon name="attach" />
     </button>
   )
@@ -188,8 +171,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
         if (action === 'stop') return
         if (!blocked && onSend(text, files)) {
           setText('')
-          setFiles([])
-          setProblem('')
+          clear()
         } else event.currentTarget.querySelector('textarea')?.focus()
       }}
       onDragOver={(event) => {
@@ -202,7 +184,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
         setOver(false)
         if (!event.dataTransfer.files.length) return
         event.preventDefault()
-        void attach([...event.dataTransfer.files])
+        attach([...event.dataTransfer.files])
       }}
       data-drop={over || undefined}
       className={
@@ -218,20 +200,12 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
         hidden
         accept={accept}
         onChange={(event) => {
-          void attach([...event.currentTarget.files!])
+          attach([...event.currentTarget.files!])
           // The same file can be chosen again after it is removed.
           event.currentTarget.value = ''
         }}
       />
-      {(files.length > 0 || reading > 0) && (
-        <FileChips files={files} onRemove={(at) => setFiles(files.filter((_, i) => i !== at))} className={hero ? 'pt-1.5 pr-2 pb-1' : 'p-1.5 pb-2'}>
-          {reading > 0 && (
-            <li role="status" className="flex h-12 items-center rounded-2xl bg-sky/8 px-4 text-[13px]/5 font-medium text-haze motion-safe:animate-pulse">
-              Preparing
-            </li>
-          )}
-        </FileChips>
-      )}
+      <AttachmentTray drafts={drafts} onRemove={remove} className={hero ? 'pt-1.5 pr-2 pb-1' : 'p-1.5 pb-2'} />
       {!hero && <div ref={toolbar} className="composer-tools">{attachButton}{tools}</div>}
       <span className="composer-field relative grid min-w-0">
       {/* The hint the eye sees. The field keeps the same words as its own placeholder, unseen, so they are still read out. */}
@@ -262,7 +236,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
           const pasted = [...event.clipboardData.files]
           if (!pasted.length || event.clipboardData.types.includes('text/plain')) return
           event.preventDefault()
-          void attach(pasted)
+          attach(pasted)
         }}
         onKeyDown={(event) => {
           // Enter sends where there is a real keyboard. On touch keyboards it stays a new line.

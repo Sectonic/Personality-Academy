@@ -1,5 +1,5 @@
 import { notationGuide } from '../notation-guide'
-import { fileProblems, maxFiles } from '../attachments'
+import { fileProblems, maxBytes, maxFiles } from '../attachments'
 import { discordLimit, guestLimit, limit, messageMax } from '../limits'
 import { ORDERS } from '../ops'
 
@@ -61,7 +61,7 @@ Use :function for Se, Te, Ni, Fi and other functions. Reserve :need for Oi, Oe, 
 export const productFacts = `Product facts. Answer questions about this site from these. If something is not here, say you are not sure instead of guessing.
 - Messages per day: ${guestLimit} as a guest, ${limit} with a free account, ${discordLimit} for an account whose connected Discord is a member of the PA Discord server. Counts reset at midnight UTC. People on the same network also share a larger pool, so a busy network can run out sooner.
 - One message can be up to ${messageMax.toLocaleString('en')} characters. The composer counts them as the limit gets close. A longer text can be split over several messages or attached as a text file.
-- Files: up to ${maxFiles} per message with the paperclip, by pasting or by dropping them in. ${fileProblems.type} No PDF, audio or video. Images are shrunk before sending. The files themselves are not saved with the chat, so after a page reload they need attaching again.
+- Files: up to ${maxFiles} per message with the paperclip, by pasting or by dropping them in. ${fileProblems.type} No video. A PDF or audio file can be up to ${maxBytes.pdf / 1e6} MB and a text file up to ${maxBytes.text / 1e6} MB. Large images are shrunk. Files are kept privately with the chat, so follow-up questions can use them, even after a reload. Deleting the chat deletes them. Anyone with a shared link to the chat can open them.
 - Discord: log in, open Account settings, choose Connect Discord, and join the PA Discord server. If you join after connecting, press Re-check there.
 - Saving a type: log in, open Account settings and choose Add your type, or ask here with the complete code. It can be changed or removed in either place. A chat keeps the saved type it started with, so a change or removal starts with the next chat. The “My type” switch sets whether you can see it. It applies to every chat. It is by the message box on Home, behind the person icon beside the paperclip in an open chat, and in Account settings under Your type.
 - Accounts are free. Guest chats and lessons stay in one browser. An account keeps them across devices.

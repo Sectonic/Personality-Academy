@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { db } from './db'
 import { auth, enabled } from './auth'
+import { chatFiles } from './chats'
+import { deleteFiles } from './files'
 import { limit } from '../limits'
 
 export type Identity = { id: string; user?: string; email?: string; guest?: string }
@@ -100,12 +102,13 @@ export async function claim({ id, guest, email }: Identity) {
 // Recheck the authenticated session under lock. Delete the owner and user together so a
 // failed delete cannot detach saved conversations from a still-active account.
 export async function deleteAccount(userId: string, sessionId: string) {
-  return db().begin(async (tx) => {
+  const files = await db().begin(async (tx) => {
     const [session] = await tx`select id from pa_auth_session
       where id=${sessionId} and "userId"=${userId} and "expiresAt">now()
       and "createdAt">now()-interval '1 day' for update`
-    if (!session) return false
+    if (!session) return null
     const [account] = await tx`delete from pa_owner where user_id=${userId} returning owner`
+    const paths = account ? await chatFiles(tx, account.owner) : []
     if (account) {
       // Turns and shared snapshots cascade from their thread.
       await tx`delete from chat_thread where visitor=${account.owner}`
@@ -114,6 +117,9 @@ export async function deleteAccount(userId: string, sessionId: string) {
     }
     // Sessions and linked logins cascade from the Better Auth user.
     await tx`delete from pa_user where id=${userId}`
-    return true
+    return paths
   })
+  if (!files) return false
+  await deleteFiles(files)
+  return true
 }

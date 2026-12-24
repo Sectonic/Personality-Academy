@@ -15,5 +15,5 @@ test('production CSP keeps first-party analytics scripts and beacons available',
 test('development CSP allows the analytics debug script host', () => {
   const policy = contentSecurityPolicy('test-nonce', true)
   expect(policy).toContain("script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com")
-  expect(policy).toContain("connect-src 'self' ws: wss:")
+  expect(policy).toContain("connect-src 'self' https://vercel.com/api/blob/ ws: wss:")
 })

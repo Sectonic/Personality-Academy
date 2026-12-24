@@ -11,11 +11,14 @@ export function contentSecurityPolicy(nonce: string, dev = import.meta.env.DEV) 
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    "img-src 'self' data: https:",
+    "img-src 'self' data: blob: https:",
+    // Recordings play from this page before they are sent and from our own route after.
+    "media-src 'self' blob:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     `frame-src 'self' https://www.youtube-nocookie.com`,
-    `connect-src 'self'${dev ? ' ws: wss:' : ''}`,
+    // Attachments go straight from the browser to Vercel Blob.
+    `connect-src 'self' https://vercel.com/api/blob/${dev ? ' ws: wss:' : ''}`,
     `script-src 'self' ${dev ? "'unsafe-inline' https://va.vercel-scripts.com" : "'nonce-" + nonce + "'"}`,
   ].join('; ')
 }

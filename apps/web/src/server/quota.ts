@@ -22,6 +22,22 @@ export function networkPool(network: string, cap: number) {
     ? { key: 'discord:' + network, max: discordLimit * 2.5 }
     : { key: network, max: limit * 2.5 }
 }
+
+// Storage everyone behind one address can fill in a UTC day, counted in steps of 5 MB: about 1 GB, or
+// 200 small files. It uses the message counters' table under its own key.
+const uploadStep = 5_000_000
+const uploadSteps = 200
+export async function takeUpload(network: string, size: number, now = new Date()) {
+  const day = now.toISOString().slice(0, 10)
+  const steps = Math.ceil(size / uploadStep)
+  const [row] = await db()`
+    insert into network_usage as n (fingerprint, day, used) values (${'upload:' + network},${day},${steps})
+    on conflict (fingerprint) do update set day=excluded.day,
+      used=case when n.day < excluded.day then excluded.used else n.used + excluded.used end
+    where n.day < excluded.day or (n.day = excluded.day and n.used + excluded.used <= ${uploadSteps})
+    returning used`
+  return !!row
+}
 const exhausted = new Error('Limit reached')
 
 export async function usage(

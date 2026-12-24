@@ -5,6 +5,7 @@ import { coveredFor, findLesson, lessonTitle } from '../lessons'
 import { toolActivity } from './activity'
 import { chatMode, flashModel, googleProviderOptions } from './provider'
 import { refusal, gemini as geminiModel } from './gemini'
+import { FileError, loadFiles } from './gemini-files'
 import { conversationQuery, recallOps, recallWindow, recentRecall } from './supermemory'
 import { citationStream } from './citations'
 import { knowledgeTool } from './catalog'
@@ -125,6 +126,8 @@ export function respond(
         const gemini = chatMode() !== 'inkling'
         if (scope && process.env.PA_SUPERMEMORY_READ_KEY)
           recall = await recentRecall(scope.visitor, body.threadId, scope.run).catch(() => recallWindow())
+        if (gemini && plan.hasFiles) activity('Opening your files')
+        const files = gemini && plan.hasFiles ? await loadFiles(body.messages, AbortSignal.any([requestSignal, deadline])) : undefined
         const autoRecall = scope && plan.autoRecall && process.env.PA_SUPERMEMORY_READ_KEY
         if (autoRecall) activity('Checking OPS notes')
         const sources =
@@ -142,7 +145,7 @@ export function respond(
                 : chatModel(),
               temperature: 0.3,
               system: instructions,
-              messages: modelMessages(body.messages, body.entry),
+              messages: modelMessages(body.messages, body.entry, files),
               ...(gemini ? { providerOptions: googleProviderOptions } : {}),
               abortSignal: AbortSignal.any([requestSignal, deadline]),
               timeout: { chunkMs: 60_000 },
@@ -162,7 +165,7 @@ export function respond(
                     ? {
                         activeTools: [],
                         messages: [
-                          ...modelMessages(body.messages, body.entry),
+                          ...modelMessages(body.messages, body.entry, files),
                           {
                             role: 'user' as const,
                             content:
@@ -372,7 +375,7 @@ export function respond(
             emit({ text: '\n\n*' + reason + ' Ask me to continue.*' })
           } else {
             status = 'error'
-            reply.text = reason + ' Please try again.'
+            reply.text = error instanceof FileError ? error.message : reason + ' Please try again.'
           }
         }
       }
