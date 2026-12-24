@@ -155,6 +155,22 @@
     @media (pointer: coarse) { animation-iteration-count: 1; }
   }
 }
+/* Attach and My type, side by side in the chat composer. Each keeps a full 44 by 44 to press, and the two
+   meet without overlapping. The icons lean towards the edge they share, 28 apart, and each lights or
+   rings a 32 disc round itself. Attach's icon stays where it is on its own. */
+@utility composer-tools {
+  display: flex;
+  &:has(> button + button) {
+    margin-inline: -6px -4px;
+    > button { justify-content: center; border-radius: 0; background: none !important; outline: none; }
+    > button:first-child { padding-left: 12px; }
+    > button + button { padding-right: 20px; }
+    > button::before { content: ''; width: 32px; height: 32px; border-radius: 50%; transition: background-color 150ms; pointer-events: none; }
+    > button::before, > button > svg { grid-area: 1 / 1; }
+    > button:focus-visible::before { outline: 2px solid var(--color-sky); }
+    @media (hover: hover) { > button:hover::before { background: rgb(163 206 255 / 0.12); } }
+  }
+}
 /* The hero's composer is the same control with a brighter ring and more light around it. */
 @utility composer-hero {
   --ring: linear-gradient(120deg, var(--color-ice), var(--color-sky) 40%, var(--color-azure));
@@ -178,6 +194,12 @@
   background: rgb(12 24 62 / 0.62);
   box-shadow: inset 0 1px 0 rgb(163 206 255 / 0.3), inset 0 0 0 1px rgb(163 206 255 / 0.14), 0 18px 44px -18px rgb(2 5 16 / 0.85), 0 0 44px -14px rgb(91 155 255 / 0.4);
   backdrop-filter: blur(18px) saturate(1.6);
+}
+/* What opens above a composer. A solid fill, so the words behind never show through, in the composer's rim. */
+@utility surface-menu {
+  border: 1px solid transparent;
+  background: linear-gradient(#14265e, #101e4c) padding-box, linear-gradient(120deg, rgb(163 206 255 / 0.4), rgb(163 206 255 / 0.16)) border-box;
+  box-shadow: 0 20px 48px -12px rgb(2 5 16 / 0.8), 0 0 40px -16px rgb(91 155 255 / 0.45);
 }
 @utility glow-pool {
   background: radial-gradient(closest-side, rgb(43 85 200 / 0.42), rgb(43 85 200 / 0.14) 60%, transparent);

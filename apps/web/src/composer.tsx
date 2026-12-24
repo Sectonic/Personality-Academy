@@ -7,7 +7,7 @@ import { accept, fileProblems, maxFiles } from './attachments'
 import type { LoadedAttachment } from './attachments'
 import { FileChips } from './FileChips'
 import { messageMax } from './limits'
-import { Icon, calm, round } from './ui'
+import { Icon, button, calm, round } from './ui'
 
 type Props = {
   variant: 'hero' | 'inline'
@@ -18,7 +18,7 @@ type Props = {
   onSend: (text: string, files: readonly LoadedAttachment[]) => boolean
   busy?: boolean
   onStop?: () => void
-  // Sits at the foot of the big composer, across from its button.
+  // Sits beside Attach.
   tools?: ReactNode
 }
 
@@ -92,7 +92,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
   const blocked = action !== 'stop' && (!!length?.over || reading > 0)
   const name = { send: hero ? 'Ask' : 'Send message', stop: 'Stop', queue: 'Add to queue' }[action]
   const attachButton = (
-    <button type="button" aria-label="Attach images or text files" title="Attach images or text files" onClick={() => picker.current?.click()} className="grid size-11 shrink-0 place-items-center rounded-full text-mist transition-colors duration-150 hover:bg-sky/12 hover:text-ice">
+    <button type="button" aria-label="Attach images or text files" title="Attach images or text files" onClick={() => picker.current?.click()} className={button.tool}>
       <Icon name="attach" />
     </button>
   )
@@ -148,7 +148,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
           )}
         </FileChips>
       )}
-      {!hero && attachButton}
+      {!hero && <div className="composer-tools">{attachButton}{tools}</div>}
       <span className="relative grid min-w-0">
       {/* The hint the eye sees. The field keeps the same words as its own placeholder, unseen, so they are still read out. */}
       {!text && (

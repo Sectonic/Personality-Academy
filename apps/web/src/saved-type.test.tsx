@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { Popover, PopoverContent } from '@ui-sdk/react/popover'
 import { MessageView } from './chat'
+import { Composer } from './composer'
 import { parseType } from './codec'
 import { matchesOf } from './coins'
 import type { DiscordStanding, SavedType, TypeStatus } from './contracts'
 import { accountMarker, discordMarker, typeMarker } from './inline'
 import { fullCode } from './ops'
-import { TypeInvite, TypePill } from './MyType'
+import { ChatType, ChatTypeMenu, TypeInvite, TypePill } from './MyType'
 import { createSavedType, pillState, readDraft, savedType } from './saved-type'
 import { respond } from './server/agent'
 import { savedTypeEdit } from './server/saved-type'
@@ -161,10 +163,10 @@ const pill = (state: Parameters<typeof TypePill>[0]['state']) => renderToStaticM
 test('without a saved type the pill is muted, says where to add one, and can still be pressed', () => {
   const guest = pill('guest')
   expect(guest).toMatch(/<a [^>]*href="\/account\?mode=login&amp;back=%2Fapp"[^>]*>.*My type<\/a>/)
-  expect(guest).toContain('Lets the chat know your type. Sign in to add yours.')
+  expect(guest).toContain('Sign in to save your type.')
   const unsaved = pill('unsaved')
   expect(unsaved).toMatch(/<button [^>]*aria-haspopup="dialog"[^>]*>.*My type<\/button>/)
-  expect(unsaved).toContain('Lets the chat know your type. Add yours in Settings.')
+  expect(unsaved).toContain('Tailors answers to your type.')
   for (const out of [guest, unsaved]) {
     expect(out).toContain('role="tooltip"')
     // Nothing to switch yet, and nothing that says it cannot be pressed.
@@ -178,8 +180,57 @@ test('with a saved type the pill is the switch and its “?”, with no invitati
     const out = pill(state)
     expect(out).toMatch(new RegExp(`<button (?=[^>]*role="switch")(?=[^>]*aria-checked="${state === 'on'}")[^>]*aria-label="Use my type in chat"`))
     expect(out).toContain('aria-label="What My type does"')
-    expect(out).not.toMatch(/Sign in to add yours|Add yours in Settings|\/account/)
+    expect(out).not.toMatch(/Add your type|Sign in to save|Tailors answers|\/account/)
   }
+})
+
+const inChat = (state: Parameters<typeof ChatType>[0]['state']) => renderToStaticMarkup(<ChatType state={state} onSettings={() => {}} />)
+
+test('an open chat has one button for the type, which says whether this chat uses it, and none with no type', () => {
+  for (const state of ['on', 'off'] as const) {
+    const out = inChat(state)
+    expect(out.match(/<button/g)).toHaveLength(1)
+    expect(out).toMatch(new RegExp(`<button (?=[^>]*aria-label="My type, ${state} in this chat")(?=[^>]*aria-haspopup="dialog")(?=[^>]*aria-expanded="false")`))
+  }
+  for (const state of ['guest', 'unsaved', 'waiting', null] as const) expect(inChat(state)).toBe('')
+})
+
+test('the chat composer holds that button in its own row, between Attach and the field', () => {
+  const out = renderToStaticMarkup(<Composer variant="inline" label="Message" placeholder="Ask a follow-up" onSend={() => true} tools={<ChatType state="on" onSettings={() => {}} />} />)
+  const at = ['Attach images or text files', 'My type, on in this chat', '<textarea', 'Send message'].map((part) => out.indexOf(part))
+  expect(at).not.toContain(-1)
+  expect(at).toEqual([...at].sort((a, b) => a - b))
+})
+
+test('the menu shows the type, the switch and one way to Settings, and says only what is out of the ordinary', () => {
+  const type = (code: string, use = true): SavedType => ({ type: parseType(code)!, use })
+  const words = (types: Partial<Parameters<typeof ChatTypeMenu>[0]['types']>, on = true) => {
+    const out = renderToStaticMarkup(
+      <Popover defaultOpen>
+        <PopoverContent>
+          <ChatTypeMenu types={{ saved: null, kept: null, status: 'ready', failed: false, ...types }} on={on} onSettings={() => {}} />
+        </PopoverContent>
+      </Popover>,
+    )
+    expect(out).toMatch(new RegExp(`role="switch"[^>]*aria-checked="${on}"|aria-checked="${on}"[^>]*role="switch"`))
+    return out
+  }
+  const saved = type(CODE)
+  for (const on of [true, false]) {
+    const out = words({ saved: { ...saved, use: on }, kept: { ...saved, use: on } }, on)
+    for (const part of ['MF Ti/Ne CP/S(B)', 'Use my type', '>Change<']) expect(out).toContain(part)
+    expect(out).not.toMatch(/earlier|Add your type|role="alert"/)
+  }
+  // The chat keeps the type it started with. The new code would be the wrong one to show here.
+  const changed = words({ saved: type('FM Te/Ni BS/P(C)'), kept: saved })
+  expect(changed).toContain('Keeping your earlier type here')
+  expect(changed).toContain('>Change<')
+  expect(changed).not.toMatch(/Te\/Ni|Ti\/Ne/)
+  const removed = words({ kept: saved })
+  expect(removed).toContain('Keeping your earlier type here')
+  expect(removed).toContain('Add your type')
+  expect(removed).not.toContain('>Change<')
+  expect(words({ saved, failed: true })).toMatch(/role="alert"[^>]*>Couldn’t save\. Try again\.</)
 })
 
 // The first element under `node` that answers a press.

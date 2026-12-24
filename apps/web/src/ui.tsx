@@ -10,6 +10,8 @@ export const button = {
   ghost: `${btn} bg-sky/8 px-5 text-ice inset-ring inset-ring-sky/30 hover:bg-sky/15`,
   danger: `${btn} bg-coral px-5 text-[#2a0600]`,
   bare: `${btn} w-11 text-mist hover:bg-sky/15 hover:text-ice`,
+  // The bare icons in the composer: Attach and My type.
+  tool: 'grid size-11 shrink-0 place-items-center rounded-full text-mist transition-colors duration-150 hover:bg-sky/12 hover:text-ice',
   link: 'inline-flex min-h-11 items-center gap-1.5 text-[15px]/5 font-semibold text-sky transition-colors duration-150 hover:text-ice [&_svg]:transition-transform [&_svg]:duration-240 [&_svg]:ease-strong hover:[&_svg]:translate-x-1',
   pill: 'relative min-h-[38px] rounded-full bg-sky/8 px-4 text-sm/5 font-medium whitespace-nowrap text-mist inset-ring inset-ring-sky/14 transition-[background-color,color,scale,box-shadow] duration-150 ease-strong after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/15 hover:text-ice hover:inset-ring-sky/30 active:scale-96',
 } as const
@@ -109,6 +111,7 @@ const ICONS = {
   play: <path d="M7 4.8v10.4L15.2 10z" fill="currentColor" />,
   prev: <path d="M12 5l-5 5 5 5" />,
   next: <path d="M8 5l5 5-5 5" />,
+  person: <path d="M13 6.8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4.2 16.5c.5-3.2 2.8-5 5.8-5s5.3 1.8 5.8 5Z" />,
   swap: <path d="M4.5 7.5h11M12.5 4.5l3 3-3 3M15.5 12.5h-11M7.5 9.5l-3 3 3 3" />,
 } as const
 
