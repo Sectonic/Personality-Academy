@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { ChartWorkspace } from './ChartWorkspace'
 import { AnimalStack, SocialMark, Spectra, Spectrum, TypeCard, TypeChart, TypeId, TypingExercise } from './diagrams'
 import { EXAMPLE, PEOPLE } from './ops'
 import { StarterPills } from './starters'
@@ -10,7 +11,7 @@ import { fromFeatured } from './profile'
 
 const texts = (html: string) => [...html.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))
 const axes = (html: string) => [...html.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].map((m) => Math.hypot(+m[3] - +m[1], +m[4] - +m[2]))
-const coins = (html: string) => [...html.matchAll(/<g class="\[--hue:var\(--color-fn-([tnsf])\)\][^"]*"><circle[^>]*r="(\d+)" fill="url\(#[^)]*?(-dim)?\)"[^>]*class="([^"]*)"/g)].map((m) => `${m[1]}${m[2]}${m[3] ? ' dark' : ' lit'}${m[4].includes('stroke-white') ? ', white ring' : m[4].includes('stroke-(--hue)') ? ', own-colour contour' : ''}`)
+const coins = (html: string) => [...html.matchAll(/<g class="fn-hue-([tnsf]) [^"]*"><circle[^>]*r="(\d+)" fill="url\(#[^)]*?(-dim)?\)"[^>]*class="([^"]*)"/g)].map((m) => `${m[1]}${m[2]}${m[3] ? ' dark' : ' lit'}${m[4].includes('stroke-white') ? ', white ring' : m[4].includes('stroke-(--hue)') ? ', own-colour contour' : ''}`)
 
 test('the chart names its functions, Animals and double activation in full, and marks each arc with one letter', () => {
   const html = renderToStaticMarkup(<TypeChart type={EXAMPLE} />)
@@ -80,6 +81,18 @@ test('stacks read top to bottom with full names, the last in brackets', () => {
   // In a row, a Savior is a filled coin and a Demon an outlined one.
   const kinds = [...renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />).matchAll(/(fn-coin(?:-dim)?)">(\w\w)</g)].map((m) => `${m[2]} ${m[1] === 'fn-coin' ? 'filled' : 'outlined'}`)
   expect(kinds).toEqual(['Ne filled', 'Ti filled', 'Ne filled', 'Fe outlined', 'Si outlined', 'Ti filled', 'Si outlined', 'Fe outlined'])
+})
+
+test('diagrams and coins use only colours a browser without color-mix() can paint', async () => {
+  const css = await Bun.file(new URL('./styles.css', import.meta.url)).text()
+  const utility = (name: string) => css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))![1]
+  const chart = renderToStaticMarkup(<TypeChart type={EXAMPLE} />)
+  const forming = renderToStaticMarkup(<ChartWorkspace initial={{ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition' }} />)
+  const coin = utility('fn-coin') + utility('fn-coin-dim')
+  for (const part of [chart, forming, coin]) expect(part).not.toMatch(/color-mix|\(--hue\)\/\d/)
+  // Every tone they read is set for all four functions.
+  const tones = new Set((chart + forming + coin).match(/--hue[\w-]*/g))
+  for (const letter of 'tnsf') for (const tone of tones) expect(utility(`fn-hue-${letter}`)).toContain(`${tone}: `)
 })
 
 test('the type card is a picture with its identifier attached to the diagram: no buttons and no captions', () => {

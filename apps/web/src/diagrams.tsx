@@ -11,9 +11,8 @@ import { traitHeights } from './trait-heights'
 import { Icon, button, round } from './ui'
 
 const LETTERS = ['T', 'N', 'S', 'F'] as const
-// Each function part sets --hue once. Its fill, glow and text all read it.
-const HUE: Record<Letter, string> = { T: '[--hue:var(--color-fn-t)]', N: '[--hue:var(--color-fn-n)]', S: '[--hue:var(--color-fn-s)]', F: '[--hue:var(--color-fn-f)]' }
-const HUE_VAR: Record<Letter, string> = { T: 'var(--color-fn-t)', N: 'var(--color-fn-n)', S: 'var(--color-fn-s)', F: 'var(--color-fn-f)' }
+// Each function part takes its hue once. Its fill, glow and text all read the tones it sets, in styles.css.
+export const HUE: Record<Letter, string> = { T: 'fn-hue-t', N: 'fn-hue-n', S: 'fn-hue-s', F: 'fn-hue-f' }
 
 // The layout follows Personality Academy's own type diagram. One ring carries the four Animals.
 // The function coins sit on it, sized by place in the stack, in the order first, second, last, third,
@@ -60,16 +59,16 @@ export function TypeChart({ type, className = '' }: { type: TypeSpec; className?
     <svg viewBox="16 30 394 374" role="img" aria-label={label} className={`block h-auto overflow-visible font-sans ${className}`}>
       <defs>
         {LETTERS.map((letter) => (
-          <radialGradient key={letter} id={`${uid}-${letter}`} cx="36%" cy="28%" r="82%">
-            <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 62%, white)` }} />
-            <stop offset="0.48" style={{ stopColor: HUE_VAR[letter] }} />
-            <stop offset="1" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 70%, var(--color-abyss))` }} />
+          <radialGradient key={letter} id={`${uid}-${letter}`} className={HUE[letter]} cx="36%" cy="28%" r="82%">
+            <stop offset="0" style={{ stopColor: 'var(--hue-light)' }} />
+            <stop offset="0.48" style={{ stopColor: 'var(--hue)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--hue-shade)' }} />
           </radialGradient>
         ))}
         {LETTERS.map((letter) => (
-          <radialGradient key={letter} id={`${uid}-${letter}-dim`} cx="36%" cy="26%" r="86%">
-            <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 30%, var(--color-night))` }} />
-            <stop offset="0.6" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 12%, var(--color-night))` }} />
+          <radialGradient key={letter} id={`${uid}-${letter}-dim`} className={HUE[letter]} cx="36%" cy="26%" r="86%">
+            <stop offset="0" style={{ stopColor: 'var(--hue-glass)' }} />
+            <stop offset="0.6" style={{ stopColor: 'var(--hue-glass-deep)' }} />
             <stop offset="1" style={{ stopColor: 'var(--color-abyss)' }} />
           </radialGradient>
         ))}
@@ -111,15 +110,15 @@ export function TypeChart({ type, className = '' }: { type: TypeSpec; className?
         return (
           <g key={fn} className={`${HUE[letter]} drop-shadow-[0_7px_10px_rgb(2_5_16/0.55)]`}>
             {savior ? (
-              <circle cx={x} cy={y} r={r} fill={`url(#${uid}-${letter})`} strokeWidth={r * 0.065} className="stroke-white drop-shadow-[0_0_18px_color-mix(in_oklab,var(--hue)_60%,transparent)]" />
+              <circle cx={x} cy={y} r={r} fill={`url(#${uid}-${letter})`} strokeWidth={r * 0.065} className="stroke-white drop-shadow-[0_0_18px_var(--hue-glow)]" />
             ) : (
               <>
                 <circle cx={x} cy={y} r={r} fill={`url(#${uid}-${letter}-dim)`} strokeWidth="2.25" className="stroke-(--hue)" />
-                <circle cx={x} cy={y} r={r - 4} strokeWidth="5" className="fill-none stroke-(--hue)/22 blur-[2.5px]" />
+                <circle cx={x} cy={y} r={r - 4} strokeWidth="5" className="fill-none stroke-(--hue) opacity-22 blur-[2.5px]" />
               </>
             )}
             {savior && <circle cx={x} cy={y} r={r * 0.96} fill={`url(#${uid}-shade)`} className="opacity-55" />}
-            <text x={x} y={y + size * 0.35} textAnchor="middle" style={{ fontSize: size }} className={`font-extrabold ${savior ? 'fill-abyss' : 'fill-[color-mix(in_oklab,var(--hue)_70%,white)]'}`}>
+            <text x={x} y={y + size * 0.35} textAnchor="middle" style={{ fontSize: size }} className={`font-extrabold ${savior ? 'fill-abyss' : 'fill-(--hue-text)'}`}>
               <tspan className="font-bold" style={{ fontSize: Math.max(11, size * 0.6) }}>
                 {modalityOf(fn, type.mod).toLowerCase()}
               </tspan>

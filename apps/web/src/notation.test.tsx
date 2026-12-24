@@ -67,8 +67,8 @@ test('marks are drawn inside a sentence, several to a reply, each with its name 
   expect(labels(out)).toEqual(['introverted Intuition (Ni)', 'masculine Feeling', 'extroverted Decider (De)', 'Observer', 'Blast', 'Play, the last Animal', 'NF, Intuition and Feeling', 'Social Type 3 of 4'])
   expect(out.match(/role="img"/g)).toHaveLength(8)
   // A letter is a rounded square, a function a ball, a need a diamond, each in its own colour.
-  expect(out).toMatch(/aria-label="introverted Intuition \(Ni\)" class="[^"]*\[--hue:var\(--color-fn-n\)\] fn-coin[^"]*rounded-full/)
-  expect(out).toMatch(/aria-label="masculine Feeling" class="[^"]*\[--hue:var\(--color-fn-f\)\] fn-coin[^"]*rounded-\[0\.55em\]/)
+  expect(out).toMatch(/aria-label="introverted Intuition \(Ni\)" class="[^"]*fn-hue-n fn-coin[^"]*rounded-full/)
+  expect(out).toMatch(/aria-label="masculine Feeling" class="[^"]*fn-hue-f fn-coin[^"]*rounded-\[0\.55em\]/)
   expect(out).toMatch(/aria-label="extroverted Decider \(De\)" class="[^"]*before:rotate-45/)
   // Nothing of the syntax is left showing, and the sentence around the marks is untouched.
   expect(words(out)).toBe('Lead with Ni, a mF type with De and O, in Blast then (Play), NF, Social 3.')
