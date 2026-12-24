@@ -5,7 +5,7 @@ import { ResultsCard, Types, filtersOf } from './agent'
 import { UsageMeter } from './chat'
 import { Composer, actionOf, lengthNote } from './composer'
 import { AttachmentTray } from './AttachmentTray'
-import { FileChips } from './FileChips'
+import { SentFiles, fitting } from './SentFiles'
 import type { Page, Profile } from './contracts'
 import { Photo, Spectra, TypingExercise, poleOf } from './diagrams'
 import { traitHeights } from './trait-heights'
@@ -319,6 +319,25 @@ test('the composer says nothing about length until the limit is near, then count
   expect(lengthNote('a'.repeat(25_001))).toMatchObject({ over: true, count: '25,001 / 25,000' })
 })
 
+test('a row of sent files keeps to what fits, and squeezes names only to avoid showing one file', () => {
+  const path = 'chat/x'
+  const picture = { name: 'a.png', mediaType: 'image/png', path } as const
+  const pdf = { name: 'a.pdf', mediaType: 'application/pdf', path } as const
+  const audio = { name: 'a.mp3', mediaType: 'audio/mpeg', path } as const
+  const three = [picture, pdf, audio], four = [...three, pdf]
+  // The chat column on a desktop, then on phones 390 and 320 wide.
+  expect([three, four, [pdf, pdf, pdf, pdf]].map((files) => fitting(files, 720))).toEqual([3, 3, 4])
+  expect([[picture, pdf], [picture, audio], three, four].map((files) => fitting(files, 350))).toEqual([2, 2, 2, 2])
+  expect([[audio], [audio, pdf, pdf], [audio, audio]].map((files) => fitting(files, 350))).toEqual([1, 1, 1])
+  expect([[picture, pdf], three].map((files) => fitting(files, 280))).toEqual([2, 1])
+  // A wider row never shows fewer.
+  for (let room = 200, last = 0; room < 1000; room += 4) {
+    const count = fitting(four, room)
+    expect(count).toBeGreaterThanOrEqual(last)
+    last = count
+  }
+})
+
 test('sent files show what they are, from storage after a reload, and only a composer can remove one', () => {
   const path = (ending: string) => `chat/${'a'.repeat(32)}/11111111-1111-4111-8111-111111111111.${ending}`
   const files = [
@@ -328,14 +347,21 @@ test('sent files show what they are, from storage after a reload, and only a com
     // Sent before files were kept, so there is nothing to open.
     { name: 'old.png', mediaType: 'image/png' },
   ] as const
-  const sent = renderToStaticMarkup(<FileChips files={files} />)
-  for (const { name } of files) expect(sent).toContain(name)
+  const sent = renderToStaticMarkup(<SentFiles files={files.slice(0, 2)} />)
   expect(sent.match(/<img/g)).toHaveLength(1)
   expect(sent).toContain(`<img src="/api/files?path=${encodeURIComponent(path('png'))}"`)
   expect(sent).toContain('PDF · 2.4 MB')
-  // This page still holds the recording, so it plays from here.
-  expect(sent).toMatch(/<audio src="blob:here" preload="none"/)
-  expect(labels(sent)).toEqual(['Attached files', 'Open chart.png', 'Open guide.pdf', 'Play talk.mp3'])
+  expect(labels(sent)).toEqual(['Attached files', 'Open chart.png', 'Open guide.pdf'])
+  expect(labels(renderToStaticMarkup(<SentFiles files={[files[2]]} />))).toEqual(['Attached files', 'Play talk.mp3'])
+  // The page's own copy is shown, but a link never opens it: as a page of ours it could run a script.
+  const fresh = renderToStaticMarkup(<SentFiles files={[{ ...files[0], preview: 'blob:here' }]} />)
+  expect(fresh).toContain('<img src="blob:here"')
+  expect(fresh).toContain(`<a href="/api/files?path=${encodeURIComponent(path('png'))}"`)
+  const old = renderToStaticMarkup(<SentFiles files={[files[3]]} />)
+  expect(old).toContain('old.png')
+  expect(labels(old)).toEqual(['Attached files'])
+  // Before the row is measured it holds what a phone fits, and the rest is counted.
+  expect(labels(renderToStaticMarkup(<SentFiles files={files} />))).toEqual(['Attached files', 'Open chart.png', 'Open guide.pdf', '+2, show all 4 files'])
   const drafts = [{ key: 1, file: files[0] }, { key: 2, file: files[1], progress: 0.42 }]
   const tray = renderToStaticMarkup(<AttachmentTray drafts={drafts} onRemove={() => {}} />)
   expect(labels(tray)).toEqual(['Attached files', 'Open chart.png', 'Remove chart.png', 'Uploading guide.pdf', 'Cancel upload of guide.pdf'])

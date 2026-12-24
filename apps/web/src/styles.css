@@ -203,14 +203,37 @@
     @media (hover: hover) { > button:hover::before { background: rgb(163 206 255 / 0.12); } }
   }
 }
-/* Where a recording has played to: a thin track with a round handle, both in the chip's own blues. */
+/* Where a recording has played to: a thin track with a round handle, both in the chip's own blues. It can
+   be pressed well above and below the track, without taking that room in the line. */
 @utility audio-range {
-  height: 16px;
+  height: 36px;
+  margin-block: -10px;
+  touch-action: pan-y;
   appearance: none;
   background: linear-gradient(rgb(163 206 255 / 0.3), rgb(163 206 255 / 0.3)) center / 100% 3px no-repeat;
   &::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--color-ice); }
   &::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--color-ice); }
 }
+/* The same track with room to press, in the list of a message's files. */
+@utility audio-range-roomy {
+  height: 44px;
+  margin-block: -14px;
+  touch-action: none;
+  background-size: 100% 4px;
+  &::-webkit-slider-thumb { width: 14px; height: 14px; }
+  &::-moz-range-thumb { width: 14px; height: 14px; }
+}
+/* Three bars that rise and fall while a recording plays out of sight. */
+@utility sounding {
+  display: inline-flex; align-items: center; gap: 2px; height: 10px;
+  > i { width: 2.5px; height: 100%; border-radius: 2px; background: currentColor; scale: 1 0.4; }
+  @media (prefers-reduced-motion: no-preference) {
+    > i { animation: sounding 900ms ease-in-out infinite alternate; }
+    > i:nth-child(2) { animation-delay: -600ms; }
+    > i:nth-child(3) { animation-delay: -300ms; }
+  }
+}
+@keyframes sounding { to { scale: 1 1; } }
 /* The hero's composer is the same control with a brighter ring and more light around it. */
 @utility composer-hero {
   --ring: linear-gradient(120deg, var(--color-ice), var(--color-sky) 40%, var(--color-azure));

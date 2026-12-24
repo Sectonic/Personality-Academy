@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { wordless } from './attachments'
 import { MessageView, ReplyStatus, followTo } from './chat'
 import { accountMarker, discordMarker, typeMarker } from './inline'
 import { offersFor } from './limits'
@@ -108,6 +109,20 @@ test('a long question is folded with a control to open it, and every word of it 
   expect(queued).toContain('Show more')
   expect(queued).toContain('Queued')
   expect(queued).not.toContain('data-asked')
+})
+
+test('files sit above the bubble, and files sent without a word have no bubble', () => {
+  const attachments = [{ name: 'guide.pdf', mediaType: 'application/pdf' as const, size: 1000, path: 'chat/x' }]
+  const view = (text: string, files?: typeof attachments) => renderToStaticMarkup(<MessageView message={{ id: 'm', seq: 1, role: 'user', text, queued: false, attachments: files }} fresh={false} />)
+  const both = view('What is this?', attachments)
+  expect(sequence(both, ['data-asked', 'guide.pdf', 'surface-bubble', 'What is this?'])).toEqual(['data-asked', 'guide.pdf', 'surface-bubble', 'What is this?'])
+  expect(both).toMatch(/<\/ul><div class="[^"]*surface-bubble/)
+  const alone = view(wordless, attachments)
+  expect(alone).toContain('guide.pdf')
+  expect(alone).not.toContain('surface-bubble')
+  expect(alone).not.toContain(wordless)
+  // Those words are only left out when they stand in for none.
+  expect(view(wordless)).toContain('surface-bubble')
 })
 
 test('a chat someone else is reading offers nothing that asks, retries or writes', () => {

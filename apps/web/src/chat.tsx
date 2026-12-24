@@ -19,9 +19,10 @@ import type { EntryContext } from './entry'
 import { discordLimit, limit, limitPrompt, offersFor } from './limits'
 import type { LimitPrompt } from './limits'
 import { HERO, PLACES } from './home'
+import { wordless } from './attachments'
 import type { Attachment } from './attachments'
 import { Composer } from './composer'
-import { FileChips } from './FileChips'
+import { SentFiles } from './SentFiles'
 import { holdOffer, replyBlocks, withOffers } from './inline'
 import type { Offer } from './inline'
 import { Markdown } from './markdown'
@@ -47,7 +48,7 @@ import type { Visual } from './script'
 import { UNTITLED, chat } from './threads'
 import { useChatState, useChatView } from './useChatState'
 import type { View } from './useChatState'
-import type { ChatState, Message, Thread } from './threads'
+import type { ChatState, Message, Thread, UserMessage } from './threads'
 import { MODAL, Brand, DiscordMark, Expanded, Icon, SheetHandle, button, calm, sheet, sheetNow } from './ui'
 import type { Expansion } from './ui'
 
@@ -353,7 +354,7 @@ export function followTo(mode: Follow, at: number, end: number, asked: number): 
 
 // A question as it was sent. A long one is shown folded to six lines with a control to open it. All of
 // it is always in the page and all of it was sent: folding only changes how much is on show.
-function Asked({ message, className }: { message: Extract<Message, { role: 'user' }>; className: string }) {
+function AskedWords({ message, className }: { message: UserMessage; className: string }) {
   const id = useId()
   const body = useRef<HTMLParagraphElement>(null)
   const [open, setOpen] = useState(false)
@@ -395,8 +396,7 @@ function Asked({ message, className }: { message: Extract<Message, { role: 'user
     }
   }, [open])
   return (
-    <div data-asked={message.queued ? undefined : ''} data-queued={message.queued ? '' : undefined} className={className}>
-      {message.attachments && <FileChips files={message.attachments} className="mb-2 justify-end pt-1" />}
+    <div className={className}>
       <div ref={frame} className="overflow-clip">
         <p ref={body} id={id} className={`[overflow-wrap:anywhere] whitespace-pre-wrap ${open ? '' : 'line-clamp-6'}`}>
           {message.text}
@@ -408,7 +408,20 @@ function Asked({ message, className }: { message: Extract<Message, { role: 'user
           <Icon name="chevron" className={`size-4 transition-transform duration-240 ease-strong ${open ? 'rotate-180' : ''}`} />
         </Button>
       )}
-      {message.queued && <span className="sr-only">Queued</span>}
+    </div>
+  )
+}
+
+// A question with its files in a row above its bubble. Files sent without a word have no bubble.
+function Asked({ message, enter }: { message: UserMessage; enter: string }) {
+  const { attachments: files = [], queued, text } = message
+  return (
+    <div data-asked={queued ? undefined : ''} data-queued={queued ? '' : undefined} className={`grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-end gap-2 ${enter}`}>
+      {files.length > 0 && <SentFiles files={files} queued={queued} />}
+      {!(files.length && text === wordless) && (
+        <AskedWords message={message} className={`max-w-[84%] min-w-0 rounded-[24px] px-[18px] py-2.5 ${queued ? 'border-[1.5px] border-dashed border-sky/30 text-mist' : 'surface-bubble'}`} />
+      )}
+      {queued && <span className="sr-only">Queued</span>}
     </div>
   )
 }
@@ -429,9 +442,7 @@ function Retry({ id, busy }: { id: string; busy: boolean }) {
 export const MessageView = memo(function MessageView({ message, fresh, busy = false, readOnly = false, offer = 'community', canJoin = false, canConnect = false, onSettings, onPutInType }: { offer?: LimitPrompt; canJoin?: boolean; canConnect?: boolean; onSettings?: () => void; onPutInType?: () => void; message: Message; fresh: boolean; busy?: boolean; readOnly?: boolean }) {
   const enter = fresh ? 'animate-rise' : ''
   if (message.role === 'user') {
-    return (
-      <Asked message={message} className={`max-w-[84%] min-w-0 justify-self-end rounded-[24px] px-[18px] py-2.5 ${message.queued ? 'border-[1.5px] border-dashed border-sky/30 text-mist' : 'surface-bubble'} ${enter}`} />
-    )
+    return <Asked message={message} enter={enter} />
   }
   const { status } = message
   if (status === 'error') {

@@ -46,6 +46,8 @@ export type Attachment = { name: string; mediaType: MediaType; size?: number; pa
 export type StoredFile = { name: string; mediaType: MediaType; size: number; path: string }
 
 export const maxFiles = 4
+// The question a message without words is stored and answered under. Its bubble is never drawn.
+export const wordless = 'Take a look at this.'
 // Files sent again with follow-ups, newest first. Older ones are only named.
 export const maxSentFiles = 8
 export const maxBytes: Record<FileKind, number> = { image: 10 * MB, pdf: 25 * MB, audio: 25 * MB, text: MB }

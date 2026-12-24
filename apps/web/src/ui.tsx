@@ -111,6 +111,7 @@ const ICONS = {
   close: <path d="M5 5l10 10M15 5L5 15" />,
   check: <path d="M4.5 10.5l3.5 3.5 7.5-8" />,
   help: <path d="M7.4 7.6a2.7 2.7 0 1 1 4 2.4c-.9.5-1.4 1-1.4 2M10 14.6v.1M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" />,
+  download: <path d="M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4 16h12" />,
   external: <path d="M8 4.5H4.5v11h11V12M11 4.5h4.5V9M15.5 4.5l-7 7" />,
   play: <path d="M7 4.8v10.4L15.2 10z" fill="currentColor" />,
   prev: <path d="M12 5l-5 5 5 5" />,

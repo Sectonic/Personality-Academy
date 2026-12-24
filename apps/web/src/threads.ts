@@ -1,3 +1,4 @@
+import { wordless } from './attachments'
 import type { Attachment } from './attachments'
 import { lessonTitle } from './lessons'
 import { savedType } from './saved-type'
@@ -329,7 +330,7 @@ export function createChat({
 
   function send(text: string, id = state.activeId, entry?: EntryContext, files: readonly Attachment[] = []) {
     // Files can be sent without a word. Every turn still needs a question to be found by.
-    const q = text.trim() || (files.length ? 'Take a look at this.' : '')
+    const q = text.trim() || (files.length ? wordless : '')
     if (!q) return false
     if (id === null) {
       const title = q.length > 34 ? `${q.slice(0, 33).trim()}…` : q
