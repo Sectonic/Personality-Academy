@@ -1,13 +1,10 @@
 import { ChartWorkspace } from './ChartWorkspace'
 import { Fragment, memo, useState } from 'react'
 
-import { SocialMark, Spectrum } from './diagrams'
+import { HUE, SocialMark, Spectrum } from './diagrams'
 import { combine, isFigure, isMark, nameOf, opposite, pieces, readFigure, readToken, say, sideOf } from './notation'
 import type { Figure, Piece, Token } from './notation'
 import type { Letter } from './ops'
-
-// Each mark sets --hue once, as the coins on a diagram do. Its fill, ring and glow read it.
-const HUE: Record<Letter, string> = { T: '[--hue:var(--color-fn-t)]', N: '[--hue:var(--color-fn-n)]', S: '[--hue:var(--color-fn-s)]', F: '[--hue:var(--color-fn-f)]' }
 
 // Marks are sized in em. In a sentence they follow its type, share its baseline and sit inside its
 // line, so a line with marks is no taller than one without. In a figure they are large enough to press.

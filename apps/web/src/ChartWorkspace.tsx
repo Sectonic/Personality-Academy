@@ -5,12 +5,11 @@ import { Button } from '@ui-sdk/react/button'
 import { COINS, matchesOf, settled, shapeOf, summaryOf } from './coins'
 import { axes, requestedRows } from './traits'
 import type { Coin, Selection, Shape } from './coins'
-import { AnimalRow, Spectra } from './diagrams'
+import { AnimalRow, HUE, Spectra } from './diagrams'
 import type { EntryContext } from './entry'
 import type { Letter, Rank } from './ops'
 
 const LETTERS = ['T', 'N', 'S', 'F'] as const
-const HUE_VAR: Record<Letter, string> = { T: 'var(--color-fn-t)', N: 'var(--color-fn-n)', S: 'var(--color-fn-s)', F: 'var(--color-fn-f)' }
 
 // The geometry is TypeChart's, from diagrams.tsx, so a finished chart here is the same drawing:
 // one ring, four coins on it in the order first, second, last, third, and an Animal arc between
@@ -51,16 +50,16 @@ function FormingChart({ shape, label }: { shape: Shape; label: string }) {
     <svg viewBox="16 30 394 374" role="img" aria-label={label} className="block h-auto w-full max-w-[400px] overflow-visible font-sans">
       <defs>
         {LETTERS.map((letter) => (
-          <radialGradient key={letter} id={`${uid}-${letter}`} cx="36%" cy="28%" r="82%">
-            <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 62%, white)` }} />
-            <stop offset="0.48" style={{ stopColor: HUE_VAR[letter] }} />
-            <stop offset="1" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 70%, var(--color-abyss))` }} />
+          <radialGradient key={letter} id={`${uid}-${letter}`} className={HUE[letter]} cx="36%" cy="28%" r="82%">
+            <stop offset="0" style={{ stopColor: 'var(--hue-light)' }} />
+            <stop offset="0.48" style={{ stopColor: 'var(--hue)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--hue-shade)' }} />
           </radialGradient>
         ))}
         {LETTERS.map((letter) => (
-          <radialGradient key={letter} id={`${uid}-${letter}-dim`} cx="36%" cy="26%" r="86%">
-            <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 30%, var(--color-night))` }} />
-            <stop offset="0.6" style={{ stopColor: `color-mix(in oklab, ${HUE_VAR[letter]} 12%, var(--color-night))` }} />
+          <radialGradient key={letter} id={`${uid}-${letter}-dim`} className={HUE[letter]} cx="36%" cy="26%" r="86%">
+            <stop offset="0" style={{ stopColor: 'var(--hue-glass)' }} />
+            <stop offset="0.6" style={{ stopColor: 'var(--hue-glass-deep)' }} />
             <stop offset="1" style={{ stopColor: 'var(--color-abyss)' }} />
           </radialGradient>
         ))}
@@ -99,15 +98,16 @@ function FormingChart({ shape, label }: { shape: Shape; label: string }) {
         const size = Math.max(15, r * 0.5)
         const badge = Math.max(11, r * 0.2)
         const [bx, by] = [x + r * 0.68, y - r * 0.76].map((n) => n.toFixed(1))
-        const ink = !corner.letter ? 'var(--color-mist)' : savior ? 'var(--color-abyss)' : `color-mix(in oklab, ${HUE_VAR[corner.letter]} 70%, white)`
+        const ink = !corner.letter ? 'var(--color-mist)' : savior ? 'var(--color-abyss)' : 'var(--hue-text)'
         // A coin says nothing until its letter, or at least whether it observes or decides, is known.
         const known = !corner.label.includes('?')
         return (
-          <g key={i}>
-            <circle cx={x} cy={y} r={r} className="fill-[color-mix(in_oklab,var(--color-sky)_20%,var(--color-raised))]" />
+          <g key={i} className={corner.letter && HUE[corner.letter]}>
+            {/* Raised with 20% sky, mixed ahead of time like the tones in styles.css. */}
+            <circle cx={x} cy={y} r={r} className="fill-[#2b4379]" />
             {/* One layer per function colour, so flipping between two letters is a crossfade. */}
             {LETTERS.map((letter) => (
-              <g key={letter} style={{ opacity: corner.letter === letter ? 1 : 0 }} className={`${FADE} drop-shadow-[0_6px_9px_rgb(2_5_16/0.45)]`}>
+              <g key={letter} style={{ opacity: corner.letter === letter ? 1 : 0 }} className={`${HUE[letter]} ${FADE} drop-shadow-[0_6px_9px_rgb(2_5_16/0.45)]`}>
                 {savior ? (
                   <>
                     <circle cx={x} cy={y} r={r} fill={`url(#${uid}-${letter})`} strokeWidth={r * 0.065} className="stroke-white" />
@@ -115,7 +115,7 @@ function FormingChart({ shape, label }: { shape: Shape; label: string }) {
                   </>
                 ) : (
                   <>
-                    <circle cx={x} cy={y} r={r} fill={`url(#${uid}-${letter}-dim)`} strokeWidth="2.25" style={{ stroke: HUE_VAR[letter] }} />
+                    <circle cx={x} cy={y} r={r} fill={`url(#${uid}-${letter}-dim)`} strokeWidth="2.25" className="stroke-(--hue)" />
                   </>
                 )}
               </g>
@@ -161,7 +161,7 @@ const glyph = (children: ReactNode) => (
 )
 // A function letter is shown as the small coin it is on the chart.
 const dot = (letter: Letter) => (
-  <i aria-hidden="true" style={{ background: HUE_VAR[letter] }} className="grid size-4 shrink-0 place-items-center rounded-full text-[9.5px]/none font-extrabold text-abyss not-italic">
+  <i aria-hidden="true" className={`${HUE[letter]} grid size-4 shrink-0 place-items-center rounded-full bg-(--hue) text-[9.5px]/none font-extrabold text-abyss not-italic`}>
     {letter}
   </i>
 )

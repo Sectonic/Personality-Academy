@@ -280,19 +280,44 @@
   mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
   @variant md { --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top) - 16px); }
 }
-/* A function as a coin in its own colour. The part sets --hue.
+/* A function's colour and its tones, for diagrams, coins and notation. The tones are mixed in oklab ahead of time
+   because browsers without color-mix() paint an inline mix black and Tailwind's fallback drops it to the plain hue.
+   Remix them if a function colour, night or abyss changes.
+   light 62% with white, shade 70% with abyss, text 70% with white, glow 60% alpha.
+   Demon glass on a diagram is 30% and 12% with night. The small coin is darker, 26% and 10%, and its glow is 38% alpha. */
+@utility fn-hue-t {
+  --hue: var(--color-fn-t); --hue-light: #92bcff; --hue-shade: #3663b3; --hue-text: #84b2ff; --hue-glow: #4f8fff99;
+  --hue-glass: #1d356a; --hue-glass-deep: #112148;
+  --hue-coin: #1a3062; --hue-coin-deep: #101f45; --hue-coin-glow: #4f8fff61;
+}
+@utility fn-hue-n {
+  --hue: var(--color-fn-n); --hue-light: #f7e299; --hue-shade: #a18e46; --hue-text: #f6de8a; --hue-glow: #f2cf4799;
+  --hue-glass: #454947; --hue-glass-deep: #20293c;
+  --hue-coin: #3d4245; --hue-coin-deep: #1c263b; --hue-coin-glow: #f2cf4761;
+}
+@utility fn-hue-s {
+  --hue: var(--color-fn-s); --hue-light: #94dfb6; --hue-shade: #278969; --hue-text: #84daad; --hue-glow: #38c98b99;
+  --hue-glass: #15464f; --hue-glass-deep: #0e283e;
+  --hue-coin: #143f4b; --hue-coin-deep: #0d243d; --hue-coin-glow: #38c98b61;
+}
+@utility fn-hue-f {
+  --hue: var(--color-fn-f); --hue-light: #fb9d9a; --hue-shade: #a0434c; --hue-text: #f9908d; --hue-glow: #ee5a5e99;
+  --hue-glass: #492d44; --hue-glass-deep: #241f3a;
+  --hue-coin: #412a42; --hue-coin-deep: #201d39; --hue-coin-glow: #ee5a5e61;
+}
+/* A function as a coin in its own colour. The part takes an fn-hue-* class.
    A Savior is a lit disc: bright fill, white ring, dark label.
    A Demon is dark glass: near-navy inside, a crisp contour and label in its colour, a faint glow within.
    Filled against outlined tells them apart without relying on the hue. */
 @utility fn-coin {
-  background: radial-gradient(circle at 36% 28%, color-mix(in oklab, var(--hue) 62%, white), var(--hue) 48%, color-mix(in oklab, var(--hue) 70%, var(--color-abyss)));
+  background: radial-gradient(circle at 36% 28%, var(--hue-light), var(--hue) 48%, var(--hue-shade));
   color: var(--color-abyss);
   box-shadow: 0 0 0 2px #fff, 0 0 14px -2px var(--hue), inset 0 -3px 6px rgb(5 10 28 / 0.25);
 }
 @utility fn-coin-dim {
-  background: radial-gradient(circle at 36% 26%, color-mix(in oklab, var(--hue) 26%, var(--color-night)), color-mix(in oklab, var(--hue) 10%, var(--color-night)) 60%, var(--color-abyss));
-  color: color-mix(in oklab, var(--hue) 70%, white);
-  box-shadow: inset 0 0 0 1.5px var(--hue), inset 0 0 9px color-mix(in oklab, var(--hue) 38%, transparent);
+  background: radial-gradient(circle at 36% 26%, var(--hue-coin), var(--hue-coin-deep) 60%, var(--color-abyss));
+  color: var(--hue-text);
+  box-shadow: inset 0 0 0 1.5px var(--hue), inset 0 0 9px var(--hue-coin-glow);
 }
 
 /* Keep the response to a switch in sight while scrolling a tall inline checklist.
