@@ -92,7 +92,7 @@ function remember<T>(size: number) {
   }
 }
 const readings = remember<Reading>(1000)
-const traces = remember<Record<string, number[]>>(1000)
+const weights = remember<Map<string, number[]>>(1000)
 
 const wordsOf = (q: string) => q.split(/\s+/)
 const bare = (word: string) => word.replace(/^[^\p{L}\p{N}]+|(?:['’]s)?[^\p{L}\p{N}]*$/gu, '')
@@ -130,18 +130,24 @@ export async function readQuery(q: string, signal: AbortSignal): Promise<Reading
     ),
     names(),
   ])
-  const found = combine(
+  const { wishes: found, doubts } = combine(
     TRAITS.flatMap(({ id }): Wish[] => {
       const { include = 0, exclude = 0 } = answers.of(id)
       return include > CUT ? [{ id, not: false, p: include }] : exclude > CUT ? [{ id, not: true, p: exclude }] : []
     }),
   )
-  // A filter it was less sure of has to come from words that no sure one already explains. Asking which
-  // takes another 150 ms, so it is only asked first when there is such a filter.
-  const unsure = found.filter((wish) => wish.p < SURE)
-  const from = unsure.length ? await traceQuery(q, found, signal).catch(() => undefined) : undefined
-  const explained = new Set(found.flatMap((wish) => (wish.p >= SURE ? (from?.[keyOf(wish)] ?? []) : [])))
-  const wishes = from ? found.filter((wish) => !unsure.includes(wish) || from[keyOf(wish)]?.some((word) => !explained.has(word))) : found
+  // A doubt is believed only for words that nothing surer explains. “FM” is not also feminine De, while
+  // “sleep first and sleep last” does say both, and then no one matches. Asking which words are whose takes
+  // another 150 ms, so it is only asked first when there is a doubt.
+  const from = doubts.length ? await weigh(q, found, signal).catch(() => undefined) : undefined
+  const said = (wish: Wish) => (from?.get(keyOf(wish)) ?? []).flatMap((p, word) => (p > 0.5 ? [word] : []))
+  const explained = new Set(found.flatMap((wish) => (doubts.includes(wish) ? [] : said(wish))))
+  const believed = doubts.filter((wish) => {
+    const own = said(wish).some((word) => !explained.has(word))
+    if (own) for (const word of said(wish)) explained.add(word)
+    return own
+  })
+  const wishes = from ? found.filter((wish) => !doubts.includes(wish) || believed.includes(wish)) : found.filter((wish) => !doubts.includes(wish) || wish.p >= SURE)
   const ask = answers.yes('question') > 0.5
   let named: number[] = []
   if (answers.yes('person') > 0.5) {
@@ -156,17 +162,18 @@ export async function readQuery(q: string, signal: AbortSignal): Promise<Reading
   return readings.set(q, { wishes, ...(text && { name: { text: nearestName(text, listed), words: named } }), ask })
 }
 
-// Which words each filter came from. One small request about only the filters that were found: every word
-// is asked about for every filter. Leaving words out one at a time and reading the query again was tried
-// too. It took a request per word and was right less often, since “glass” alone still says glass lizard.
-export async function traceQuery(q: string, wishes: readonly Wanted[], signal: AbortSignal): Promise<Record<string, number[]>> {
+// How likely each word is to be what says each filter. One small request about only the filters that were
+// found: every word is asked about for every filter. Leaving words out one at a time and reading the query
+// again was tried too. It took a request per word and was right less often, since “glass” alone still says
+// glass lizard.
+async function weigh(q: string, wishes: readonly Wanted[], signal: AbortSignal): Promise<Map<string, number[]>> {
   const words = wordsOf(q)
-  if (!process.env.GEMINI_API_KEY || !wishes.length || words.length > MAX_WORDS) return {}
+  if (!process.env.GEMINI_API_KEY || !wishes.length || words.length > MAX_WORDS) return new Map()
   // A query of one word came from that word.
-  if (words.length === 1) return Object.fromEntries(wishes.map((wish) => [keyOf(wish), [0]]))
-  const known = traces.get(q)
-  if (known && wishes.every((wish) => keyOf(wish) in known)) return known
-  if (!(await spare())) return {}
+  if (words.length === 1) return new Map(wishes.map((wish) => [keyOf(wish), [1]]))
+  const known = weights.get(q)
+  if (known && wishes.every((wish) => known.has(keyOf(wish)))) return known
+  if (!(await spare())) return new Map()
   const answers = await decide(
     inputOf(q),
     Object.fromEntries(
@@ -176,5 +183,18 @@ export async function traceQuery(q: string, wishes: readonly Wanted[], signal: A
     ),
     signal,
   )
-  return traces.set(q, Object.fromEntries(wishes.map((wish, k) => [keyOf(wish), words.flatMap((_, i) => (answers.yes(`${k}_${i}`) > 0.5 ? [i] : []))])))
+  return weights.set(q, new Map(wishes.map((wish, k) => [keyOf(wish), words.map((_, i) => answers.yes(`${k}_${i}`))])))
+}
+
+// Which words each filter came from. A filter is only seen by its words, so each has at least its likeliest.
+export async function traceQuery(q: string, wishes: readonly Wanted[], signal: AbortSignal): Promise<Record<string, number[]>> {
+  const weighed = await weigh(q, wishes, signal)
+  return Object.fromEntries(
+    wishes.flatMap((wish) => {
+      const chances = weighed.get(keyOf(wish))
+      if (!chances) return []
+      const least = Math.min(0.5, Math.max(...chances))
+      return [[keyOf(wish), chances.flatMap((p, word) => (p >= least ? [word] : []))]]
+    }),
+  )
 }

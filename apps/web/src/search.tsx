@@ -7,8 +7,9 @@ import { Pagination, PaginationEllipsis, PaginationItem, PaginationLink, Paginat
 import type { Page, Profile } from './contracts'
 import type { EntryContext } from './entry'
 import { PersonTile, fromRecord, useProfile } from './profile'
-import { Chips, SearchBar, Starters } from './SearchBar'
-import { SIZE, chipsOf, keyOf, readPlace } from './type-query'
+import type { Mark } from './pills'
+import { Rail, SearchBar, Starters } from './SearchBar'
+import { SIZE, chipsOf, readPlace, resolve } from './type-query'
 import type { Place, Reading } from './type-query'
 import { Icon, Smooth, button, calm } from './ui'
 
@@ -62,7 +63,11 @@ function useReading(q: string) {
         kept.traces.set(q, words)
         arrived((n) => n + 1)
       },
-      () => {},
+      () => {
+        if (stop.signal.aborted) return
+        kept.traces.set(q, {})
+        arrived((n) => n + 1)
+      },
     )
     return () => stop.abort()
   }, [q, wishes])
@@ -75,7 +80,7 @@ const PAGE_LINK =
 // Everyone in the archive, most recently added first, twelve to a page, narrowed by one bar that takes a
 // type, a trait, a name or a mix of them in plain words. The address says what is on show. Every time the
 // people on show change, `onContext` is told who they are, so a question taken to a chat brings them along.
-// `bar` is where the bar and its filters go: above what scrolls.
+// `bar` is where the bar goes: above what scrolls.
 export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: EntryContext) => void; onAsk: (q: string) => void; bar: HTMLElement | null }) {
   const [open, dialog] = useProfile()
   const navigate = useNavigate()
@@ -85,16 +90,13 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
   const [held, setHeld] = useState(address)
   if (address && address !== held) setHeld(address)
   // The router passes on whatever the route's own check left out, so it is read again here.
-  const { q = '', drop = '', page = 1 } = useMemo(() => readPlace(held ?? {}), [held])
+  const { q = '', page = 1 } = useMemo(() => readPlace(held ?? {}), [held])
   const { reading, words, failed: unread, retry } = useReading(q)
-  // The last query that was read. Its filters stay on show, dimmed, while the next one is.
+  // The last query that was read. Its people stay on show, dimmed, while the next one is.
   const [latest, setLatest] = useState({ q, reading: reading ?? NOTHING })
   if (reading && (latest.q !== q || latest.reading !== reading)) setLatest({ q, reading })
   const read = reading ?? latest.reading
-  const asked = useMemo(() => {
-    const off = new Set(drop.split(' '))
-    return { wishes: read.wishes.filter((wish) => !off.has(keyOf(wish))).map(({ id, not }) => ({ id, not })), name: off.has('name') ? undefined : read.name?.text }
-  }, [read, drop])
+  const asked = useMemo(() => ({ wishes: read.wishes.map(({ id, not }) => ({ id, not })), name: read.name?.text }), [read])
   const filtered = asked.wishes.length > 0 || !!asked.name
   // A question, or words that say nothing about a type or a person. Neither is a search.
   const nothing = !!q && !read.wishes.length && !read.name
@@ -102,8 +104,14 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
     () => (reading ? JSON.stringify({ query: { name: asked.name }, wishes: asked.wishes, offset: (page - 1) * SIZE, recent: !asked.name }) : undefined),
     [reading, asked, page],
   )
-  const [lit, setLit] = useState<string | null>(null)
-  const field = useRef<HTMLInputElement>(null)
+  // The filters whose words are known, for the pills. Until the next query's are, the last ones stay on the
+  // words that are still there.
+  const [tinted, setTinted] = useState<{ q: string; from?: Reading; marks: Mark[] }>({ q: '', marks: [] })
+  if (reading && (words || !reading.wishes.length) && (tinted.q !== q || tinted.from !== reading)) {
+    // Several filters that spell out one part of a code are one pill.
+    const marks = chipsOf(reading.wishes).map(({ keys, not }) => ({ key: keys[0], not, words: keys.flatMap((key) => words?.[key] ?? []) }))
+    setTinted({ q, from: reading, marks: [...marks, ...(reading.name ? [{ key: 'name', not: false, words: reading.name.words }] : [])] })
+  }
 
   const [shown, setShown] = useState(() => (body ? kept.found.get(body) : undefined))
   const [failed, setFailed] = useState<{ body: string; slow: boolean } | null>(null)
@@ -132,12 +140,6 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
   const search = (next: string) => {
     go(() => (next ? { q: next } : {}))
     section.current?.closest('[data-scroller]')?.scrollTo({ top: 0 })
-  }
-  const dropped = (keys: readonly string[]) => {
-    go((latest) => ({ ...latest, page: undefined, drop: [latest.drop, ...keys].filter(Boolean).join(' ') }))
-    setLit(null)
-    // The chip that was pressed is gone, and the cursor must not go with it.
-    if (matchMedia('(hover: hover)').matches) field.current?.focus({ preventScroll: true })
   }
   const turn = (n: number) => {
     go((latest) => ({ ...latest, page: n > 1 ? n : undefined }))
@@ -183,28 +185,24 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
     onContext({ kind: 'search', page, people: answer?.people.map((p) => p.name) ?? [], total: answer?.total, ...(q && reading && filtered && { asked: { q, wishes: asked.wishes, ...(asked.name && { name: asked.name }) } }) })
   }, [q, reading, asked, filtered, page, body, shown, onContext])
 
-  const marks = useMemo(() => {
-    const chips = chipsOf(asked.wishes)
-    // A chip made of several filters lights the words of all of them.
-    const from = chips.map(({ keys, not }) => ({ key: keys[0], not, words: keys.flatMap((key) => words?.[key] ?? []) }))
-    return [...(asked.name ? [{ key: 'name', not: false, words: read.name!.words }] : []), ...from]
-  }, [asked, words, read])
   const askInChat = (
     <Button onClick={() => onAsk(q)} className={button.primary}>
       Ask in chat
       <Icon name="arrow" className="size-4" />
     </Button>
   )
-  const count = !stale && !problem && shown ? `${total.toLocaleString('en')} ${total === 1 ? 'person' : 'people'}` : undefined
+  const said = reading ? [...(asked.name ? [asked.name] : []), ...chipsOf(asked.wishes).map(({ label, not }) => (not ? 'not ' : '') + label)].join(', ') : ''
 
   return (
     <section ref={section} aria-label="People on record" className="@container mx-auto grid max-w-[720px] grid-cols-1 gap-3">
         {bar &&
           createPortal(
             <div role="search" aria-label="People">
-              <SearchBar q={q} onQuery={search} reading={!!q && !reading && !unread} marks={reading ? marks : []} lit={lit} field={field} />
+              <SearchBar q={q} onQuery={search} reading={!!q && !reading && !unread} read={tinted} said={said} />
               {q && !(nothing && reading) ? (
-                <Chips count={count} chips={chipsOf(asked.wishes)} name={asked.name} busy={!reading} onDrop={dropped} onLight={setLit} />
+                <Rail>
+                  <p className={`text-[15px]/5 font-semibold text-ice tabular-nums transition-opacity duration-150 ${stale ? 'opacity-40' : ''}`}>{shown && !problem && `${total.toLocaleString('en')} ${total === 1 ? 'person' : 'people'}`}</p>
+                </Rail>
               ) : (
                 <Starters onPick={search} />
               )}
@@ -240,7 +238,7 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
           {people?.length === 0 && (
             <div className={`grid justify-items-center gap-3 rounded-[26px] bg-sky/6 px-5 py-12 text-center inset-ring inset-ring-sky/12 transition-opacity duration-150 ${stale ? 'opacity-40' : 'animate-arrive'}`}>
               <h3 className="type-h3">No one on record matches</h3>
-              <p className="max-w-[36ch] text-mist">Remove a filter above, or change the search.</p>
+              <p className="max-w-[36ch] text-mist">{resolve(asked.wishes).types.length ? 'Try saying less, or change the search.' : 'No type can be all of that at once.'}</p>
             </div>
           )}
           <ul inert={stale} hidden={nothing && !!reading} className={`${nothing && reading ? 'hidden' : 'grid'} grid-cols-2 gap-2.5 transition-opacity duration-150 @[560px]:grid-cols-4 ${stale && people ? 'opacity-40' : ''}`}>

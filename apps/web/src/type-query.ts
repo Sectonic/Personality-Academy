@@ -129,29 +129,40 @@ export const SURE = 0.9
 const HAVE = new Map(TRAITS.filter((t) => t.fits).map((t) => [t.id, new Set(TYPES.filter(t.fits!))]))
 const within = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>) => [...a].every((x) => b.has(x))
 
+const apart = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>) => ![...a].some((x) => b.has(x))
+
 // The model judges every trait alone, so “NT” also brings Intuition, and “jumper” brings not Standard.
 // The surest is taken first. After it, a trait is left out when it is the same thing said more or less
-// exactly, when it changes nothing, or when no type could have it along with what is already there.
-export function combine(wishes: readonly Wish[]): Wish[] {
-  const kept: Wish[] = []
+// exactly, or when it changes nothing.
+// `doubts` are the ones among them to believe only if words of the query are theirs alone: any the model was
+// less sure of, one that no type could have along with the rest, and one wanted that only follows from
+// something ruled out more surely, as Te Demon does from “no savior Te”.
+export function combine(wishes: readonly Wish[]): { wishes: Wish[]; doubts: Wish[] } {
+  const follows = (w: Wish) => !w.not && wishes.some((x) => x.not && x.p > w.p && HAVE.has(x.id) && HAVE.has(w.id) && apart(HAVE.get(x.id)!, HAVE.get(w.id)!))
   // What it is sure of comes first, wanted before ruled out. Among wanted ones it is sure of, the narrower
   // says more, since that high its figures no longer tell two traits apart. Anything else goes by how sure
   // it is: “no feelers” rules out Fi leads too, but Feeling is what was said.
-  const rank = (w: Wish) => (w.p >= SURE ? 4 : 0) + (w.not ? w.p : 2 + Math.min(w.p, 0.96) - (HAVE.get(w.id)?.size ?? 0) / 5120)
+  const rank = (w: Wish) => (follows(w) ? -8 : 0) + (w.p >= SURE ? 4 : 0) + (w.not ? w.p : 2 + Math.min(w.p, 0.96) - (HAVE.get(w.id)?.size ?? 0) / 5120)
+  const kept: Wish[] = []
+  const clashes: Wish[] = []
+  const doubts: Wish[] = []
   for (const wish of [...wishes].sort((a, b) => rank(b) - rank(a))) {
     const mine = HAVE.get(wish.id)
+    let into = kept
     if (mine) {
-      const same = kept.some((k) => {
+      const before = resolve(kept).types.length
+      const after = resolve([...kept, wish]).types.length
+      if (!after) into = clashes
+      const same = into.some((k) => {
         const theirs = k.not === wish.not && HAVE.get(k.id)
         return theirs && (within(mine, theirs) || within(theirs, mine))
       })
-      const before = resolve(kept).types.length
-      const after = resolve([...kept, wish]).types.length
-      if (same || !after || after === before) continue
+      if (same || after === before) continue
     }
-    kept.push(wish)
+    into.push(wish)
+    if (into === clashes || wish.p < SURE || follows(wish)) doubts.push(wish)
   }
-  return kept.sort((a, b) => ORDER.get(a.id)! - ORDER.get(b.id)!)
+  return { wishes: [...kept, ...clashes].sort((a, b) => ORDER.get(a.id)! - ORDER.get(b.id)!), doubts }
 }
 const ORDER = new Map(TRAITS.map((t, i) => [t.id, i]))
 
@@ -184,13 +195,12 @@ const single = (wish: Wanted): Chip => ({ label: TRAIT.get(wish.id)!.label, not:
 
 export const QUERY_MAX = 200
 export const SIZE = 12
-// What Type Search is showing. It is the page's address (`/app/search?q=nt+blast+last&drop=NT&page=2`), so
-// a reload and a copied link return to it. `drop` lists the filters that were taken off again.
-export type Place = { q?: string; drop?: string; page?: number }
+// What Type Search is showing. It is the page's address (`/app/search?q=nt+blast+last&page=2`), so a reload
+// and a copied link return to it.
+export type Place = { q?: string; page?: number }
 export function readPlace(raw: Record<string, unknown>): Place {
   // The router reads `q=50` as a number.
   const q = typeof raw.q === 'string' || typeof raw.q === 'number' ? String(raw.q).trim().slice(0, QUERY_MAX).trim() : ''
-  const drop = typeof raw.drop === 'string' ? raw.drop.split(' ').filter((key) => key === 'name' || TRAIT.has(key.replace('!', ''))).join(' ') : ''
   const page = Number(raw.page)
-  return { ...(q && { q }), ...(q && drop && { drop }), ...(Number.isInteger(page) && page > 1 && page <= 5000 && { page }) }
+  return { ...(q && { q }), ...(Number.isInteger(page) && page > 1 && page <= 5000 && { page }) }
 }

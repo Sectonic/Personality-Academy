@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
-import { Input, InputClear, InputGroup } from '@ui-sdk/react/input'
 
+import { carry, dress, plain, runsOf } from './pills'
+import type { Mark } from './pills'
 import { QUERY_MAX } from './type-query'
-import type { Chip } from './type-query'
 import { Icon, button } from './ui'
 
 const TYPING_PAUSE = 280
@@ -13,52 +13,52 @@ const TYPING_PAUSE = 280
 // a modality, two words only this community uses, something ruled out, and a Myers-Briggs type.
 export const STARTERS = ['NT blast last', 'Double feminine', 'Jumpers', 'Glass lizards', 'NF, not play last', 'INTJ']
 
-const BAR = 'composer-surface flex h-12 min-w-0 items-center rounded-full pr-1 pl-4 text-haze'
-// Words stand a little further apart, so that two tints side by side do not touch.
-const TEXT = 'text-[17px]/7 [word-spacing:3px]'
-const HINT = 'Describe a type or name someone'
+const HINT = 'Type, trait or name'
+const BAR = 'composer-surface flex min-h-12 min-w-0 items-start rounded-[25px] py-1 pr-1 pl-4'
+// The field and the copy of its text behind it. Both set exactly the same lines.
+const LINES = 'search-lines m-0 w-full border-0 p-0 text-[17px]/[38px] break-words whitespace-pre-wrap'
+// A pill reaches this far past its words, and stands this high in a line of 38.
+const REACH = 9
+const TALL = 30
 
 // The bar before the page has come to life, in the same place and size.
 export const BarGhost = ({ q }: { q?: string }) => (
   <div aria-hidden="true">
-    <span className={BAR}>
-      <Icon name="search" />
-      <span className={`truncate px-3 ${TEXT} ${q ? 'text-ice' : ''}`}>{q ?? HINT}</span>
-    </span>
-    <span className="mt-2 block h-11" />
+    <div className={BAR}>
+      <span className="grid h-[38px] place-items-center text-haze"><Icon name="search" /></span>
+      <span className={`mr-14 ml-4 min-w-0 flex-1 text-left ${LINES} ${q ? 'text-ice' : 'truncate text-haze'}`}>{q ?? HINT}</span>
+    </div>
+    <span className="block h-12" />
   </div>
 )
 
-// A filter and the words it came from, as places in the query.
-export type Mark = { key: string; not: boolean; words: readonly number[] }
+type Pill = { key: string; not: boolean; left: number; top: number; width: number }
 
-// The query once more behind the field, letter for letter, with a tint under the words that became filters.
-// The field's own text is on top, so the tint is all that is seen of this.
-function Traced({ text, marks, lit }: { text: string; marks: readonly Mark[]; lit: string | null }) {
-  const words = text.split(/(\s+)/)
-  // Neighbouring words of one filter are one mark, with the space between them.
-  const runs: { text: string; mark?: Mark }[] = []
-  words.forEach((piece, i) => {
-    // Pieces alternate: a word, then the space after it.
-    const of = (n: number) => marks.find((mark) => mark.words.includes(n))
-    const mark = i % 2 ? (of((i - 1) / 2) === of((i + 1) / 2) ? of((i - 1) / 2) : undefined) : of(i / 2)
-    const last = runs.at(-1)
-    if (last && last.mark === mark) last.text += piece
-    else runs.push({ text: piece, mark })
-  })
-  return runs.map(({ text, mark }, i) =>
-    mark ? (
-      <span
-        key={i}
-        data-mark={mark.key}
-        className={`-mx-[2.5px] rounded-[7px] px-[2.5px] py-0.5 transition-[background-color,box-shadow,opacity] duration-150 motion-safe:animate-word ${mark.not ? 'inset-ring inset-ring-sky/45' : 'bg-sky/18'} ${lit === mark.key ? (mark.not ? 'bg-sky/18 inset-ring-sky' : 'bg-sky/38') : ''}`}
-      >
-        {text}
-      </span>
-    ) : (
-      <span key={i}>{text}</span>
-    ),
-  )
+// Where the words of a pill are, line by line. Asked word by word, since a browser gives the space a line ends
+// with a box of its own.
+function linesOf(span: HTMLElement) {
+  const text = span.firstChild!
+  const range = document.createRange()
+  const lines: { left: number; right: number; top: number; height: number }[] = []
+  for (const { index, 0: word } of (span.textContent ?? '').matchAll(/\S+/g)) {
+    range.setStart(text, index)
+    range.setEnd(text, index + word.length)
+    for (const { left, right, top, height } of range.getClientRects()) {
+      const line = lines.find((line) => Math.abs(line.top - top) < height / 2)
+      if (!line) lines.push({ left, right, top, height })
+      else [line.left, line.right] = [Math.min(line.left, left), Math.max(line.right, right)]
+    }
+  }
+  return lines
+}
+
+let pen: CanvasRenderingContext2D | null = null
+function widthOf(text: string, el: HTMLElement) {
+  pen ??= document.createElement('canvas').getContext('2d')
+  if (!pen) return Infinity
+  const { font } = getComputedStyle(el)
+  if (pen.font !== font) pen.font = font
+  return pen.measureText(text).width
 }
 
 type BarProps = {
@@ -66,62 +66,168 @@ type BarProps = {
   onQuery: (q: string) => void
   // Whether the query in the address is still being read.
   reading: boolean
-  marks: readonly Mark[]
-  lit: string | null
-  field: RefObject<HTMLInputElement | null>
+  // The last query whose filters are known, and the words each came from.
+  read: { q: string; marks: readonly Mark[] }
+  // The filters in words, for someone who cannot see the pills.
+  said: string
 }
-// One field for everything. It keeps what is being typed and passes it on at a pause. A query that arrives
-// from outside, as from a starter or Back, replaces it. The echo of what was just passed on does not.
-export function SearchBar({ q, onQuery, reading, marks, lit, field }: BarProps) {
-  const [draft, setDraft] = useState(q)
+// One field for everything, which grows downwards with what is typed. The words that became a filter sit
+// in a pill. It is a plain text field all through: the pills are drawn behind it, and the room round them is
+// made by wider spaces in the text itself, so the cursor, the selection and a phone's keyboard are the
+// browser's own. A query that arrives from outside, as from a starter or Back, replaces what is typed.
+export function SearchBar({ q, onQuery, reading, read, said }: BarProps) {
+  // Exactly what the field holds, wide spaces included.
+  const [value, setValue] = useState(q)
   const [sent, setSent] = useState(q)
   const [seen, setSeen] = useState(q)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const under = useRef<HTMLDivElement>(null)
-  useEffect(() => () => clearTimeout(timer.current), [])
   if (q !== seen) {
     setSeen(q)
     if (q !== sent) {
       setSent(q)
-      setDraft(q)
+      setValue(q)
     }
   }
-  const pass = (value: string) => {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const copy = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const composing = useRef(false)
+  const [, composed] = useState(0)
+  const [pills, setPills] = useState<readonly Pill[]>([])
+  // How tall the text is, and how wide a line of it can be.
+  const [size, setSize] = useState<{ height: number; width: number }>()
+  const note = useId()
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const marks = carry(read, value)
+  const shape = JSON.stringify(marks)
+  // The field is the browser's. It is written to only when it should hold something else, letter for
+  // letter as long, so the cursor goes back exactly where it was. Never while text is being composed.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- It settles at once: dressing a dressed text changes nothing.
+  useLayoutEffect(() => {
+    const el = field.current!
+    if (composing.current) return
+    const next = dress(value, marks, (text) => !!size && widthOf(text, el) <= size.width)
+    if (el.value !== next) {
+      const { selectionStart, selectionEnd, selectionDirection } = el
+      el.value = next
+      if (document.activeElement === el) el.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
+    }
+    // oxlint-disable-next-line react/set-state-in-effect -- The spaces depend on how much fits on a line.
+    if (next !== value) setValue(next)
+  })
+  // Where each pill goes is read off the copy, one piece for every line it is on.
+  useLayoutEffect(() => {
+    const el = copy.current!
+    const measure = () => {
+      const from = el.getBoundingClientRect()
+      const next = [...el.querySelectorAll<HTMLElement>('[data-mark]')].flatMap((span) =>
+        linesOf(span).map(({ left, right, top, height }) => ({ key: span.dataset.mark!, not: 'not' in span.dataset, left: left - from.left - REACH, top: top - from.top + (height - TALL) / 2, width: right - left + 2 * REACH })),
+      )
+      setPills((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+      setSize((now) => (now?.height === el.offsetHeight && now.width === el.clientWidth ? now : { height: el.offsetHeight, width: el.clientWidth }))
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    document.fonts?.addEventListener('loadingdone', measure)
+    return () => {
+      watch.disconnect()
+      document.fonts?.removeEventListener('loadingdone', measure)
+    }
+  }, [value, shape])
+
+  const pass = (text: string) => {
     clearTimeout(timer.current)
-    const next = value.trim()
+    const next = plain(text).trim().replace(/\s+/g, ' ')
     setSent(next)
     if (next !== q) onQuery(next)
   }
-  const follow = () => {
-    if (under.current && field.current) under.current.style.transform = `translateX(${-field.current.scrollLeft}px)`
+  const take = (text: string) => {
+    setValue(text)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => pass(text), TYPING_PAUSE)
   }
-  // The tint belongs to the words that were read. While they are being changed there is none.
-  const settled = draft.trim() === q && draft === draft.trimStart() && !/\s{2}/.test(draft)
+  // Copied text has the spaces that were typed, not the wide ones.
+  const lift = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const { selectionStart, selectionEnd, value } = event.currentTarget
+    if (selectionStart === selectionEnd) return
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', plain(value.slice(selectionStart, selectionEnd)))
+    if (event.type === 'cut') {
+      event.currentTarget.setRangeText('', selectionStart, selectionEnd, 'end')
+      take(event.currentTarget.value)
+    }
+  }
   return (
-    <InputGroup className={BAR}>
-      <Icon name="search" className={`size-5 transition-colors duration-150 ${reading ? 'animate-pulse text-sky' : ''}`} />
-      <div className={`relative h-full min-w-0 flex-1 ${TEXT}`}>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2 left-2 flex items-center overflow-hidden pl-1 text-transparent">
-          <div ref={under} className="whitespace-pre">
-            {settled && marks.length > 0 && <Traced text={draft} marks={marks} lit={lit} />}
-          </div>
+    <div
+      className={`${BAR} cursor-text`}
+      onMouseDown={(event) => {
+        // A press beside the words is a press on the field.
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        field.current?.focus()
+      }}
+    >
+      <span className="pointer-events-none grid h-[38px] shrink-0 place-items-center">
+        <Icon name="search" className={`size-5 transition-colors duration-150 ${reading ? 'animate-pulse text-sky' : 'text-haze'}`} />
+      </span>
+      {/* It grows as one movement. Only what is above and below is cut off meanwhile: a pill at either end of
+          a line reaches past the words. */}
+      <div style={size && { height: size.height }} className="relative mr-3 ml-4 min-w-0 flex-1 overflow-x-visible overflow-y-clip transition-[height] duration-240 ease-strong">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0">
+          {pills.map((pill, i) => (
+            <span
+              key={`${pill.key} ${i}`}
+              data-pill={pill.key}
+              style={{ left: pill.left, top: pill.top, width: pill.width, height: TALL }}
+              className={`absolute animate-word rounded-full inset-ring ${pill.not ? 'inset-ring-sky/50' : 'bg-sky/18 inset-ring-sky/35'}`}
+            />
+          ))}
         </div>
-        <Input
+        <div ref={copy} aria-hidden="true" className={`${LINES} pointer-events-none relative text-transparent`}>
+          {runsOf(value, marks).map(({ text, mark }, i) =>
+            mark ? (
+              <span key={i} data-mark={mark.key} data-not={mark.not ? '' : undefined}>
+                {text}
+              </span>
+            ) : (
+              <span key={i}>{text}</span>
+            ),
+          )}
+          {/* Holds the line the cursor is on when nothing is on it yet. */}
+          {'\u200b'}
+        </div>
+        <textarea
           ref={field}
-          value={draft}
-          onValueChange={(value) => {
-            setDraft(value)
-            clearTimeout(timer.current)
-            timer.current = setTimeout(() => pass(value), TYPING_PAUSE)
+          defaultValue={q}
+          rows={1}
+          onChange={(event) => {
+            const el = event.currentTarget
+            // A pasted line break is a space here.
+            if (/[\r\n]/.test(el.value)) {
+              const at = el.selectionStart
+              el.value = el.value.replace(/\r?\n|\r/g, ' ')
+              el.setSelectionRange(at, at)
+            }
+            take(el.value)
           }}
-          onScroll={follow}
+          onCompositionStart={() => void (composing.current = true)}
+          onCompositionEnd={(event) => {
+            composing.current = false
+            composed((n) => n + 1)
+            take(event.currentTarget.value)
+          }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-            pass(draft)
+            event.preventDefault()
+            pass(event.currentTarget.value)
             // A touch keyboard covers what was found.
             if (!matchMedia('(hover: hover)').matches) event.currentTarget.blur()
           }}
+          onCopy={lift}
+          onCut={lift}
           aria-label="Search people by type, trait or name"
+          aria-describedby={said ? note : undefined}
           placeholder={HINT}
           maxLength={QUERY_MAX}
           autoComplete="off"
@@ -129,20 +235,29 @@ export function SearchBar({ q, onQuery, reading, marks, lit, field }: BarProps) 
           autoCapitalize="off"
           spellCheck={false}
           enterKeyHint="search"
-          // A field does not take these from around it, and both layers must set the same line.
-          className={`relative h-full w-full min-w-0 bg-transparent px-3 text-ice placeholder:text-haze focus-visible:outline-none ${TEXT}`}
+          style={{ height: size?.height }}
+          className={`${LINES} absolute inset-0 block h-full resize-none appearance-none overflow-hidden bg-transparent text-ice caret-ice placeholder:truncate placeholder:text-haze focus-visible:outline-none`}
         />
       </div>
-      <InputClear aria-label="Clear search" className="grid size-11 shrink-0 place-items-center rounded-full text-mist transition-colors duration-150 hover:bg-sky/12 hover:text-ice">
+      {said && <span id={note} className="sr-only">Read as {said}</span>}
+      <Button
+        aria-label="Clear search"
+        onClick={() => {
+          setValue('')
+          pass('')
+          field.current?.focus({ preventScroll: true })
+        }}
+        className={`-my-[3px] grid size-11 shrink-0 place-items-center rounded-full text-mist transition-colors duration-150 hover:bg-sky/12 hover:text-ice ${value ? '' : 'invisible'}`}
+      >
         <Icon name="close" className="size-4" />
-      </InputClear>
-    </InputGroup>
+      </Button>
+    </div>
   )
 }
 
-// One line under the bar that never changes height. It scrolls sideways when it has more than fits.
-export const Rail = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div role="group" aria-label={label} className="-mx-5 mt-2 flex h-11 items-center gap-2 overflow-x-auto overscroll-x-contain px-5 [scrollbar-width:none] md:-mx-1 md:px-1">
+// One line under the bar that never changes height: searches to try, or how many people there are.
+export const Rail = ({ children, label }: { children: ReactNode; label?: string }) => (
+  <div role={label && 'group'} aria-label={label} className="-mx-5 flex h-12 items-center gap-2 overflow-x-auto overscroll-x-contain px-5 pt-2 [scrollbar-width:none] md:-mx-1 md:px-1">
     {children}
   </div>
 )
@@ -156,42 +271,3 @@ export const Starters = ({ onPick }: { onPick: (q: string) => void }) => (
     ))}
   </Rail>
 )
-
-type ChipsProps = {
-  // How many people match, once known.
-  count?: string
-  chips: readonly Chip[]
-  name?: string
-  busy: boolean
-  onDrop: (keys: readonly string[]) => void
-  onLight: (key: string | null) => void
-}
-// What the query was read as. Each filter comes off on its own, without the query being typed again.
-export function Chips({ count, chips, name, busy, onDrop, onLight }: ChipsProps) {
-  const all: (Chip & { person?: boolean })[] = [...(name ? [{ label: name, not: false, keys: ['name'], person: true }] : []), ...chips]
-  return (
-    <Rail label="Filters read from your search">
-      {count && <span className="shrink-0 pr-1 text-sm/5 font-semibold text-ice tabular-nums">{count}</span>}
-      {all.map(({ label, code, not, keys, person }) => (
-        <Button
-          key={keys.join(' ')}
-          disabled={busy}
-          aria-label={`Remove ${not ? 'not ' : ''}${label}`}
-          onClick={() => onDrop(keys)}
-          onMouseEnter={() => onLight(keys[0])}
-          onMouseLeave={() => onLight(null)}
-          onFocus={() => onLight(keys[0])}
-          onBlur={() => onLight(null)}
-          className={`relative inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[13px]/5 font-semibold whitespace-nowrap text-ice inset-ring transition-[background-color,box-shadow,opacity] duration-150 after:absolute after:inset-x-0 after:-inset-y-1 motion-safe:animate-word ${not ? 'inset-ring-sky/45 hover:bg-sky/12' : 'bg-sky/18 inset-ring-sky/40 hover:bg-sky/28'} ${busy ? 'opacity-40' : ''}`}
-        >
-          {person && <Icon name="person" className="size-3.5 text-mist" />}
-          <span className={code ? 'font-mono font-medium tracking-[-0.02em]' : 'max-w-[24ch] truncate'}>
-            {not && <span className="font-medium text-mist">not </span>}
-            {label}
-          </span>
-          <Icon name="close" className="size-3.5 text-mist" />
-        </Button>
-      ))}
-    </Rail>
-  )
-}

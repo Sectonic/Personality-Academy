@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
-import { renderToStaticMarkup } from 'react-dom/server'
 
 import { TYPES } from './coins'
 import { entryContext } from './entry'
 import { codeOf } from './ops'
-import { Chips, SearchBar } from './SearchBar'
+import { carry, dress, plain, runsOf } from './pills'
+import type { Mark } from './pills'
 import { lettersOff, nearestName } from './server/names'
 import { pagination } from './server/people'
 import { readQuery } from './server/read-query'
@@ -18,7 +18,9 @@ const wishes = (...said: string[]): Wish[] =>
     const [key, p = '0.99'] = one.split(' ')
     return { id: key.replace('!', ''), not: key[0] === '!', p: Number(p) }
   })
-const kept = (...said: string[]) => combine(wishes(...said)).map((w) => (w.not ? '!' : '') + w.id).sort()
+const keys = (list: Wish[]) => list.map((w) => (w.not ? '!' : '') + w.id).sort()
+const kept = (...said: string[]) => keys(combine(wishes(...said)).wishes)
+const doubted = (...said: string[]) => keys(combine(wishes(...said)).doubts)
 const codes = (...said: string[]) => resolve(wishes(...said)).types.map(codeOf)
 const labels = (...said: string[]) => chipsOf(wishes(...said)).map((c) => (c.not ? 'not ' : '') + c.label)
 
@@ -49,13 +51,30 @@ test('what is said once becomes one filter, however many traits the model saw in
   expect(kept('NT', 'N', 'T', 'last_B', 'demon_B', 'energy 0.8')).toEqual(['NT', 'last_B'])
   expect(kept('NT', '!last_B', '!demon_B 0.7')).toEqual(['!last_B', 'NT'])
   expect(kept('jumper', '!standard')).toEqual(['jumper'])
-  // FM has masculine De. The less sure of two that cannot be together goes.
-  expect(kept('FM', 'f_de 0.95')).toEqual(['FM'])
   // “not feelers” is not taken for a wish for thinkers.
   expect(kept('T 0.79', '!F 0.97', '!savior_Fi 0.78')).toEqual(['!F'])
   // “no feelers” rules out Fi leads too, but Feeling is what was said.
   expect(kept('!F 0.97', '!lead_Fi 0.93', '!second_Fe 0.95')).toEqual(['!F'])
   expect(kept()).toEqual([])
+})
+
+test('two that cannot be together are both kept, one of them to be believed only for words of its own', () => {
+  // “sleep first and sleep last” means both, and “FM” does not mean feminine De. The words tell them apart.
+  expect(kept('last_S', 'first_S 0.89', 'demon_S')).toEqual(['first_S', 'last_S'])
+  expect(doubted('last_S', 'first_S 0.89')).toEqual(['first_S'])
+  expect(doubted('FM', 'f_de 0.96')).toEqual(['f_de'])
+  expect(codes('first_S', 'last_S')).toEqual([])
+})
+
+test('ruling out a Savior is not asking for its Demon', () => {
+  // As the model answers “no savior Te”. A Te Demon only follows from it.
+  expect(kept('!savior_Te 0.999', 'demon_Te 0.94', '!lead_Te 0.93')).toContain('!savior_Te')
+  expect(doubted('!savior_Te 0.999', 'demon_Te 0.94', '!lead_Te 0.93')).toEqual(['demon_Te'])
+  // Three of the four functions a Savior Decider can be are left: Fi, Fe and Ti.
+  expect(codes('!savior_Te')).toHaveLength(384)
+  expect(codes('demon_Te')).toHaveLength(128)
+  // Both said outright: neither follows from the other's words, and the narrower one is the answer.
+  expect(kept('INTJ 0.98', '!INFJ 0.99')).toEqual(['!INFJ', 'INTJ'])
 })
 
 test('filters hold together, and two for the same place are alternatives', () => {
@@ -71,7 +90,7 @@ test('filters hold together, and two for the same place are alternatives', () =>
   expect(resolve(wishes('NT')).social).toEqual([])
 })
 
-test('parts of a code share a chip, and removing it lifts them all', () => {
+test('parts of a code are one filter to look at', () => {
   expect(labels('NT', '!last_B')).toEqual(['NT', 'not Blast last'])
   expect(labels('lead_Ni', 'second_Te')).toEqual(['Ni/Te'])
   expect(labels('FF', 'lead_Ni', 'second_Te', 'second_P', 'last_S', 'social_2')).toEqual(['FF Ni/Te BP/C(S)', 'Social Type 2'])
@@ -80,10 +99,10 @@ test('parts of a code share a chip, and removing it lifts them all', () => {
   expect(labels()).toEqual([])
 })
 
-test('an address keeps the query and what was taken off, and nothing that is not real', () => {
-  expect(readPlace({ q: ' nt blast last ', drop: 'NT !last_B name nonsense', page: 2 })).toEqual({ q: 'nt blast last', drop: 'NT !last_B name', page: 2 })
+test('an address keeps the query and the page, and nothing that is not real', () => {
+  expect(readPlace({ q: ' nt blast last ', drop: 'NT', page: 2 })).toEqual({ q: 'nt blast last', page: 2 })
   expect(readPlace({ q: 4 })).toEqual({ q: '4' })
-  expect(readPlace({ drop: 'NT', page: -1, lead: 'Observer' })).toEqual({})
+  expect(readPlace({ page: -1, lead: 'Observer' })).toEqual({})
   expect(readPlace({ q: 'a'.repeat(900) }).q).toHaveLength(200)
 })
 
@@ -114,18 +133,42 @@ test('without a key a query is still looked up as a name', async () => {
   }
 })
 
-test('the words behind a filter are tinted together, and only while they are the words that were read', () => {
-  const draw = (q: string, marks: Parameters<typeof SearchBar>[0]['marks']) => renderToStaticMarkup(<SearchBar q={q} onQuery={() => {}} reading={false} marks={marks} lit={null} field={{ current: null }} />)
-  const html = draw('nt not blast last', [{ key: 'NT', not: false, words: [0] }, { key: '!last_B', not: true, words: [1, 2, 3] }])
-  expect(html).toMatch(/data-mark="NT"[^>]*>nt</)
-  expect(html).toMatch(/data-mark="!last_B"[^>]*>not blast last</)
-  expect(draw('nt  blast', [{ key: 'NT', not: false, words: [0] }])).not.toContain('data-mark')
+const upTo = (letters: number) => (text: string) => text.length <= letters
+const MARKS: Mark[] = [{ key: 'NT', not: false, words: [0] }, { key: '!last_B', not: true, words: [1, 2, 3] }]
+const pillsIn = (text: string, marks: readonly Mark[]) => runsOf(text, marks).flatMap(({ text, mark }) => (mark ? [`${mark.key}: ${plain(text)}`] : []))
+
+test('neighbouring words of one filter are one pill', () => {
+  expect(pillsIn('nt not blast last', MARKS)).toEqual(['NT: nt', '!last_B: not blast last'])
+  expect(pillsIn('why are jumpers hard to type?', [{ key: 'jumper', not: false, words: [2] }])).toEqual(['jumper: jumpers'])
+  expect(pillsIn('blast is last', [{ key: 'last_B', not: false, words: [0, 2] }])).toEqual(['last_B: blast', 'last_B: last'])
+  expect(pillsIn('', MARKS)).toEqual([])
 })
 
-test('each filter can be taken off, and what is ruled out says so', () => {
-  const html = renderToStaticMarkup(<Chips count="4 people" chips={chipsOf(wishes('NT', '!last_B'))} name="will" busy={false} onDrop={() => {}} onLight={() => {}} />)
-  for (const name of ['Remove will', 'Remove NT', 'Remove not Blast last']) expect(html).toContain(`aria-label="${name}"`)
-  expect(html).toContain('4 people')
+test('the room round a pill never moves a letter, and typed text comes back as it was', () => {
+  const jumpers: Mark[] = [{ key: 'jumper', not: false, words: [2] }]
+  for (const [text, marks] of [['nt not blast last', MARKS], ['nt not blast last ', MARKS], [' nt  not blast last', MARKS], ['why are jumpers hard to type?', jumpers], ['why are jumpers ', jumpers], ['', MARKS]] as const) {
+    const dressed = dress(text, marks, upTo(24))
+    expect(dressed).toHaveLength(text.length)
+    expect(plain(dressed)).toBe(text)
+    // Doing it again changes nothing, or the field would be written to for ever.
+    expect(dress(dressed, marks, upTo(24))).toBe(dressed)
+  }
+  expect(dress('nt not blast last', MARKS, upTo(24))).toBe('nt\u2003not\u00a0blast\u00a0last')
+  // A pill too long for one line may break.
+  expect(dress('nt not blast last', MARKS, upTo(8))).toBe('nt\u2003not blast last')
+  expect(dress('why are jumpers hard', jumpers, upTo(24))).toBe('why are\u2002jumpers\u2002hard')
+  expect(dress('nt blast', [], upTo(24))).toBe('nt blast')
+})
+
+test('editing keeps the pills of the words left alone, and takes away the one that was changed', () => {
+  const read = { q: 'nt not blast last', marks: MARKS }
+  const after = (text: string) => pillsIn(text, carry(read, text))
+  expect(after('nt not blast last j')).toEqual(['NT: nt', '!last_B: not blast last'])
+  expect(after('all nt not blast last')).toEqual(['NT: nt', '!last_B: not blast last'])
+  expect(after('nt blast last')).toEqual(['NT: nt'])
+  expect(after('nf not blast last')).toEqual(['!last_B: not blast last'])
+  expect(after('nt and not blast last')).toEqual(['NT: nt', '!last_B: not blast last'])
+  expect(after('')).toEqual([])
 })
 
 test('a question taken to a chat brings the filters in words, with a search that repeats them', () => {
