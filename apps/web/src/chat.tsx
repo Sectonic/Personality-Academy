@@ -25,7 +25,7 @@ import { FileChips } from './FileChips'
 import { holdOffer, replyBlocks, withOffers } from './inline'
 import type { Offer } from './inline'
 import { Markdown } from './markdown'
-import { TypeDialog, TypeOffer, TypePill } from './MyType'
+import { ChatType, TypeDialog, TypeOffer, TypePill } from './MyType'
 import { pillState, savedType, useSavedType } from './saved-type'
 import { ResultsCard, Types } from './agent'
 import type { Usage } from './contracts'
@@ -594,7 +594,6 @@ export function Chat() {
   const email = state.usage?.email
   const offers = offersFor(state.usage)
   const pill = pillState(state.usage, useSavedType())
-  const pillRow = !!pill
   const { activeId } = state
   useEffect(() => {
     if (!email) return
@@ -770,10 +769,6 @@ export function Chat() {
       el.scrollTo({ top: to, behavior: 'smooth' })
     } else el.scrollTop = to
   }, [thread, lessonId])
-  // The “My type” pill takes a row from the thread. One that was at its end stays there.
-  useLayoutEffect(() => {
-    if (wasAtEnd.current) scroller.current!.scrollTop = scroller.current!.scrollHeight
-  }, [pillRow])
   // Home and the tools open at their top, wherever the place before them had been scrolled to.
   useLayoutEffect(() => {
     if (stage !== 'thread') scroller.current!.scrollTop = 0
@@ -850,7 +845,7 @@ export function Chat() {
   }, [])
 
   const input = thread && (
-    <Composer variant="inline" label="Message" placeholder="Ask a follow-up" busy={thread.busy} onStop={() => chat.stop()} onSend={send} />
+    <Composer variant="inline" label="Message" placeholder="Ask a follow-up" busy={thread.busy} onStop={() => chat.stop()} onSend={send} tools={<ChatType state={pill} onSettings={addType} />} />
   )
   const sidebar = <Sidebar state={state} onOpen={openThread} onGo={go} onPick={pick} />
 
@@ -1023,7 +1018,6 @@ export function Chat() {
           // The composer's place is held, so the conversation does not move when it arrives.
           <div aria-hidden="true" className="px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
-              {pillRow && <span className="block h-[42px]" />}
               <i className={`block h-14 ${BONE} !rounded-[28px]`} />
               <span className="mt-2 block h-5" />
             </div>
@@ -1032,8 +1026,6 @@ export function Chat() {
         {thread && (
           <div ref={foot} className="animate-rise px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-10">
             <div className="mx-auto max-w-[720px]">
-              {/* Its height is held until it is known what to show, so the composer does not move. */}
-              {pillRow && <div className="flex h-[42px] items-start"><TypePill state={pill} onSettings={addType} /></div>}
               {lessonId ? (
                 <LessonHeader key={lessonId} id={lessonId} progress={progress} onLesson={setPreview}>
                   {input}

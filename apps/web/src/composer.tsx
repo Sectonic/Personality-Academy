@@ -18,7 +18,7 @@ type Props = {
   onSend: (text: string, files: readonly LoadedAttachment[]) => boolean
   busy?: boolean
   onStop?: () => void
-  // Sits at the foot of the big composer, across from its button.
+  // Sits beside Attach.
   tools?: ReactNode
 }
 
@@ -148,7 +148,7 @@ export function Composer({ variant, label, placeholder, onSend, busy = false, on
           )}
         </FileChips>
       )}
-      {!hero && attachButton}
+      {!hero && <div className="flex">{attachButton}{tools}</div>}
       <span className="relative grid min-w-0">
       {/* The hint the eye sees. The field keeps the same words as its own placeholder, unseen, so they are still read out. */}
       {!text && (

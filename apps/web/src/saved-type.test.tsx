@@ -2,12 +2,13 @@ import { expect, test } from 'bun:test'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MessageView } from './chat'
+import { Composer } from './composer'
 import { parseType } from './codec'
 import { matchesOf } from './coins'
 import type { DiscordStanding, SavedType, TypeStatus } from './contracts'
 import { accountMarker, discordMarker, typeMarker } from './inline'
 import { fullCode } from './ops'
-import { TypeInvite, TypePill } from './MyType'
+import { ChatType, TypeInvite, TypePill, chatTypeNote } from './MyType'
 import { createSavedType, pillState, readDraft, savedType } from './saved-type'
 import { respond } from './server/agent'
 import { savedTypeEdit } from './server/saved-type'
@@ -180,6 +181,37 @@ test('with a saved type the pill is the switch and its “?”, with no invitati
     expect(out).toContain('aria-label="What My type does"')
     expect(out).not.toMatch(/Sign in to add yours|Add yours in Settings|\/account/)
   }
+})
+
+const inChat = (state: Parameters<typeof ChatType>[0]['state']) => renderToStaticMarkup(<ChatType state={state} onSettings={() => {}} />)
+
+test('an open chat has one button for the type, which says whether this chat uses it, and none with no type', () => {
+  for (const state of ['on', 'off'] as const) {
+    const out = inChat(state)
+    expect(out.match(/<button/g)).toHaveLength(1)
+    expect(out).toMatch(new RegExp(`<button (?=[^>]*aria-label="My type, ${state} in this chat")(?=[^>]*aria-haspopup="dialog")(?=[^>]*aria-expanded="false")`))
+  }
+  for (const state of ['guest', 'unsaved', 'waiting', null] as const) expect(inChat(state)).toBe('')
+})
+
+test('the chat composer holds that button in its own row, between Attach and the field', () => {
+  const out = renderToStaticMarkup(<Composer variant="inline" label="Message" placeholder="Ask a follow-up" onSend={() => true} tools={<ChatType state="on" onSettings={() => {}} />} />)
+  const at = ['Attach images or text files', 'My type, on in this chat', '<textarea', 'Send message'].map((part) => out.indexOf(part))
+  expect(at).not.toContain(-1)
+  expect(at).toEqual([...at].sort((a, b) => a - b))
+})
+
+test('a chat says which type it knows, and never that the switch waits for the next chat', () => {
+  expect(chatTypeNote(true, false).title).toBe('This chat uses your saved type')
+  expect(chatTypeNote(false, false).title).toBe('This chat isn’t using your type')
+  for (const on of [true, false]) {
+    // The switch counts in every chat, this one too.
+    expect(chatTypeNote(on, false).note).toMatch(/^New replies in every chat/)
+    // Only a changed or removed type waits.
+    expect(chatTypeNote(on, true).note).toBe('Your change starts with your next chat.')
+  }
+  expect(chatTypeNote(true, true).title).toBe('This chat keeps your earlier type')
+  expect(chatTypeNote(false, true).title).toBe('This chat isn’t using your type')
 })
 
 // The first element under `node` that answers a press.

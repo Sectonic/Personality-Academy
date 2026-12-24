@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
-import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
+import { Popover, PopoverClose, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 
@@ -20,8 +20,8 @@ const HINT = {
   unsaved: 'Lets the chat know your type. Add yours in Settings.',
 }
 
-// Always by the composer, so people find out that chat can know their type. With nothing saved yet it
-// is a quiet way to where a type is added.
+// Always in the big composer, so people find out that chat can know their type. With nothing saved yet
+// it is a quiet way to where a type is added.
 export function TypePill({ state, onSettings }: { state: PillState | null; onSettings: () => void }) {
   if (!state || state === 'waiting') return null
   return state === 'on' || state === 'off' ? <TypeSwitch on={state === 'on'} /> : <TypeInvite state={state} onSettings={onSettings} />
@@ -49,23 +49,44 @@ export function TypeInvite({ state, onSettings }: { state: keyof typeof HINT; on
   )
 }
 
-// Whether chat knows the saved type, one press from the composer, and what that means. It is one
-// choice for the whole account.
+const TIP = 'z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
+
+const REACH = {
+  on: 'New replies in every chat can use it, except in typing practice.',
+  off: 'New replies in every chat ignore it until you turn this on.',
+}
+
+// One choice for the whole account, wherever it is pressed. Its hit area fills the label around it.
+function UseSwitch({ on, className = 'after:inset-0' }: { on: boolean; className?: string }) {
+  return (
+    <Switch
+      checked={on}
+      onCheckedChange={(use) => void savedType.edit({ action: 'use', use })}
+      aria-label="Use my type in chat"
+      className={`inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-abyss/50 inset-ring inset-ring-sky/35 transition-[background-color,box-shadow] duration-150 after:absolute data-checked:bg-sky data-checked:inset-ring-transparent ${className}`}
+    >
+      <SwitchThumb className="block size-3 translate-x-[3px] rounded-full bg-mist transition-[translate,background-color] duration-150 ease-strong data-checked:translate-x-[15px] data-checked:bg-abyss motion-reduce:transition-none" />
+    </Switch>
+  )
+}
+
+function UseRow({ on }: { on: boolean }) {
+  return (
+    <label className="relative flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm/5 font-semibold text-ice select-none">
+      Use my type in chat
+      <UseSwitch on={on} />
+    </label>
+  )
+}
+
+// The switch at the foot of the big composer, and what it means.
 function TypeSwitch({ on }: { on: boolean }) {
   const [pill, setPill] = useState<HTMLDivElement | null>(null)
-  const earlier = keepsEarlier(useSavedType())
   return (
     <div ref={setPill} className={`inline-flex h-[34px] items-center rounded-full text-[13px]/5 font-semibold inset-ring transition-[background-color,color,box-shadow] duration-150 ${on ? 'bg-sky/15 text-ice inset-ring-sky/40' : 'text-haze inset-ring-sky/14 hover:text-mist'}`}>
       {/* The switch's own hit area covers its words too, 44 tall. */}
       <label className="relative flex h-full cursor-pointer items-center gap-2 pl-2 whitespace-nowrap select-none">
-        <Switch
-          checked={on}
-          onCheckedChange={(use) => void savedType.edit({ action: 'use', use })}
-          aria-label="Use my type in chat"
-          className="inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-abyss/50 inset-ring inset-ring-sky/35 transition-[background-color,box-shadow] duration-150 after:absolute after:inset-x-0 after:-inset-y-[5px] data-checked:bg-sky data-checked:inset-ring-transparent"
-        >
-          <SwitchThumb className="block size-3 translate-x-[3px] rounded-full bg-mist transition-[translate,background-color] duration-150 ease-strong data-checked:translate-x-[15px] data-checked:bg-abyss motion-reduce:transition-none" />
-        </Switch>
+        <UseSwitch on={on} className="after:inset-x-0 after:-inset-y-[5px]" />
         My type
       </label>
       <Popover openOnHover delay={150} closeDelay={150}>
@@ -73,18 +94,54 @@ function TypeSwitch({ on }: { on: boolean }) {
           <Icon name="help" className="size-4" />
         </PopoverTrigger>
         {/* Level with the pill's left edge. Its shadow falls upwards, so the switch below keeps its colour. */}
-        <PopoverContent anchor={pill} side="top" align="start" sideOffset={10} className="z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-          <PopoverTitle className="text-sm/5 font-semibold text-ice">{earlier ? (on ? 'This chat keeps your earlier type' : 'This chat isn’t using your type') : on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
-          <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">
-            {earlier
-              ? 'Your change starts with your next chat.'
-              : on
-                ? 'New replies in every chat can use it, except in typing practice.'
-                : 'New replies in every chat ignore it until you turn this on.'}
-          </PopoverDescription>
+        <PopoverContent anchor={pill} side="top" align="start" sideOffset={10} className={TIP}>
+          <PopoverTitle className="text-sm/5 font-semibold text-ice">{on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
+          <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">{on ? REACH.on : REACH.off}</PopoverDescription>
         </PopoverContent>
       </Popover>
     </div>
+  )
+}
+
+// What an open chat knows. It keeps the type it started with, but the switch reaches it at once.
+export function chatTypeNote(on: boolean, earlier: boolean): { title: string; note: string } {
+  const title = !on ? 'This chat isn’t using your type' : earlier ? 'This chat keeps your earlier type' : 'This chat uses your saved type'
+  return { title, note: earlier ? 'Your change starts with your next chat.' : on ? REACH.on : REACH.off }
+}
+
+// The same choice inside an open chat, as one icon beside Attach, so it takes no height from the thread.
+// Only for someone whose type this chat can know. Lit and filled while it does.
+export function ChatType({ state, onSettings }: { state: PillState | null; onSettings: () => void }) {
+  const types = useSavedType()
+  // When the answer comes after the composer, the icon opens its own room and the field slides over.
+  const [late] = useState(state === 'waiting')
+  if (state !== 'on' && state !== 'off') return null
+  const on = state === 'on'
+  const { title, note } = chatTypeNote(on, keepsEarlier(types))
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={on ? 'My type, on in this chat' : 'My type, off in this chat'}
+        title="My type"
+        className={`group grid size-11 shrink-0 place-items-center rounded-full transition-[width,opacity,color] duration-150 ease-strong motion-reduce:transition-none ${late ? 'starting:w-0 starting:opacity-0' : ''} ${on ? 'text-sky' : 'text-haze hover:text-mist data-open:text-mist'}`}
+      >
+        <span className={`grid size-8 place-items-center rounded-full inset-ring transition-[background-color,box-shadow] duration-150 ${on ? 'bg-sky/15 inset-ring-sky/40 group-hover:bg-sky/25' : 'inset-ring-transparent group-hover:bg-sky/12 group-data-open:bg-sky/12'}`}>
+          <Icon name="person" className={`size-[18px] ${on ? '*:fill-current' : ''}`} />
+        </span>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" sideOffset={14} className={`${TIP} !pb-1.5`}>
+        <PopoverTitle className="text-sm/5 font-semibold text-ice">{title}</PopoverTitle>
+        <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">{note}</PopoverDescription>
+        <div className="mt-2 border-t border-sky/14 pt-1">
+          <UseRow on={on} />
+          {types.failed && failure}
+          <PopoverClose onClick={onSettings} aria-haspopup="dialog" className="-mx-2 flex min-h-11 w-[calc(100%+16px)] items-center gap-2 rounded-xl px-2 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:bg-sky/10 hover:text-ice">
+            <Icon name="settings" className="size-[18px]" />
+            {types.saved ? 'Change or remove type' : 'Add your type'}
+          </PopoverClose>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -118,6 +175,7 @@ export function TypeSettings({ onChoose }: { onChoose: () => void }) {
           Add your type
         </button>
       )}
+      {saved && <UseRow on={saved.use} />}
       {keepsEarlier(types) && <p role="status" className="text-sm/5 text-mist">The open chat keeps your earlier type. This starts with your next chat.</p>}
       {failed && failure}
     </section>

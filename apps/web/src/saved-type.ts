@@ -79,7 +79,7 @@ export function createSavedType() {
   }
 }
 
-// What the “My type” pill by the composer is for. Waiting until it is known who is here and what they
+// What “My type” by the composer is for. Waiting until it is known who is here and what they
 // saved. Null where this site has no accounts, so there is nowhere to save a type.
 export type PillState = 'waiting' | 'guest' | 'unsaved' | 'on' | 'off'
 export function pillState(usage: Pick<Usage, 'accounts' | 'email'> | null, { saved, kept, status }: SavedTypeState): PillState | null {
