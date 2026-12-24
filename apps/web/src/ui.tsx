@@ -10,6 +10,8 @@ export const button = {
   ghost: `${btn} bg-sky/8 px-5 text-ice inset-ring inset-ring-sky/30 hover:bg-sky/15`,
   danger: `${btn} bg-coral px-5 text-[#2a0600]`,
   bare: `${btn} w-11 text-mist hover:bg-sky/15 hover:text-ice`,
+  // The bare icons in the composer: Attach and My type.
+  tool: 'grid size-11 shrink-0 place-items-center rounded-full text-mist transition-colors duration-150 hover:bg-sky/12 hover:text-ice',
   link: 'inline-flex min-h-11 items-center gap-1.5 text-[15px]/5 font-semibold text-sky transition-colors duration-150 hover:text-ice [&_svg]:transition-transform [&_svg]:duration-240 [&_svg]:ease-strong hover:[&_svg]:translate-x-1',
   pill: 'relative min-h-[38px] rounded-full bg-sky/8 px-4 text-sm/5 font-medium whitespace-nowrap text-mist inset-ring inset-ring-sky/14 transition-[background-color,color,scale,box-shadow] duration-150 ease-strong after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-sky/15 hover:text-ice hover:inset-ring-sky/30 active:scale-96',
 } as const

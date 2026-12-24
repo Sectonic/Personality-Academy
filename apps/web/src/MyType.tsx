@@ -110,7 +110,7 @@ export function chatTypeNote(on: boolean, earlier: boolean): { title: string; no
 }
 
 // The same choice inside an open chat, as one icon beside Attach, so it takes no height from the thread.
-// Only for someone whose type this chat can know. Lit and filled while it does.
+// Only for someone whose type this chat can know. The same bare icon as Attach, lit and filled while it does.
 export function ChatType({ state, onSettings }: { state: PillState | null; onSettings: () => void }) {
   const types = useSavedType()
   // When the answer comes after the composer, the icon opens its own room and the field slides over.
@@ -123,11 +123,9 @@ export function ChatType({ state, onSettings }: { state: PillState | null; onSet
       <PopoverTrigger
         aria-label={on ? 'My type, on in this chat' : 'My type, off in this chat'}
         title="My type"
-        className={`group grid size-11 shrink-0 place-items-center rounded-full transition-[width,opacity,color] duration-150 ease-strong motion-reduce:transition-none ${late ? 'starting:w-0 starting:opacity-0' : ''} ${on ? 'text-sky' : 'text-haze hover:text-mist data-open:text-mist'}`}
+        className={`${button.tool} ${on ? '!text-azure' : ''} ${late ? '!transition-[width,opacity,color,background-color] motion-reduce:!transition-none starting:w-0 starting:opacity-0' : ''}`}
       >
-        <span className={`grid size-8 place-items-center rounded-full inset-ring transition-[background-color,box-shadow] duration-150 ${on ? 'bg-sky/15 inset-ring-sky/40 group-hover:bg-sky/25' : 'inset-ring-transparent group-hover:bg-sky/12 group-data-open:bg-sky/12'}`}>
-          <Icon name="person" className={`size-[18px] ${on ? '*:fill-current' : ''}`} />
-        </span>
+        <Icon name="person" className={`size-5 ${on ? '*:fill-current' : ''}`} />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={14} className={`${TIP} !pb-1.5`}>
         <PopoverTitle className="text-sm/5 font-semibold text-ice">{title}</PopoverTitle>
