@@ -12,7 +12,7 @@ const TYPING_PAUSE = 280
 // What to try when nothing is typed. Four that are as unlike as can be, in what they ask and how they are
 // written: two Saviors as in a code, the last Animal as in a code, plain words with something ruled out, and a
 // person. They fit a phone 390 wide on one line.
-export const STARTERS = ['Ni/Te', '(S)', 'jumpers, not NF', 'Keanu']
+export const STARTERS = ['Ni/Te', '(S)', 'jumpers, not NF', 'Oprah']
 
 const HINT = 'Type, trait or name'
 const BAR = 'composer-surface flex min-h-12 min-w-0 items-start rounded-[25px] py-1 pr-1 pl-4'
