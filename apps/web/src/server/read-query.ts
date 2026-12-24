@@ -39,6 +39,7 @@ const noul = (instructions: string) => ({ type: 'noul', instructions })
 
 // How sure the model has to be. Set on 55 labelled queries, where anything from 0.7 to 0.85 did as well.
 const CUT = 0.7
+const SPLIT = 0.12
 const MAX_WORDS = 24
 
 const reply = z.object({
@@ -130,9 +131,24 @@ export async function readQuery(q: string, signal: AbortSignal): Promise<Reading
     ),
     names(),
   ])
+  // The model gives one answer for a trait, so one that is asked for and ruled out, as in “blast last not blast
+  // last”, comes back split between the two. It counts as both only when each has a word the other lacks.
+  const split = TRAITS.flatMap(({ id }) => {
+    const { include = 0, exclude = 0 } = answers.of(id)
+    return Math.min(include, exclude) > SPLIT && include + exclude > 0.5 ? [id] : []
+  })
+  const either = split.length ? await weigh(q, split.flatMap((id) => [{ id, not: false }, { id, not: true }]), signal).catch(() => undefined) : undefined
+  const torn = new Set(
+    split.filter((id) => {
+      const [yes, no] = [either?.get(id), either?.get('!' + id)]
+      const more = (a?: number[], b?: number[]) => !!a?.some((p, word) => p > 0.5 && !(b![word] > 0.5))
+      return yes && no && more(yes, no) && more(no, yes)
+    }),
+  )
   const { wishes: found, doubts } = combine(
     TRAITS.flatMap(({ id }): Wish[] => {
       const { include = 0, exclude = 0 } = answers.of(id)
+      if (torn.has(id)) return [{ id, not: false, p: include }, { id, not: true, p: exclude }]
       return include > CUT ? [{ id, not: false, p: include }] : exclude > CUT ? [{ id, not: true, p: exclude }] : []
     }),
   )
@@ -147,7 +163,11 @@ export async function readQuery(q: string, signal: AbortSignal): Promise<Reading
     if (own) for (const word of said(wish)) explained.add(word)
     return own
   })
-  const wishes = from ? found.filter((wish) => !doubts.includes(wish) || believed.includes(wish)) : found.filter((wish) => !doubts.includes(wish) || wish.p >= SURE)
+  const trusted = from ? found.filter((wish) => !doubts.includes(wish) || believed.includes(wish)) : found.filter((wish) => !doubts.includes(wish) || wish.p >= SURE)
+  // A query that says one thing is not left with nothing because no single word of it says so: “double
+  // deciders” are Observers.
+  const best = found.filter((wish) => !torn.has(wish.id)).sort((a, b) => b.p - a.p)[0]
+  const wishes = trusted.length || !best ? trusted : [best]
   const ask = answers.yes('question') > 0.5
   let named: number[] = []
   if (answers.yes('person') > 0.5) {
@@ -183,7 +203,7 @@ async function weigh(q: string, wishes: readonly Wanted[], signal: AbortSignal):
     ),
     signal,
   )
-  return weights.set(q, new Map(wishes.map((wish, k) => [keyOf(wish), words.map((_, i) => answers.yes(`${k}_${i}`))])))
+  return weights.set(q, new Map([...(known ?? []), ...wishes.map((wish, k) => [keyOf(wish), words.map((_, i) => answers.yes(`${k}_${i}`))] as const)]))
 }
 
 // Which words each filter came from. A filter is only seen by its words, so each has at least its likeliest.

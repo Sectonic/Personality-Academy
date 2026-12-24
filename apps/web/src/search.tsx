@@ -9,7 +9,8 @@ import type { EntryContext } from './entry'
 import { PersonTile, fromRecord, useProfile } from './profile'
 import type { Mark } from './pills'
 import { Rail, SearchBar, Starters } from './SearchBar'
-import { SIZE, chipsOf, readPlace, resolve } from './type-query'
+import { conditionsOf, possible } from './people-filter'
+import { SIZE, chipsOf, readPlace } from './type-query'
 import type { Place, Reading } from './type-query'
 import { Icon, Smooth, button, calm } from './ui'
 
@@ -101,7 +102,7 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
   // A question, or words that say nothing about a type or a person. Neither is a search.
   const nothing = !!q && !read.wishes.length && !read.name
   const body = useMemo(
-    () => (reading ? JSON.stringify({ query: { name: asked.name }, wishes: asked.wishes, offset: (page - 1) * SIZE, recent: !asked.name }) : undefined),
+    () => (reading ? JSON.stringify({ query: { name: asked.name, match: conditionsOf(asked.wishes) }, offset: (page - 1) * SIZE, recent: !asked.name }) : undefined),
     [reading, asked, page],
   )
   // The filters whose words are known, for the pills. Until the next query's are, the last ones stay on the
@@ -238,7 +239,7 @@ export function SearchWorkspace({ onContext, onAsk, bar }: { onContext: (entry: 
           {people?.length === 0 && (
             <div className={`grid justify-items-center gap-3 rounded-[26px] bg-sky/6 px-5 py-12 text-center inset-ring inset-ring-sky/12 transition-opacity duration-150 ${stale ? 'opacity-40' : 'animate-arrive'}`}>
               <h3 className="type-h3">No one on record matches</h3>
-              <p className="max-w-[36ch] text-mist">{resolve(asked.wishes).types.length ? 'Try saying less, or change the search.' : 'No type can be all of that at once.'}</p>
+              <p className="max-w-[36ch] text-mist">{possible(conditionsOf(asked.wishes)) ? 'Try saying less, or change the search.' : 'No type can be all of that at once.'}</p>
             </div>
           )}
           <ul inert={stale} hidden={nothing && !!reading} className={`${nothing && reading ? 'hidden' : 'grid'} grid-cols-2 gap-2.5 transition-opacity duration-150 @[560px]:grid-cols-4 ${stale && people ? 'opacity-40' : ''}`}>

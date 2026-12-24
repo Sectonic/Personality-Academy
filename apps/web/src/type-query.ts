@@ -27,6 +27,14 @@ const NEEDS = ['Oi', 'Oe', 'Di', 'De'] as const
 const TEMPERAMENT = { Oi: 'IxxJ', Oe: 'ExxP', Di: 'IxxP', De: 'ExxJ' } as const
 const STACK = ['S', 'C', 'B', 'P'] as const satisfies readonly Animal[]
 const PLACES = ['first', 'second', 'third', 'last'] as const
+// How each place looks in a type code. A code can be typed in part: SB, or (S) alone.
+const BESIDE = { S: 'B', C: 'P', B: 'S', P: 'C' } as const
+const WRITTEN: readonly ((a: Animal) => string)[] = [
+  (a) => `, like the ${a} in ${a}${BESIDE[a]}`,
+  (a) => `, like the ${a} in ${BESIDE[a]}${a}`,
+  () => '',
+  (a) => `, which (${a}) in parentheses also says`,
+]
 const fnName = (fn: Fn) => `${fn} (${fn[1] === 'i' ? 'introverted' : 'extroverted'} ${LETTERS[fn[0] as Letter]})`
 
 // The Animals carry the two needs they join. A function is pinged by the first three Animals only, so one
@@ -81,7 +89,7 @@ export const TRAITS: readonly Trait[] = [
   trait('lead side', 'observer', 'Observer lead', 'who lead with an Observer function, also called Observers, Single Observers or Double Deciders', (t) => isObserver(t.saviors[0])),
   trait('lead side', 'decider', 'Decider lead', 'who lead with a Decider function, also called Deciders, Single Deciders or Double Observers', (t) => !isObserver(t.saviors[0])),
   ...(['N', 'S', 'T', 'F'] as const).map((l) => trait('letter ' + side(l), l, LETTERS[l], `who are ${LETTERS[l]} types, with a Savior ${l}`, (t) => t.saviors.some((fn) => fn[0] === l))),
-  ...PLACES.flatMap((name, i) => STACK.map((a) => trait(name, `${name}_${a}`, `${ANIMALS[a].name} ${name}`, `with ${ANIMALS[a].name} (${a}) as the ${name}${i === 3 ? ' or 4th' : i === 0 ? ' or lead' : ''} Animal`, (t) => t.order[i] === a))),
+  ...PLACES.flatMap((name, i) => STACK.map((a) => trait(name, `${name}_${a}`, `${ANIMALS[a].name} ${name}`, `with ${ANIMALS[a].name} (${a}) as the ${name}${i === 3 ? ' or 4th' : i === 0 ? ' or lead' : ''} Animal${WRITTEN[i](a)}`, (t) => t.order[i] === a))),
   ...([['S', 'C'], ['S', 'B'], ['C', 'P'], ['B', 'P']] as const).map(([a, b]) =>
     trait('pair', a + b, `${ANIMALS[a].name} and ${ANIMALS[b].name}`, `whose two Savior Animals, the first two in either order, are ${ANIMALS[a].name} and ${ANIMALS[b].name}`, (t) => [a, b].includes(t.order[0] as Animal) && [a, b].includes(t.order[1] as Animal)),
   ),
@@ -109,19 +117,13 @@ export const keyOf = ({ id, not }: Wanted) => (not ? '!' : '') + id
 // A query as it was understood. `words` are places in the query, for the name in it. `ask` is a question
 // better put to the assistant. `reduced` means it could only be taken as a name.
 export type Reading = { wishes: Wish[]; name?: { text: string; words: number[] }; ask: boolean; reduced?: boolean }
-const LEVELS = [1, 2, 3, 4] as const
-
-// Who is left: the types, and the Social Types when one was named.
-export function resolve(wishes: readonly Wanted[]): { types: ParsedType[]; social: number[] } {
-  const read = wishes.flatMap(({ id, not }) => (TRAIT.has(id) ? [{ not, ...TRAIT.get(id)! }] : []))
-  const slots = [...new Set(read.filter((t) => !t.not).map((t) => t.slot))].map((slot) => read.filter((t) => !t.not && t.slot === slot))
+// The types that are left. Two wanted for one place in a type are alternatives.
+export function typesFor(wishes: readonly Wanted[]): ParsedType[] {
+  const read = wishes.flatMap(({ id, not }) => (TRAIT.get(id)?.fits ? [{ not, ...TRAIT.get(id)! }] : []))
   const barred = read.filter((t) => t.not)
-  const left = <T>(all: readonly T[], has: (trait: Trait, one: T) => boolean | undefined) =>
-    all.filter((one) => slots.every((slot) => slot.some((t) => has(t, one) ?? true)) && !barred.some((t) => has(t, one)))
-  return {
-    types: left(TYPES, (t, type) => t.fits?.(type)),
-    social: read.some((t) => t.social) ? left(LEVELS, (t, level) => t.social && t.social === level) : [],
-  }
+  const asked = read.filter((t) => !t.not)
+  const slots = [...new Set(asked.map((t) => t.slot))].map((slot) => asked.filter((t) => t.slot === slot))
+  return TYPES.filter((type) => slots.every((slot) => slot.some((t) => t.fits!(type))) && !barred.some((t) => t.fits!(type)))
 }
 
 // A filter less sure than this is checked against the words before it is believed.
@@ -139,6 +141,15 @@ const apart = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>) => ![...a].some((x) => b
 // something ruled out more surely, as Te Demon does from “no savior Te”.
 export function combine(wishes: readonly Wish[]): { wishes: Wish[]; doubts: Wish[] } {
   const follows = (w: Wish) => !w.not && wishes.some((x) => x.not && x.p > w.p && HAVE.has(x.id) && HAVE.has(w.id) && apart(HAVE.get(x.id)!, HAVE.get(w.id)!))
+  // “SB” is one word that says two places. Each may be a little unsure alone, but the first Animal, the
+  // second and the two as a pair bear each other out. Any two of the three say the whole.
+  const asked = new Set(wishes.filter((w) => !w.not).map((w) => w.id))
+  const backed = (w: Wish) =>
+    !w.not &&
+    STACK.some((a) => STACK.some((b) => {
+      const three = [`first_${a}`, `second_${b}`, asked.has(a + b) ? a + b : b + a]
+      return a !== b && three.includes(w.id) && three.filter((id) => asked.has(id)).length > 1
+    }))
   // What it is sure of comes first, wanted before ruled out. Among wanted ones it is sure of, the narrower
   // says more, since that high its figures no longer tell two traits apart. Anything else goes by how sure
   // it is: “no feelers” rules out Fi leads too, but Feeling is what was said.
@@ -150,8 +161,8 @@ export function combine(wishes: readonly Wish[]): { wishes: Wish[]; doubts: Wish
     const mine = HAVE.get(wish.id)
     let into = kept
     if (mine) {
-      const before = resolve(kept).types.length
-      const after = resolve([...kept, wish]).types.length
+      const before = typesFor(kept).length
+      const after = typesFor([...kept, wish]).length
       if (!after) into = clashes
       const same = into.some((k) => {
         const theirs = k.not === wish.not && HAVE.get(k.id)
@@ -160,7 +171,7 @@ export function combine(wishes: readonly Wish[]): { wishes: Wish[]; doubts: Wish
       if (same || after === before) continue
     }
     into.push(wish)
-    if (into === clashes || wish.p < SURE || follows(wish)) doubts.push(wish)
+    if (into === clashes || (wish.p < SURE && !backed(wish)) || follows(wish)) doubts.push(wish)
   }
   return { wishes: [...kept, ...clashes].sort((a, b) => ORDER.get(a.id)! - ORDER.get(b.id)!), doubts }
 }
@@ -171,7 +182,7 @@ export type Chip = { label: string; code?: boolean; not: boolean; keys: string[]
 // chip, the two Saviors in order are one, and so is an Animal order that has only one way left to go.
 export function chipsOf(wishes: readonly Wanted[]): Chip[] {
   const wanted = wishes.filter((w) => !w.not)
-  const { types } = resolve(wishes)
+  const types = typesFor(wishes)
   const whole = wanted.filter((w) => TRAIT.get(w.id)?.fits)
   if (types.length === 1 && whole.length > 1)
     return [{ label: codeOf(types[0]), code: true, not: false, keys: wishes.filter((w) => TRAIT.get(w.id)?.fits).map(keyOf) }, ...wishes.filter((w) => !TRAIT.get(w.id)?.fits).map(single)]

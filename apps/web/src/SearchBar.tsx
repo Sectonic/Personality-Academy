@@ -9,9 +9,10 @@ import { Icon, button } from './ui'
 
 const TYPING_PAUSE = 280
 
-// What to try when nothing is typed, chosen to show the kinds of thing it takes: letters with an Animal,
-// a modality, two words only this community uses, something ruled out, and a Myers-Briggs type.
-export const STARTERS = ['NT blast last', 'Double feminine', 'Jumpers', 'Glass lizards', 'NF, not play last', 'INTJ']
+// What to try when nothing is typed. Four that are as unlike as can be, in what they ask and how they are
+// written: two Saviors as in a code, the last Animal as in a code, plain words with something ruled out, and a
+// person. They fit a phone 390 wide on one line.
+export const STARTERS = ['Ni/Te', '(S)', 'jumpers, not NF', 'Keanu']
 
 const HINT = 'Type, trait or name'
 const BAR = 'composer-surface flex min-h-12 min-w-0 items-start rounded-[25px] py-1 pr-1 pl-4'
@@ -257,15 +258,16 @@ export function SearchBar({ q, onQuery, reading, read, said }: BarProps) {
 
 // One line under the bar that never changes height: searches to try, or how many people there are.
 export const Rail = ({ children, label }: { children: ReactNode; label?: string }) => (
-  <div role={label && 'group'} aria-label={label} className="-mx-5 flex h-12 items-center gap-2 overflow-x-auto overscroll-x-contain px-5 pt-2 [scrollbar-width:none] md:-mx-1 md:px-1">
+  <div role={label && 'group'} aria-label={label} className="-mx-5 flex h-12 items-center gap-1.5 md:gap-2 overflow-x-auto overscroll-x-contain px-5 pt-2 [scrollbar-width:none] md:-mx-1 md:px-1">
     {children}
   </div>
 )
 
 export const Starters = ({ onPick }: { onPick: (q: string) => void }) => (
   <Rail label="Searches to try">
+    <span aria-hidden="true" className="shrink-0 pr-0.5 text-sm/5 font-medium text-haze">Try:</span>
     {STARTERS.map((q) => (
-      <Button key={q} onClick={() => onPick(q)} className={`${button.pill} shrink-0`}>
+      <Button key={q} onClick={() => onPick(q)} className={`${button.pill} shrink-0 !px-3 md:!px-4`}>
         {q}
       </Button>
     ))}

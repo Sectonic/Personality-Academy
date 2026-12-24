@@ -7,9 +7,9 @@
 @font-face { font-family: 'Manrope'; font-weight: 200 800; font-style: normal; font-display: block; src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-style: normal; font-display: block; src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2') format('woff2'); }
 
-/* The room round a pill in the search bar. Two blank characters and nothing else, so they are as wide on
-   every device: U+2003 at 1.5 em and U+2002 at 0.95 em. See src/pills.ts. */
-@font-face { font-family: 'Pill room'; font-display: block; unicode-range: U+2002-2003; src: url('data:font/woff2;base64,d09GMgABAAAAAAEsAAoAAAAAAnQAAADjAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAOAoYOAE2AiQDDAsIAAQgBWYHIBvbAQAuCuymB9pX2lX7VGMQ2v6NuxLP///9/+Y6e7/frxr+BU4bgSVwgQJKJNLAA8+7IGnpNidej+cpHk9ERggLISj/QQaS53K3WSA5qbnBccIphZBKIDwuOuBkE8keY9cU5djKFtVf0UKDvoPnZ3E7rua/qTkAAG7BQOFGCW60R7QWbgtuB4jGEFBgiaCxADQIdLJjmhKAIHy8LOPkd13N8BMtXTBJUAYITVqLb/4zEQBAkWB9MqO0gAEAgPYkIDYIGFY2Snojrpx9Dkf3r0WuRj6QujhcITJvWrvCdnw0PYoAAAAA') format('woff2'); }
+/* The room round a pill in the search bar, as wide on every device. U+2003 is 1.5 em and U+2002 0.95 em, both
+   blank. The full-width , . ; : ! ? are Manrope's own marks at 400 with 0.6 em before them. See src/pills.ts. */
+@font-face { font-family: 'Pill room'; font-display: block; unicode-range: U+2002-2003, U+FF01, U+FF0C, U+FF0E, U+FF1A-FF1B, U+FF1F; src: url('data:font/woff2;base64,d09GMgABAAAAAAI4AAoAAAAABCgAAAHvAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAZAqCfIImATYCJAMkCxQABCAFZgcgGw0DAJ4FdsN1w6SMcWgkFKFYz4HmB/Hw/+P+2+fe+4lEjxDhJEaygamMo5Bm9UmTpOiKNm9gXR7aS0rQrAQogc1yWorL/48BmMgBeUjNQzp/6qb+tybwAwYYQ5vyRNLE0jcK9xbLo0C6oNp1U2p9zm3Iz1N5i5x/RpsqRVcv41vBJYmAgVTp7/v/k5hQwRsAJpTR6YWuFhsAmtVKqgdyJTRq1m0YSHtU1w2j2j9/8UNoBtSDJFSrAnWgHQ3YD3AOAAoIEEJyvjTC8qVZJaLBsf7pxUEGIhpcfo4FxjsnEu6CLSu3VSHLuSuTzMHT1+nFUbD2KmXhob7hxcTUEFB/7W21/m1ofD1z/tvlVxNze0e0viFgSyDZO9J1HlgxQLBDMw9FX5j1587WiLlGHLM462eP2jIWHbPV22b/zWsfs/xZwLwHV+Pl/79vh8/C5y767cvF7VxuOB7zuyuIygm43zqaTB/Lfj9DcYnlXL9FwmrirZtufvAlIbsBEAiOL67aTGix/qktf4dvmwbjaFTFYkhfkSUQ3LFf9ekECCNYUAcd8jPy7tSVY9JSbkg3ub6mdaS3kpoaBOrMk0B62mKRALIOqk5q1Mmi1AntWtfRpNnQhqyjR9/ZjC+3QsJkyXXEc1rBj+eJkCZDmVxJisEaAA==') format('woff2'); }
 
 /* The angle the composer's focus shine has reached. Registered so it can animate. */
 @property --shine {

@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert'
 import { localPassages } from '../src/server/catalog'
 import { db } from '../src/server/db'
 import { search } from '../src/server/people'
-import { COINS } from '../src/coins'
+import { COINS, TYPES } from '../src/coins'
+import { meets } from '../src/people-filter'
 import { readPlace, requestOf, toolQueryOf, typesOf } from '../src/search-filter'
 import { codeOf } from '../src/ops'
 
@@ -62,16 +63,25 @@ try {
   assert.deepEqual(named.people.map((p) => p.name), ['Michael Jackson'])
   assert.equal((await find({ name: 'michael jackson', lead: 'Observer' })).total, 0)
   assert.equal(reached.length, expected.length)
-  // The search handed to the assistant finds the same people wherever it claims to.
-  let same = 0
+  // The search handed to the assistant finds exactly the same people.
   for (const raw of [{ lead: 'Observer', perception: 'Intuition', last: 'B' }, { observing: 'Oe', judgment: 'Feeling', sensory: 'Masculine', de: 'Masculine' }, { first: 'C', energy: 'Play', social: 2 }, { dominant: 'Info' }, { de: 'Feminine', lead: 'Decider' }]) {
-    const { query, exact } = toolQueryOf(readPlace(raw))
-    const [mine, theirs] = await Promise.all([find(raw), search(query)])
-    if (exact) assert.equal(theirs.total, mine.total, JSON.stringify(raw))
-    else assert(theirs.total > mine.total, JSON.stringify(raw))
-    same += Number(exact)
+    const [mine, theirs] = await Promise.all([find(raw), search(toolQueryOf(readPlace(raw)))])
+    assert.equal(theirs.total, mine.total, JSON.stringify(raw))
   }
-  assert.equal(same, 3)
+  // Conditions in SQL count who they count here, person by person, with and without a Social Type.
+  const recorded = await db()<{ code: string; social: number | null }[]>`select type_code as code, social from person where listed`
+  const of = new Map(TYPES.map((t) => [codeOf(t), t]))
+  for (const match of [
+    [{ anyOf: ['Te Savior'], not: true }],
+    [{ anyOf: ['NT'] }, { anyOf: ['Blast last'], not: true }],
+    [{ anyOf: ['INTJ', 'INFJ'] }],
+    [{ anyOf: ['Jumper', 'Glass lizard'] }, { anyOf: ['Ni/Te', 'MF CP'], not: true }],
+    [{ anyOf: ['Social Type 2', 'Social Type 3'] }, { anyOf: ['Thinking'] }],
+    [{ anyOf: ['Social Type 4'], not: true }],
+    [{ anyOf: ['Jumper', 'Social Type 1'] }],
+    [{ anyOf: ['Sleep first'] }, { anyOf: ['Sleep last'] }],
+  ])
+    assert.equal((await search({ match })).total, recorded.filter((p) => meets(match, of.get(p.code)!, p.social)).length, JSON.stringify(match))
   // A page past the end still says how many there are, and an impossible pair finds no one.
   const beyond = await find({ ...choice, page: 900 })
   assert.deepEqual([beyond.people.length, beyond.total, beyond.next], [0, expected.length, null])

@@ -6,10 +6,9 @@ import { codeOf } from './ops'
 import { carry, dress, plain, runsOf } from './pills'
 import type { Mark } from './pills'
 import { lettersOff, nearestName } from './server/names'
-import { pagination } from './server/people'
 import { readQuery } from './server/read-query'
 import { modelMessages } from './server/turn'
-import { TRAITS, chipsOf, combine, readPlace, resolve } from './type-query'
+import { TRAITS, chipsOf, combine, readPlace, typesFor } from './type-query'
 import type { Wish } from './type-query'
 
 // `!last_B 0.9` rules Blast last out, and the model was 0.9 sure.
@@ -21,7 +20,7 @@ const wishes = (...said: string[]): Wish[] =>
 const keys = (list: Wish[]) => list.map((w) => (w.not ? '!' : '') + w.id).sort()
 const kept = (...said: string[]) => keys(combine(wishes(...said)).wishes)
 const doubted = (...said: string[]) => keys(combine(wishes(...said)).doubts)
-const codes = (...said: string[]) => resolve(wishes(...said)).types.map(codeOf)
+const codes = (...said: string[]) => typesFor(wishes(...said)).map(codeOf)
 const labels = (...said: string[]) => chipsOf(wishes(...said)).map((c) => (c.not ? 'not ' : '') + c.label)
 
 test('every trait is had by someone, and no type has two of one slot', () => {
@@ -55,6 +54,12 @@ test('what is said once becomes one filter, however many traits the model saw in
   expect(kept('T 0.79', '!F 0.97', '!savior_Fi 0.78')).toEqual(['!F'])
   // “no feelers” rules out Fi leads too, but Feeling is what was said.
   expect(kept('!F 0.97', '!lead_Fi 0.93', '!second_Fe 0.95')).toEqual(['!F'])
+  // Two letters typed as one word say two places, each a little unsure. The pair they make settles it.
+  expect(kept('first_S 0.89', 'second_B 0.94', 'SB 0.88')).toEqual(['first_S', 'second_B'])
+  expect(doubted('first_S 0.89', 'second_B 0.94', 'SB 0.88', 'first_B 0.78')).toEqual([])
+  expect(codes('second_P', 'BP').every((code) => / BP/.test(code))).toBe(true)
+  expect(doubted('second_P 0.96', 'BP 0.85')).toEqual([])
+  expect(doubted('second_P 0.96', 'first_S 0.85')).toEqual(['first_S'])
   expect(kept()).toEqual([])
 })
 
@@ -75,6 +80,10 @@ test('ruling out a Savior is not asking for its Demon', () => {
   expect(codes('demon_Te')).toHaveLength(128)
   // Both said outright: neither follows from the other's words, and the narrower one is the answer.
   expect(kept('INTJ 0.98', '!INFJ 0.99')).toEqual(['!INFJ', 'INTJ'])
+  // One thing asked for and ruled out in the same breath is kept both ways, and no one is both.
+  expect(kept('last_B 0.17', '!last_B 0.41')).toEqual(['!last_B', 'last_B'])
+  expect(doubted('last_B 0.17', '!last_B 0.41')).toEqual(['!last_B', 'last_B'])
+  expect(codes('last_B', '!last_B')).toEqual([])
 })
 
 test('filters hold together, and two for the same place are alternatives', () => {
@@ -85,9 +94,6 @@ test('filters hold together, and two for the same place are alternatives', () =>
   // The second function and the second Animal are different places.
   expect(codes('FF', 'lead_Ni', 'second_Te', 'second_P', 'last_S')).toEqual(['FF Ni/Te BP/C(S)'])
   expect(codes('first_S', 'last_S')).toEqual([])
-  expect(resolve(wishes('social_1', 'social_2')).social).toEqual([1, 2])
-  expect(resolve(wishes('!social_4')).social).toEqual([1, 2, 3])
-  expect(resolve(wishes('NT')).social).toEqual([])
 })
 
 test('parts of a code are one filter to look at', () => {
@@ -104,13 +110,6 @@ test('an address keeps the query and the page, and nothing that is not real', ()
   expect(readPlace({ q: 4 })).toEqual({ q: '4' })
   expect(readPlace({ page: -1, lead: 'Observer' })).toEqual({})
   expect(readPlace({ q: 'a'.repeat(900) }).q).toHaveLength(200)
-})
-
-test('the people API takes the filters that exist and no others', () => {
-  const sent = (list: object[]) => pagination.safeParse({ query: {}, wishes: list }).success
-  expect(sent([{ id: 'NT', not: false }, { id: 'last_B', not: true }])).toBe(true)
-  expect(sent([{ id: 'boss', not: false }])).toBe(false)
-  expect(sent([{ id: 'NT' }])).toBe(false)
 })
 
 test('a name a letter or two off finds the person, and a strange one is left alone', () => {
@@ -160,6 +159,26 @@ test('the room round a pill never moves a letter, and typed text comes back as i
   expect(dress('nt blast', [], upTo(24))).toBe('nt blast')
 })
 
+test('punctuation after a pill is outside it, and is still the punctuation that was typed', () => {
+  const marks: Mark[] = [{ key: 'INTJ', not: false, words: [0] }, { key: 'INFJ', not: false, words: [2] }, { key: '!MM', not: true, words: [3, 4, 5] }]
+  const text = 'intj or infj, not double masculine, please'
+  expect(pillsIn(text, marks)).toEqual(['INTJ: intj', 'INFJ: infj', '!MM: not double masculine'])
+  const dressed = dress(text, marks, upTo(40))
+  expect(dressed).toHaveLength(text.length)
+  expect(plain(dressed)).toBe(text)
+  expect(dress(dressed, marks, upTo(40))).toBe(dressed)
+  expect(pillsIn(dressed, marks)).toEqual(pillsIn(text, marks))
+  expect(pillsIn('why jumpers?', [{ key: 'jumper', not: false, words: [1] }])).toEqual(['jumper: jumpers'])
+  // The parentheses are part of what was said. The comma is not.
+  expect(pillsIn('(S), nt', [{ key: 'last_S', not: false, words: [0] }, { key: 'NT', not: false, words: [1] }])).toEqual(['last_S: (S)', 'NT: nt'])
+  // Both filters claim the second “not”. It belongs with the words it stands by.
+  const nots: Mark[] = [{ key: '!Te', not: true, words: [0, 1, 2, 3] }, { key: '!4', not: true, words: [3, 4, 5, 6] }]
+  expect(pillsIn('no savior Te, not social type 4', nots)).toEqual(['!Te: no savior Te', '!4: not social type 4'])
+  expect(pillsIn('nt, nt', [{ key: 'NT', not: false, words: [0, 1] }])).toEqual(['NT: nt', 'NT: nt'])
+  // Typing a comma after a word does not change the word.
+  expect(pillsIn('nt, not', carry({ q: 'nt', marks: [{ key: 'NT', not: false, words: [0] }] }, 'nt, not'))).toEqual(['NT: nt'])
+})
+
 test('editing keeps the pills of the words left alone, and takes away the one that was changed', () => {
   const read = { q: 'nt not blast last', marks: MARKS }
   const after = (text: string) => pillsIn(text, carry(read, text))
@@ -177,8 +196,5 @@ test('a question taken to a chat brings the filters in words, with a search that
     const words = String(modelMessages([{ role: 'user', content: 'What do these people share?' }], entry)[0].content)
     return JSON.parse(words.slice(words.indexOf('{'), words.indexOf('\n\nQuestion'))).filters
   }
-  // Leading with Ni and Blast last leaves one Animal order.
-  expect(about(wishes('lead_Ni', 'last_B'), 'jo')).toMatchObject({ typed: 'typed words', name: 'jo', wanted: ['Ni lead', 'Blast last'], ruledOut: [], searchPeople: { name: 'jo', first: 'Ni', animals: 'SCPB' }, exact: true })
-  // The assistant's own search cannot rule anything out, and says it is broader.
-  expect(about(wishes('NT', '!last_B'))).toMatchObject({ wanted: ['NT'], ruledOut: ['Blast last'], exact: false })
+  expect(about(wishes('lead_Ni', '!last_B'), 'jo')).toEqual({ typed: 'typed words', searchPeople: { name: 'jo', match: [{ anyOf: ['Ni lead'] }, { anyOf: ['Blast last'], not: true }] } })
 })

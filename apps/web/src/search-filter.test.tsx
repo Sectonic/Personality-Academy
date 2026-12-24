@@ -36,8 +36,8 @@ test('coins and Animal places narrow the 512 types together', () => {
 test('the people API accepts the switches of the Type Chart, and refuses a coin that is not real', () => {
   const every = Object.fromEntries(COINS.map((coin) => [coin.id, coin.options[0]]))
   const sent = JSON.parse(JSON.stringify(requestOf(readPlace({ ...every, first: 'S', last: 'P', social: 1, name: 'will', page: 2 }))))
-  expect(pagination.parse(sent)).toEqual({ query: { name: 'will', animals: 'S', lastAnimal: 'P', social: 1 }, selection: every, wishes: [], offset: 12, recent: false } as never)
-  expect(pagination.parse(JSON.parse(JSON.stringify(requestOf({}))))).toEqual({ query: {}, selection: {}, wishes: [], offset: 0, recent: true })
+  expect(pagination.parse(sent)).toEqual({ query: { name: 'will', animals: 'S', lastAnimal: 'P', social: 1 }, selection: every, offset: 12, recent: false } as never)
+  expect(pagination.parse(JSON.parse(JSON.stringify(requestOf({}))))).toEqual({ query: {}, selection: {}, offset: 0, recent: true })
   for (const selection of [{ lead: 'Boss' }, { boss: 'Observer' }, { lead: ['Observer'] }]) expect(pagination.safeParse({ query: {}, selection }).success).toBe(false)
 })
 
@@ -79,8 +79,8 @@ test('a chat begun with the old switches still carries them to the assistant in 
   expect(data).toEqual({
     kind: 'search', page: 1, people: ['Jo A'], total: 4,
     filters: {
-      name: 'jo', selected: ['Observer lead', 'Intuition', 'Blast last', 'Social Type 2'], summary: ['Intuition lead', 'Blast last', 'Social Type 2'],
-      searchPeople: { name: 'jo', coins: ['Observer', 'N'], lastAnimal: 'B', social: 2 }, exact: true,
+      summary: ['Intuition lead', 'Blast last', 'Social Type 2'],
+      searchPeople: { name: 'jo', match: ['Observer lead', 'Intuition', 'Blast last', 'Social Type 2'].map((label) => ({ anyOf: [label] })) },
     },
   })
   // The label in the chat says none of this.

@@ -4,11 +4,36 @@ import { codeOf, possibleOrders, stackOf } from '../ops'
 import { decodeType } from '../decode'
 import type { AgentVisual as Visual, Profile } from '../contracts'
 import { analyticsInput, analyze } from './analytics'
-import { filters, previewPeople } from './people'
+import { previewPeople } from './people'
+import { normalize, possible, usesSocial, withoutSocial } from '../people-filter'
 import { rate } from './guards'
 import { requestedRows, traitChoices } from '../traits'
 import { resolveSubject, spectrumGroup } from './spectra'
 import { exerciseFrom, practiceSchema } from './practice'
+
+// The names of the traits, by pattern. A test holds this to the full list.
+export const TRAIT_WORDS =
+  'Traits, written exactly like this. Letters: Intuition, Sensory, Thinking, Feeling, NT, NF, ST, SF. MBTI: INTJ and the other fifteen. Any function (Ni Ne Si Se Ti Te Fi Fe): “Te lead”, “Te second”, “Te Savior”, “Te Demon”, “Double activated Te”, “Single activated Te”. Needs (Oi Oe Di De): “Oi lead”, “Oi Savior”. “Observer lead”, “Decider lead”. Any Animal (Sleep Consume Blast Play): “Blast first”, “Blast second”, “Blast third”, “Blast last”, “Blast Savior” for the first two in either order, “Blast Demon”, “Double activated Blast”. Two Savior Animals in either order: “Sleep and Consume”, “Sleep and Blast”, “Consume and Play”, “Blast and Play”. “Consume over Blast”, “Blast over Consume”, “Sleep over Play”, “Play over Sleep”, “Info dominant”, “Energy dominant”. Modality: FF (double feminine), MM (double masculine), FM, MF, “Masculine Sensory”, “Feminine Sensory”, “Masculine De”, “Feminine De”. “Jumper”, “Standard”, “Glass lizard”. “Social Type 1” to “Social Type 4”. Or part of a type code: “FF Ni/Te BP/C(S)”, “Ni/Te”, “BP/C(S)”, “CP”.'
+export const searchInput = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional().describe('All or part of one person’s name.'),
+    match: z
+      .array(
+        z
+          .object({
+            anyOf: z.array(z.string().trim().min(1).max(40)).min(1).max(16).describe('One trait, or several joined by “or”.'),
+            not: z.boolean().optional().describe('True keeps only people with none of them.'),
+          })
+          .strict(),
+      )
+      .max(12)
+      .optional()
+      .describe(
+        'Conditions that must all hold. “NT, not blast last” is [{"anyOf":["NT"]},{"anyOf":["Blast last"],"not":true}]. “INTJ or INFJ” is [{"anyOf":["INTJ","INFJ"]}]. “No savior Te” rules out “Te Savior”. It does not ask for “Te Demon”.',
+      ),
+    display: z.boolean().optional().describe('False returns the matches to you with no card.'),
+  })
+  .strict()
 
 const subjectInput = z.string().trim().min(1).max(100)
 function details(type: NonNullable<Profile['type']>) {
@@ -59,16 +84,26 @@ export function visualTools(
     }),
     searchPeople: tool({
       description:
-        'Find people in the OPS Celebrity Archive and show them as a gallery, or a single profile card. Each card shows the name, photo and full OPS type code directly to the user. Set display to false to look someone up without showing a card, for a text-only request or while coaching someone who is still guessing. Omit filters the user did not ask for. Repeat the filters of an earlier search when the user narrows it. Use first and second for an ordered function pair. For MBTI shorthand search the corresponding pair (INTJ: first Ni, second Te) and label it as an approximation. People who share a type, or type twins, match on the 512 code: pass mod, first, second and animals from it and nothing else. Social Type is not part of that code and most people have none on record, so a social filter hides real matches. Pass social only when the user asks for a Social Type in so many words, never because a saved or quoted code ends in #1–4.',
-      inputSchema: filters.extend({ display: z.boolean().optional().describe('False returns the matches to you with no card.') }),
-      execute: async ({ display, ...query }, { toolCallId }) => {
+        'Find people in the OPS Celebrity Archive and show them as a gallery, or a single profile card. Each card shows the name, photo and full OPS type code directly to the user. Set display to false to look someone up without showing a card, for a text-only request or while coaching someone who is still guessing. Pass every constraint the user gave and none they did not. Each thing they join with “and” is a condition of its own, even when no one could meet both: then the answer is 0. Put traits in one anyOf only for “or”. When the user narrows an earlier search, repeat its conditions and add to them. ' + TRAIT_WORDS + ' For MBTI shorthand use the four-letter trait (INTJ) and label it as an approximation. People who share a type, or type twins, match on the 512 code: pass that code as one trait and nothing else. Social Type is not part of that code and most people have none on record, so a Social Type trait hides real matches. Use one only when the user asks for a Social Type in so many words, never because a saved or quoted code ends in #1–4.',
+      inputSchema: searchInput,
+      execute: async ({ display, name, match: asked = [] }, { toolCallId }) => {
         if (scope && !(await rate(scope.network, 'people', scope.visitor)).allowed)
           return { error: 'Search limit reached. Do not retry this turn.' }
+        const read = normalize(asked)
+        if ('unknown' in read) return { error: 'No search was made. These are not traits: ' + read.unknown.join(', ') + '. Retry with traits written exactly as the tool describes.' }
+        const { match } = read
+        const query = { ...(name && { name }), ...(match.length && { match }) }
         const page = await previewPeople(query)
-        const { social, ...rest } = query
+        const social = usesSocial(match)
         // Say what a Social Type filter leaves out, so a short list is never mistaken for everyone.
-        const unfiltered = social ? { totalWithoutSocialFilter: (await previewPeople(rest)).total } : {}
-        if (!page.total) return { query, total: 0, ...unfiltered, instruction: 'No matches. Do not silently drop constraints.' }
+        const unfiltered = social ? { totalWithoutSocialFilter: (await previewPeople({ ...query, match: withoutSocial(match) })).total } : {}
+        if (!page.total)
+          return {
+            query,
+            total: 0,
+            ...unfiltered,
+            instruction: possible(match) ? 'No matches. Do not silently drop constraints.' : 'No OPS type can meet all of these at once, so the answer is 0. Say so. Do not silently drop constraints.',
+          }
         if (display !== false)
           show(
             // A profile card has no room for filters. A Social Type filter always stays on show.
@@ -84,7 +119,7 @@ export function visualTools(
           display: display === false ? 'No card. Answer in text.' : 'Card shown',
           preview: page.people.map(summary),
           instruction:
-            'Use total for the count. This is only a preview. To count a subgroup, query it with all filters including mod. If social was used, say so.',
+            'Use total for the count. This is only a preview. To count a subgroup, query it with all conditions. If a Social Type was used, say so.',
         }
       },
     }),

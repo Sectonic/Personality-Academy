@@ -27,8 +27,12 @@ export type SavedTypes = { saved: SavedType | null; kept: SavedType | null }
 export type TypeStatus =
   | { status: 'guest' | 'unsaved' }
   | (({ status: 'off' } | { status: 'on'; type: ParsedType }) & { since?: 'changed' | 'removed' })
+// Met by any of these traits, or with `not` by none of them. See people-filter.ts.
+export type Condition = { anyOf: string[]; not?: boolean }
+// `match` holds the filters. The fields after it are how searches were saved before, and how analytics groups.
 export type Search = {
   name?: string
+  match?: Condition[]
   first?: Fn
   second?: Fn
   mod?: Modality
