@@ -12,13 +12,16 @@ import type { ParsedType } from './contracts'
 import { SocialMark, TypeId } from './diagrams'
 import { fullCode, keepsEarlier } from './ops'
 import { readDraft, savedType, useSavedType } from './saved-type'
-import type { PillState } from './saved-type'
+import type { PillState, SavedTypeState } from './saved-type'
 import { Icon, MODAL, SheetHandle, button, field, sheetNow } from './ui'
 
 const HINT = {
-  guest: 'Lets the chat know your type. Sign in to add yours.',
-  unsaved: 'Lets the chat know your type. Add yours in Settings.',
+  guest: 'Sign in to save your type.',
+  unsaved: 'Tailors answers to your type.',
 }
+
+// What floats above a composer: a small panel with the composer's own thin rim.
+const POP = 'surface-menu z-50 origin-(--transform-origin) rounded-[18px] text-left outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
 
 // Always in the big composer, so people find out that chat can know their type. With nothing saved yet
 // it is a quiet way to where a type is added.
@@ -41,15 +44,13 @@ export function TypeInvite({ state, onSettings }: { state: keyof typeof HINT; on
         </span>
         My type
       </TooltipTrigger>
-      {/* As wide as the switch's “?”, with room kept on the right so each sentence has its own line. */}
-      <TooltipContent side="top" align="start" sideOffset={10} className="z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover py-3 pr-[60px] pl-4 text-left text-[13px]/5 font-medium text-mist shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+      <TooltipContent side="top" align="start" sideOffset={10} className={`${POP} px-4 py-2.5 text-[13px]/5 font-medium whitespace-nowrap text-mist`}>
+        <span className="block text-sm/5 font-semibold text-ice">Add your type</span>
         {HINT[state]}
       </TooltipContent>
     </Tooltip>
   )
 }
-
-const TIP = 'z-50 w-[270px] origin-(--transform-origin) rounded-[18px] bg-popover px-4 py-3 text-left shadow-[0_-12px_36px_rgb(0_0_0/0.4)] inset-ring inset-ring-sky/30 outline-none transition-[opacity,scale] duration-150 ease-strong data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
 
 const REACH = {
   on: 'New replies in every chat can use it, except in typing practice.',
@@ -94,19 +95,13 @@ function TypeSwitch({ on }: { on: boolean }) {
           <Icon name="help" className="size-4" />
         </PopoverTrigger>
         {/* Level with the pill's left edge. Its shadow falls upwards, so the switch below keeps its colour. */}
-        <PopoverContent anchor={pill} side="top" align="start" sideOffset={10} className={TIP}>
+        <PopoverContent anchor={pill} side="top" align="start" sideOffset={10} className={`${POP} w-[270px] px-4 py-3`}>
           <PopoverTitle className="text-sm/5 font-semibold text-ice">{on ? 'Chat knows your saved type' : 'Chat doesn’t know your saved type'}</PopoverTitle>
           <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">{on ? REACH.on : REACH.off}</PopoverDescription>
         </PopoverContent>
       </Popover>
     </div>
   )
-}
-
-// What an open chat knows. It keeps the type it started with, but the switch reaches it at once.
-export function chatTypeNote(on: boolean, earlier: boolean): { title: string; note: string } {
-  const title = !on ? 'This chat isn’t using your type' : earlier ? 'This chat keeps your earlier type' : 'This chat uses your saved type'
-  return { title, note: earlier ? 'Your change starts with your next chat.' : on ? REACH.on : REACH.off }
 }
 
 // The same choice inside an open chat, as one icon beside Attach, so it takes no height from the thread.
@@ -117,7 +112,6 @@ export function ChatType({ state, onSettings }: { state: PillState | null; onSet
   const [late] = useState(state === 'waiting')
   if (state !== 'on' && state !== 'off') return null
   const on = state === 'on'
-  const { title, note } = chatTypeNote(on, keepsEarlier(types))
   return (
     <Popover>
       <PopoverTrigger
@@ -127,19 +121,43 @@ export function ChatType({ state, onSettings }: { state: PillState | null; onSet
       >
         <Icon name="person" className={`size-5 ${on ? '*:fill-current' : ''}`} />
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" sideOffset={14} className={`${TIP} !pb-1.5`}>
-        <PopoverTitle className="text-sm/5 font-semibold text-ice">{title}</PopoverTitle>
-        <PopoverDescription className="mt-1 text-[13px]/5 font-medium text-mist">{note}</PopoverDescription>
-        <div className="mt-2 border-t border-sky/14 pt-1">
-          <UseRow on={on} />
-          {types.failed && failure}
-          <PopoverClose onClick={onSettings} aria-haspopup="dialog" className="-mx-2 flex min-h-11 w-[calc(100%+16px)] items-center gap-2 rounded-xl px-2 text-sm/5 font-semibold text-sky transition-colors duration-150 hover:bg-sky/10 hover:text-ice">
-            <Icon name="settings" className="size-[18px]" />
-            {types.saved ? 'Change or remove type' : 'Add your type'}
-          </PopoverClose>
-        </div>
+      {/* Its words start level with the icon beneath them. */}
+      <PopoverContent side="top" align="start" alignOffset={-11} sideOffset={14} className={`${POP} w-[208px] p-1.5`}>
+        <ChatTypeMenu types={types} on={on} onSettings={onSettings} />
       </PopoverContent>
     </Popover>
+  )
+}
+
+const TOP = 'flex h-8 items-center pl-2.5 text-[12.5px]/5 font-medium whitespace-nowrap'
+const ROW = 'relative flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 text-left text-sm/5 font-semibold text-ice transition-colors duration-150 select-none hover:bg-sky/12 pointer-coarse:min-h-11'
+
+// A failed save takes the top line's place, so nothing moves under the finger that pressed the switch.
+export function ChatTypeMenu({ types, on, onSettings }: { types: SavedTypeState; on: boolean; onSettings: () => void }) {
+  const { saved, failed } = types
+  return (
+    <>
+      <PopoverTitle className={failed ? 'sr-only' : `${TOP} text-mist`}>
+        {keepsEarlier(types) || !saved ? (
+          'Keeping your earlier type here'
+        ) : (
+          <>
+            <span className="sr-only">My type </span>
+            {/* The code on its own. The Social Type mark is too bright for a quiet line, and Settings has it. */}
+            <TypeId type={{ ...saved.type, social: null }} size="sm" />
+          </>
+        )}
+      </PopoverTitle>
+      {failed && <p role="alert" className={`${TOP} text-coral`}>Couldn’t save. Try again.</p>}
+      <label className={ROW}>
+        Use my type
+        <UseSwitch on={on} />
+      </label>
+      <PopoverClose onClick={onSettings} aria-haspopup="dialog" aria-label={saved ? 'Change your type' : undefined} className={ROW}>
+        {saved ? 'Change' : 'Add your type'}
+        <Icon name={saved ? 'settings' : 'plus'} className="mr-1.5 size-[18px] text-mist" />
+      </PopoverClose>
+    </>
   )
 }
 
