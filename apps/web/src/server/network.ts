@@ -21,6 +21,15 @@ function sign(value: string) {
 // Counts a Discord member's messages without keeping their ID after they unlink or delete the account.
 export const memberKey = (discordId: string) => 'member:' + sign('pa-discord:' + discordId)
 
+// Names a visitor's files in storage without exposing their id, which is what lets a guest in.
+export const fileOwner = (id: string) => sign('pa-files:' + id).slice(0, 32)
+
+// Proof that this server approved one upload: whose, where, what and how large, until when.
+export type Upload = { path: string; mediaType: string; size: number; expires: number }
+export const uploadReceipt = ({ path, mediaType, size, expires }: Upload) => sign(`pa-upload:${path}:${mediaType}:${size}:${expires}`)
+export const validReceipt = (upload: Upload, receipt: string) =>
+  upload.expires > Date.now() && /^[a-f0-9]{64}$/.test(receipt) && timingSafeEqual(Buffer.from(receipt), Buffer.from(uploadReceipt(upload)))
+
 // A short-lived receipt for the normal app bootstrap. It grants no history access.
 export function issueSession(id: string, headers: Headers, secure: boolean) {
   const expires = Date.now() + 86400000

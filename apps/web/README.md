@@ -121,7 +121,27 @@ Keep the existing guest-only behavior until the database and at least one sign-i
 - Discord uses `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. See [Discord membership](#discord-membership).
 - For local testing only, set `BETTER_AUTH_URL` to http://localhost:3272 and `PA_AUTH_TEST_DIR` to a fresh private temporary directory outside the project. Run `bun run dev --host localhost --port 3272 --strictPort` and `bun db/verify-accounts.ts`. The local mail sink replaces Resend and is disabled in production and on Vercel. Remove the temporary directory after testing.
 
-A message can carry up to four PNG, JPEG or WebP images or text files. The browser redraws each image as a JPEG of at most 600 KB, which also drops its location data. A text file can be 100 KB. The server checks the size and the bytes again and sends each one to Gemini as a file part. A request can be 4 MB, below Vercel's limit of 4.5 MB. Only file names and types are stored, in `chat_turn.details`. A follow-up sends the latest files again while the page still holds them. After a reload they must be attached again. Inkling does not accept files.
+## Attachments
+
+A message can carry up to four files. The rules live in `src/attachments.ts` and run in the browser and on the server.
+
+| Kind | Types | Limit |
+| --- | --- | --- |
+| Images | PNG, JPEG, WebP, BMP | 10 MB after the browser redraws them at 3072 px or less, which also drops location data. A BMP becomes a PNG |
+| Documents | PDF | 25 MB |
+| Audio | MP3, M4A, WAV, AAC, OGG, FLAC, Opus, WebM audio, AIFF | 25 MB |
+| Text | .txt .md .markdown .csv .log .json .srt .vtt .tsv .html .xml .rtf .css .js, in UTF-8 | 1 MB |
+
+Video is refused, including a WebM that holds a video track.
+
+- **Storage.** Files go from the browser straight to a private Vercel Blob store. Create the store with private access, connect it to the project and include its read-write token, `BLOB_READ_WRITE_TOKEN`. Without the token the composer says that files can't be uploaded and everything else works.
+- **Uploading.** `POST /api/files` checks the type, the size, a limit of 20 uploads a minute and about 1 GB a day for each address, then picks a random path. `POST /api/files/upload` gives the browser a token for that path, type and size only, for 15 minutes. Paths carry a keyed digest of the owner, never the visitor ID.
+- **Reading.** `GET /api/files` streams a file to the visitor whose chat holds it, or to anyone with a shared link to that chat. The Blob address is never given out.
+- **Keeping.** `chat_turn.details` stores each file's name, type, size and path. This needs no migration. Deleting a chat or an account deletes its files. Removing a file before sending deletes it too. A file uploaded in a tab that is closed before sending stays in the store.
+- **Gemini.** The server reads each file from Blob and checks its bytes. Up to 4 MB goes inside the request. Anything larger goes through the Gemini Files API, which keeps it for 48 hours, so follow-ups and tool steps reuse it. A signed Blob address would work only up to Gemini's limit of 15 MB for each address.
+- **Follow-ups.** Each request carries the last eight files at most, newest first, within 250,000 tokens. Older ones are only named. Inkling does not accept files.
+
+A request to `/api/chat` holds words and file references only and can be 1 MB.
 
 `chat_turn.run_id` is also the key of that turn's row in `ai_spend`, so the cost of a reply is `join ai_spend s on s.run = chat_turn.run_id`. Spend rows are kept for seven days. `chat_turn.created_at` is when a turn was asked. Turns from before that column carry the time of the migration.
 

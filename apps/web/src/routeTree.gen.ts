@@ -14,6 +14,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
+import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiOverviewRouteImport } from './routes/api.overview'
 import { Route as ApiPeopleRouteImport } from './routes/api.people'
 import { Route as ApiShareRouteImport } from './routes/api.share'
@@ -29,6 +30,7 @@ import { Route as ChatChar123PageChar125RouteImport } from './routes/chat.{-$pag
 import { Route as OgImageRouteImport } from './routes/og.$image'
 import { Route as ShareShareIdRouteImport } from './routes/share.$shareId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
+import { Route as ApiFilesUploadRouteImport } from './routes/api.files.upload'
 import { Route as ApiTypingSplatRouteImport } from './routes/api.typing.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -54,6 +56,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFilesRoute = ApiFilesRouteImport.update({
+  id: '/api/files',
+  path: '/api/files',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOverviewRoute = ApiOverviewRouteImport.update({
@@ -131,6 +138,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFilesUploadRoute = ApiFilesUploadRouteImport.update({
+  id: '/upload',
+  path: '/upload',
+  getParentRoute: () => ApiFilesRoute,
+} as any)
 const ApiTypingSplatRoute = ApiTypingSplatRouteImport.update({
   id: '/api/typing/$',
   path: '/api/typing/$',
@@ -143,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRouteWithChildren
   '/api/$': typeof ApiSplatRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/files': typeof ApiFilesRouteWithChildren
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
@@ -158,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/files/upload': typeof ApiFilesUploadRoute
   '/api/typing/$': typeof ApiTypingSplatRoute
 }
 export interface FileRoutesByTo {
@@ -166,6 +180,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppRouteWithChildren
   '/api/$': typeof ApiSplatRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/files': typeof ApiFilesRouteWithChildren
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
@@ -181,6 +196,7 @@ export interface FileRoutesByTo {
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/files/upload': typeof ApiFilesUploadRoute
   '/api/typing/$': typeof ApiTypingSplatRoute
 }
 export interface FileRoutesById {
@@ -190,6 +206,7 @@ export interface FileRoutesById {
   '/app': typeof AppRouteWithChildren
   '/api/$': typeof ApiSplatRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/files': typeof ApiFilesRouteWithChildren
   '/api/overview': typeof ApiOverviewRoute
   '/api/people': typeof ApiPeopleRoute
   '/api/share': typeof ApiShareRoute
@@ -205,6 +222,7 @@ export interface FileRoutesById {
   '/og/$image': typeof OgImageRoute
   '/share/$shareId': typeof ShareShareIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/files/upload': typeof ApiFilesUploadRoute
   '/api/typing/$': typeof ApiTypingSplatRoute
 }
 export interface FileRouteTypes {
@@ -215,6 +233,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/api/$'
     | '/api/chat'
+    | '/api/files'
     | '/api/overview'
     | '/api/people'
     | '/api/share'
@@ -230,6 +249,7 @@ export interface FileRouteTypes {
     | '/og/$image'
     | '/share/$shareId'
     | '/api/auth/$'
+    | '/api/files/upload'
     | '/api/typing/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -238,6 +258,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/api/$'
     | '/api/chat'
+    | '/api/files'
     | '/api/overview'
     | '/api/people'
     | '/api/share'
@@ -253,6 +274,7 @@ export interface FileRouteTypes {
     | '/og/$image'
     | '/share/$shareId'
     | '/api/auth/$'
+    | '/api/files/upload'
     | '/api/typing/$'
   id:
     | '__root__'
@@ -261,6 +283,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/api/$'
     | '/api/chat'
+    | '/api/files'
     | '/api/overview'
     | '/api/people'
     | '/api/share'
@@ -276,6 +299,7 @@ export interface FileRouteTypes {
     | '/og/$image'
     | '/share/$shareId'
     | '/api/auth/$'
+    | '/api/files/upload'
     | '/api/typing/$'
   fileRoutesById: FileRoutesById
 }
@@ -285,6 +309,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   ApiSplatRoute: typeof ApiSplatRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiFilesRoute: typeof ApiFilesRouteWithChildren
   ApiOverviewRoute: typeof ApiOverviewRoute
   ApiPeopleRoute: typeof ApiPeopleRoute
   ApiShareRoute: typeof ApiShareRoute
@@ -333,6 +358,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/files': {
+      id: '/api/files'
+      path: '/api/files'
+      fullPath: '/api/files'
+      preLoaderRoute: typeof ApiFilesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/overview': {
@@ -440,6 +472,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/files/upload': {
+      id: '/api/files/upload'
+      path: '/upload'
+      fullPath: '/api/files/upload'
+      preLoaderRoute: typeof ApiFilesUploadRouteImport
+      parentRoute: typeof ApiFilesRoute
+    }
     '/api/typing/$': {
       id: '/api/typing/$'
       path: '/api/typing/$'
@@ -468,12 +507,25 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface ApiFilesRouteChildren {
+  ApiFilesUploadRoute: typeof ApiFilesUploadRoute
+}
+
+const ApiFilesRouteChildren: ApiFilesRouteChildren = {
+  ApiFilesUploadRoute: ApiFilesUploadRoute,
+}
+
+const ApiFilesRouteWithChildren = ApiFilesRoute._addFileChildren(
+  ApiFilesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   AppRoute: AppRouteWithChildren,
   ApiSplatRoute: ApiSplatRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiFilesRoute: ApiFilesRouteWithChildren,
   ApiOverviewRoute: ApiOverviewRoute,
   ApiPeopleRoute: ApiPeopleRoute,
   ApiShareRoute: ApiShareRoute,

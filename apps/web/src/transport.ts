@@ -1,4 +1,5 @@
-import { isLoaded, missingFiles } from './attachments'
+import { isStored, maxSentFiles, missingFiles } from './attachments'
+import type { StoredFile } from './attachments'
 import { historyMax, messageMax } from './limits'
 import type { ChatEvent, Conversation } from './server/turn'
 import type { Subject, Usage } from './contracts'
@@ -75,18 +76,20 @@ export function history(thread: Thread): Conversation {
     if (content.trim()) messages.push({ role: 'assistant', content: content.slice(0, historyMax) })
   })
   const recent = messages.slice(-15)
-  // Files go once: with this question, or for a follow-up with the last question that had any. Every
-  // other message only names its files, so a chat full of pictures never sends them all again.
-  const carrier = [...recent].reverse().find((message) => asked.get(message)?.attachments?.some(isLoaded))
-  recent.forEach((message) => {
+  // Files stay with the questions they came with, newest first, up to a limit. Past that, and for those
+  // sent before files were kept, a message only names them. One asked about twice goes with the newer question.
+  const carried = new Set<string>()
+  const carry = (files: readonly StoredFile[]) =>
+    files.filter(({ path }) => !carried.has(path) && carried.size < maxSentFiles && carried.add(path))
+  for (const message of [...recent].reverse()) {
     const files = asked.get(message)?.attachments ?? []
-    const loaded = message === carrier ? files.filter(isLoaded) : []
-    const missing = files.filter((file) => !loaded.some((sent) => sent === file))
+    const sent = carry(files.filter(isStored))
+    const missing = files.filter((file) => !file.path || !carried.has(file.path))
     const note = missing.length ? missingFiles(missing) : ''
     if (message !== recent.at(-1)) message.content = shorten(message.content, note)
     else if (message.content.length + note.length <= messageMax) message.content += note
-    if (loaded.length) message.attachments = loaded.map(({ name, mediaType, data }) => ({ name, mediaType, data }))
-  })
+    if (sent.length) message.attachments = sent.map(({ name, mediaType, size, path }) => ({ name, mediaType, size, path }))
+  }
   const entry = thread.entry
   const context = entry?.kind === 'lesson'
     ? { ...entry, covered: [...new Set([...entry.covered, ...replies.flatMap(r => r.status === 'done' ? r.covered ?? [] : [])])] }

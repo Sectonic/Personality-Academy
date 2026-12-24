@@ -1,8 +1,8 @@
 import type { TransactionSql } from 'postgres'
 import { db } from './db'
 
-const individual = { chat: 10, people: 40, analytics: 20 } as const
-const networkOnly = { share: 20, history: 120, polling: 360 } as const
+const individual = { chat: 10, people: 40, analytics: 20, upload: 20 } as const
+const networkOnly = { share: 20, history: 120, polling: 360, files: 600 } as const
 
 // One statement for both counters, sharing a fixed minute across all instances.
 // Check the network first so a blocked network cannot keep creating visitor rows.

@@ -197,7 +197,7 @@ test('an open chat has one button for the type, which says whether this chat use
 
 test('the chat composer holds that button in its own row, between Attach and the field', () => {
   const out = renderToStaticMarkup(<Composer variant="inline" label="Message" placeholder="Ask a follow-up" onSend={() => true} tools={<ChatType state="on" onSettings={() => {}} />} />)
-  const at = ['Attach images or text files', 'My type, on in this chat', '<textarea', 'Send message'].map((part) => out.indexOf(part))
+  const at = ['Attach files', 'My type, on in this chat', '<textarea', 'Send message'].map((part) => out.indexOf(part))
   expect(at).not.toContain(-1)
   expect(at).toEqual([...at].sort((a, b) => a - b))
 })

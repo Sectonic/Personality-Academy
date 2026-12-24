@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ResultsCard, Types, filtersOf } from './agent'
 import { UsageMeter } from './chat'
 import { Composer, actionOf, lengthNote } from './composer'
+import { AttachmentTray } from './AttachmentTray'
 import { FileChips } from './FileChips'
 import type { Page, Profile } from './contracts'
 import { Photo, Spectra, TypingExercise, poleOf } from './diagrams'
@@ -318,12 +319,26 @@ test('the composer says nothing about length until the limit is near, then count
   expect(lengthNote('a'.repeat(25_001))).toMatchObject({ over: true, count: '25,001 / 25,000' })
 })
 
-test('attached files are named, a picture shows itself while it is held, and only the composer can remove one', () => {
-  const files = [{ name: 'chart.png', mediaType: 'image/jpeg', data: 'AAAA' }, { name: 'notes.md', mediaType: 'text/markdown' }, { name: 'old.png', mediaType: 'image/png' }] as const
+test('sent files show what they are, from storage after a reload, and only a composer can remove one', () => {
+  const path = (ending: string) => `chat/${'a'.repeat(32)}/11111111-1111-4111-8111-111111111111.${ending}`
+  const files = [
+    { name: 'chart.png', mediaType: 'image/png', size: 48_000, path: path('png') },
+    { name: 'guide.pdf', mediaType: 'application/pdf', size: 2_400_000, path: path('pdf') },
+    { name: 'talk.mp3', mediaType: 'audio/mpeg', size: 9_000_000, path: path('mp3'), preview: 'blob:here' },
+    // Sent before files were kept, so there is nothing to open.
+    { name: 'old.png', mediaType: 'image/png' },
+  ] as const
   const sent = renderToStaticMarkup(<FileChips files={files} />)
   for (const { name } of files) expect(sent).toContain(name)
   expect(sent.match(/<img/g)).toHaveLength(1)
-  expect(sent).toContain('src="data:image/jpeg;base64,AAAA"')
-  expect(sent).not.toContain('<button')
-  expect(labels(renderToStaticMarkup(<FileChips files={files} onRemove={() => {}} />))).toEqual(['Attached files', 'Remove chart.png', 'Remove notes.md', 'Remove old.png'])
+  expect(sent).toContain(`<img src="/api/files?path=${encodeURIComponent(path('png'))}"`)
+  expect(sent).toContain('PDF · 2.4 MB')
+  // This page still holds the recording, so it plays from here.
+  expect(sent).toMatch(/<audio src="blob:here" preload="none"/)
+  expect(labels(sent)).toEqual(['Attached files', 'Open chart.png', 'Open guide.pdf', 'Play talk.mp3'])
+  const drafts = [{ key: 1, file: files[0] }, { key: 2, file: files[1], progress: 0.42 }]
+  const tray = renderToStaticMarkup(<AttachmentTray drafts={drafts} onRemove={() => {}} />)
+  expect(labels(tray)).toEqual(['Attached files', 'Open chart.png', 'Remove chart.png', 'Uploading guide.pdf', 'Cancel upload of guide.pdf'])
+  expect(tray).toContain('Uploading 42%')
+  expect(renderToStaticMarkup(<AttachmentTray drafts={[]} onRemove={() => {}} />)).toBe('')
 })

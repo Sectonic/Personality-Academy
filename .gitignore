@@ -49,3 +49,6 @@ __pycache__/
 *.sqlite-*
 /apps/web/data/
 /apps/web/media/
+
+# Local browser captures
+.screenshots/

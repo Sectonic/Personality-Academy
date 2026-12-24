@@ -16,7 +16,9 @@ import { analyze, directoryOverview } from '../src/server/analytics'
 import { db } from '../src/server/db'
 import { beginTurn, chats, editThread, readRun, turns } from '../src/server/chats'
 import { limit } from '../src/limits'
-import { networkPool, usage } from '../src/server/quota'
+import { fileUrl } from '../src/attachments'
+import { approveUpload, ownsFiles, sharesFile } from '../src/server/files'
+import { networkPool, takeUpload, usage } from '../src/server/quota'
 import { settle } from '../src/server/guards'
 import { axes, traitRow } from '../src/traits'
 import { resolveSubject, spectrumGroup } from '../src/server/spectra'
@@ -50,11 +52,12 @@ try {
   assert.equal((await readRun(id, run))?.message.status, 'stopped')
   assert.equal((await readRun(id, run))?.message.text, '')
   await editThread(id, { action: 'remove', id: inProgress })
-  // A turn knows when it was asked, what it cost, and what its files were called. Never the files.
+  // A turn knows when it was asked, what it cost, and where its files are. Never the files.
   const spendRun = randomUUID(), withFiles = randomUUID()
   assert.ok((await usage(id, network, true, new Date(+now + 2000), spendRun)).allowed)
-  const file = { name: 'notes.md', mediaType: 'text/markdown' as const }
-  const finishFiles = await beginTurn(id, withFiles, 'Read this', spendRun, undefined, [{ ...file, data: 'c2VjcmV0' }])
+  const { path } = approveUpload(id, { name: 'notes.md', mediaType: 'text/markdown', size: 12 })
+  const file = { name: 'notes.md', mediaType: 'text/markdown' as const, size: 12, path }
+  const finishFiles = await beginTurn(id, withFiles, 'Read this', spendRun, undefined, [{ ...file, preview: 'blob:only-this-page' }])
   await finishFiles({ text: 'Done', status: 'done', details: { steps: ['Writing the reply'] } })
   await settle(spendRun, 4321)
   const [joined] = await sql`select s.micro_usd::int as cost, m.created_at > now() - interval '1 minute' as fresh, m.details from chat_turn m
@@ -63,6 +66,31 @@ try {
   const [question, reply] = (await turns(id, withFiles)).messages
   assert.deepEqual(question.role === 'user' && question.attachments, [file])
   assert.ok(!('attachments' in reply))
+  // A file belongs to whoever uploaded it, and to whoever holds the chat after it moves to an account.
+  const stray = approveUpload(id, { name: 'a.txt', mediaType: 'text/plain', size: 1 }).path
+  assert.ok(await ownsFiles(id, [path, stray]))
+  assert.ok(!(await ownsFiles(secondId, [path])))
+  const heir = randomUUID()
+  await (await beginTurn(heir, withFiles, 'Moved here', undefined, undefined, [file]))({ text: 'Done', status: 'done' })
+  assert.ok(await ownsFiles(heir, [path, path]))
+  assert.ok(!(await ownsFiles(heir, [path, stray])))
+  // A shared copy opens the files in it, through its own link only.
+  const copy = await manageShares(heir, { threadId: withFiles, action: 'create' })
+  assert.ok(copy.files)
+  assert.equal((await manageShares(heir, { threadId: withFiles, action: 'create' })).links.length, 1)
+  const copyLink = copy.links[0].id
+  assert.ok(await sharesFile(copyLink, path))
+  assert.ok(!(await sharesFile(copyLink, stray)) && !(await sharesFile(randomUUID(), path)))
+  const [sharedQuestion] = (await snapshot(copyLink))!.messages
+  assert.deepEqual(sharedQuestion.role === 'user' && sharedQuestion.attachments, [{ ...file, preview: fileUrl(path, copyLink) }])
+  await editThread(heir, { action: 'remove', id: withFiles })
+  assert.ok(!(await sharesFile(copyLink, path)) && !(await ownsFiles(heir, [path])))
+  // One address can fill about a gigabyte a day.
+  const uploader = 'verify-' + randomUUID()
+  for (let i = 0; i < 40; i++) assert.ok(await takeUpload(uploader, 25_000_000, now))
+  assert.ok(!(await takeUpload(uploader, 1, now)))
+  assert.ok(await takeUpload(uploader, 1, new Date(+now + 86_400_000)))
+  await sql`delete from network_usage where fingerprint=${'upload:' + uploader}`
   // One run is one charge. Sending it again takes nothing.
   await assert.rejects(usage(id, network, true, new Date(+now + 3000), spendRun))
   await sql`delete from ai_spend where run=${spendRun}`

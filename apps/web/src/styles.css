@@ -203,6 +203,14 @@
     @media (hover: hover) { > button:hover::before { background: rgb(163 206 255 / 0.12); } }
   }
 }
+/* Where a recording has played to: a thin track with a round handle, both in the chip's own blues. */
+@utility audio-range {
+  height: 16px;
+  appearance: none;
+  background: linear-gradient(rgb(163 206 255 / 0.3), rgb(163 206 255 / 0.3)) center / 100% 3px no-repeat;
+  &::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--color-ice); }
+  &::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--color-ice); }
+}
 /* The hero's composer is the same control with a brighter ring and more light around it. */
 @utility composer-hero {
   --ring: linear-gradient(120deg, var(--color-ice), var(--color-sky) 40%, var(--color-azure));
