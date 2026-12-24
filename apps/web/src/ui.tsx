@@ -111,6 +111,8 @@ const ICONS = {
   play: <path d="M7 4.8v10.4L15.2 10z" fill="currentColor" />,
   prev: <path d="M12 5l-5 5 5 5" />,
   next: <path d="M8 5l5 5-5 5" />,
+  expand: <path d="M11.5 3.5h5v5M16.5 3.5L11 9M8.5 16.5h-5v-5M3.5 16.5L9 11" />,
+  collapse: <path d="M16.5 8.5h-5v-5M11.5 8.5L17 3M3.5 11.5h5v5M8.5 11.5L3 17" />,
   person: <path d="M13 6.8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4.2 16.5c.5-3.2 2.8-5 5.8-5s5.3 1.8 5.8 5Z" />,
   swap: <path d="M4.5 7.5h11M12.5 4.5l3 3-3 3M15.5 12.5h-11M7.5 9.5l-3 3 3 3" />,
 } as const
