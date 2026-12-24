@@ -96,6 +96,6 @@ ${initial ? 'Title the opening question.' : 'The topic has changed. Title the la
     maxRetries: 0,
     abortSignal: signal,
   })
-  meter?.lite(usage)
+  meter?.title(usage)
   return acceptedTitle(context, output.title)
 }

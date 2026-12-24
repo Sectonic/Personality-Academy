@@ -3,7 +3,7 @@ import { costMeter, dailyBudget, readJson, reserve } from './server/guards'
 
 test('estimate includes all steps, generated titles and multiple search queries', () => {
   const meter = costMeter(Date.UTC(2026, 11, 31))
-  meter.lite({ inputTokens: 1000, outputTokens: 100 })
+  meter.title({ inputTokens: 1000, outputTokens: 100 })
   meter.step({ inputTokens: 1000, outputTokens: 200 }, { webSearchQueries: ['a', 'b'] })
   meter.step({ inputTokens: 2000, outputTokens: 100 }, null)
   expect(meter.charge(true)).toBe(31775)
@@ -60,7 +60,7 @@ test('chat sessions expire and are scoped to the visitor', async () => {
 test('Flash 3.8 pricing switches at the 2027 boundary without changing auxiliary charges', () => {
   const meter = costMeter(Date.UTC(2027, 0, 1))
   meter.step({ inputTokens: 1000, outputTokens: 200 }, { webSearchQueries: ['a'] })
-  meter.lite({ inputTokens: 1000, outputTokens: 100 })
+  meter.title({ inputTokens: 1000, outputTokens: 100 })
   meter.inkling({ inputTokens: 1000, outputTokens: 100 })
   expect(meter.charge(true)).toBe(17800)
 })

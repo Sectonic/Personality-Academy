@@ -55,6 +55,13 @@ function agrees(claim: Claim, person: Listed) {
   return Object.entries(claim.parts).every(([part, { text }]) => (part === 'order' || part === 'alone' ? letters(text) === letters(right.order) : text === right[part as Part]))
 }
 
+// Leaves out every whole code the person did not give, for notes that must not become a source of types.
+export function withoutCodes(text: string, theirs: readonly string[]) {
+  const given = new Set(theirs.flatMap((each) => each.split('\n').flatMap(claimsIn)).map(({ code }) => code))
+  const claims = claimsIn(text).filter(({ full, code }) => full && !given.has(code))
+  return claims.reverse().reduce((kept, { start, end }) => kept.slice(0, start) + '[look it up]' + kept.slice(end), text)
+}
+
 type Word = { key: string; text: string; start: number; end: number }
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/['’.]/g, '').toLowerCase()
 const wordsIn = (text: string): Word[] =>
@@ -274,7 +281,7 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
       } else if (!claim.pair) {
         // “Type: …” under somebody’s name.
         const typed = TYPE_LABEL.test(text.slice(0, claim.start))
-        const next = subjects.filter((subject) => subject.start >= claim.end && subject.end <= (claims[i + 1]?.start ?? text.length))
+        const next = subjects.filter((subject) => subject.start >= claim.end && subject.end <= (claims[i + 1]?.start ?? text.length) && !/[.!?;][*_`)”"]*\s/.test(text.slice(claim.end, subject.start)))
         if (next.length) for (const subject of next) judge(claim, subject, false)
         else if (outsider && names && typed) reject(claim, stranded(outsider), false)
         else if (about && claim.full && !stated.has(about) && !evidence.has(claim.code) && !given.has(claim.code)) judge(claim, { start: 0, end: 0, people: [about], name: about.name }, typed)
@@ -337,6 +344,11 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
     // What a tool returned this turn.
     allow(result: unknown) {
       for (const code of codesOf([JSON.stringify(result) ?? ''])) evidence.add(code)
+    },
+    // What the person wrote earlier in the chat, found again this turn.
+    recall(texts: readonly string[]) {
+      for (const code of codesOf(texts)) given.add(code)
+      for (const word of texts.flatMap(wordsIn)) theirWords.add(word.key)
     },
     push(chunk: string, end = false) {
       let out = ''

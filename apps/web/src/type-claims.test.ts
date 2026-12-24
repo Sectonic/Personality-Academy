@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { roster, typeGuard } from './type-claims'
+import { roster, typeGuard, withoutCodes } from './type-claims'
 import type { Listed } from './type-claims'
 
 const rows: Listed[] = [
@@ -101,6 +101,19 @@ test('a code the person proposed is repeated with a note that keeps the answer h
   expect(failed).toBe(false)
 })
 
+test('what the person said long ago still counts once it is looked up again', () => {
+  const guard = typeGuard(people)
+  guard.recall(['My friend Sarah Lee is MF Fe/Se PC/S(B)'])
+  const text = 'You told me Sarah Lee is `MF Fe/Se PC/S(B)`.'
+  expect(guard.push(text, true)).toBe(text)
+  expect(guard.failed).toBe(false)
+})
+
+test('notes keep only the codes the person gave', () => {
+  const theirs = ['My sister Mara is MF Ti/Ne CP/S(B).']
+  expect(withoutCodes('Mara is MF Ti/Ne CP/S(B). Keanu Reeves was shown as FF Ti/Se CS/P(B) #4. Ni/Te makes Blast.', theirs)).toBe('Mara is MF Ti/Ne CP/S(B). Keanu Reeves was shown as [look it up]. Ni/Te makes Blast.')
+})
+
 test('the person’s own type is not a pass for the celebrities said to share it', () => {
   const mine = { theirs: ['My type is FF Ni/Te BP/C(S). Which famous people share it?'] }
   expect(read('* **Ricky Martin**: `FF Ni/Te BP/C(S)`', mine)).toMatchObject({ out: '* **Ricky Martin**: no verified type in the OPS directory', unlisted: ['Ricky Martin'] })
@@ -113,6 +126,12 @@ test('the person’s own type is not a pass for the celebrities said to share it
   untouched('Your type, `FF Ni/Te BP/C(S)`, differs from Taylor Swift in the lead.', mine)
   untouched('Unlike Taylor Swift, you lead with Ni: `FF Ni/Te BP/C(S)`.', mine)
   untouched('**FF Ni/Te BP/C(S)**\n\n- **Core Drive**: organizing\n- Blast comes first\n', mine)
+})
+
+test('a code is not paired with someone in the next sentence', () => {
+  const chat = { theirs: ['My friend Tobias is FM Se/Fi CP/S(B).', 'What about Ellen DeGeneres and Keanu Reeves?'] }
+  untouched('Tobias now identifies as FM Se/Fi CP/S(B). We also discussed Ellen DeGeneres and Keanu Reeves.', chat)
+  untouched('A type like `FF Ni/Te BP/C(S)` leads with Ni. Ellen DeGeneres does not.')
 })
 
 test('a full name counts however it is capitalized', () => {

@@ -15,7 +15,7 @@ import { rate, type Meter } from './guards'
 import { decideTitle, titleContext } from './titles'
 import { streamText, tool, stepCountIs } from 'ai'
 import { z } from 'zod'
-import { conversationSearch } from './recall'
+import { conversationSearch, theirWords } from './recall'
 import type { WebSource } from './grounding'
 import { practiceSchema } from './practice'
 import { replyBlocks, visualMarker } from '../inline'
@@ -24,8 +24,8 @@ import { savedTypeTools } from './saved-type-tools'
 import type { beginTurn } from './chats'
 import type { AgentVisual as Visual } from '../contracts'
 import { directory, previewPeople } from './people'
-import { dueForSummary, latestCompaction, sinceSummary, summarize } from './compaction'
-import { listedCode, roster, typeGuard } from '../type-claims'
+import { dueForSummary, latestCompaction, sinceSummary, summarize, summaryText, unsentTurns } from './compaction'
+import { listedCode, roster, typeGuard, withoutCodes } from '../type-claims'
 import { codeOf } from '../ops'
 import { logServerError } from './log'
 
@@ -74,10 +74,11 @@ export function respond(
         logServerError('[chat] directory unavailable', error, { route: '/api/chat' })
         return roster([])
       })
-      const checkTypes = () =>
+      const saidBy = (from: typeof messages) => [...from.filter(({ role }) => role === 'user').map(({ content }) => content), ...(earlier?.facts.map(({ text }) => text) ?? [])]
+      const checkTypes = (from = messages) =>
         typeGuard(people, {
-          theirs: [...messages.filter(({ role }) => role === 'user').map(({ content }) => content), ...(earlier ? [earlier.summary] : []), ...(plan.savedType ? [codeOf(plan.savedType)] : [])],
-          earlier: messages.filter(({ role }) => role === 'assistant').map(({ content }) => content.split('\nDisplayed: ')[0]),
+          theirs: [...saidBy(from), ...(plan.savedType ? [codeOf(plan.savedType)] : [])],
+          earlier: from.filter(({ role }) => role === 'assistant').map(({ content }) => content.split('\nDisplayed: ')[0]),
           // A file can hold the types of people the directory has never heard of.
           names: !hasFiles,
         })
@@ -114,16 +115,22 @@ export function respond(
               .catch(() => undefined)
           : undefined
       // So does the summary of earlier turns, which is for the next reply.
-      const due = scope && process.env.GEMINI_API_KEY ? dueForSummary(messages, scope.run) : undefined
-      const pendingSummary =
-        due &&
-        summarize(due.older, earlier?.summary, AbortSignal.any([requestSignal, AbortSignal.timeout(15_000)]), scope?.meter)
-          // Checked against the turns it was made from, so only a type the person gave can be carried on.
-          .then((summary) => summary && checkTypes().push(summary, true))
-          .catch((error) => {
+      const pendingSummary = scope && process.env.GEMINI_API_KEY
+        ? (async () => {
+            const { unsent, sent } = await unsentTurns(scope.visitor, body.threadId, scope.run, messages, earlier)
+            const due = dueForSummary(sent, scope.run, unsent)
+            if (!due) return
+            const { facts, recap } = await summarize(due.older, earlier, AbortSignal.any([requestSignal, AbortSignal.timeout(25_000)]), scope.meter)
+            // Checked against the turns it was made from, so only a type the person gave can be carried on.
+            const all = [...unsent, ...sent]
+            const lines = facts.map(({ text }) => text.replace(/\s+/g, ' '))
+            const checked = withoutCodes(checkTypes(all).push([...lines, '', recap].join('\n'), true), saidBy(all)).split('\n')
+            return { facts: facts.map((fact, i) => ({ ...fact, text: checked[i] })), recap: checked.slice(facts.length + 1).join('\n'), from: due.from }
+          })().catch((error) => {
             if (!requestSignal.aborted) logServerError('[chat] summary failed', error, { route: '/api/chat' })
             return undefined
           })
+        : undefined
       let status: 'done' | 'stopped' | 'error' = 'done'
       const started = Date.now()
       const deadline = AbortSignal.timeout(180_000)
@@ -176,7 +183,7 @@ export function respond(
             : []
         const instructions = systemPrompt({ ...plan, hasFiles }, sources)
         const prompt = () => [
-          ...modelMessages(messages, body.entry, files, earlier?.summary),
+          ...modelMessages(messages, body.entry, files, earlier && summaryText(earlier)),
           ...(correction ? [{ role: 'user' as const, content: correction }] : []),
         ]
         for (let attempt = 1; attempt <= 3; attempt++) {
@@ -300,6 +307,7 @@ export function respond(
             const finishText = () => show(types.push(links.push('', true), true))
             for await (const part of result.fullStream) {
               if (part.type === 'tool-result') types.allow(part.output)
+              if (part.type === 'tool-result' && part.toolName === 'searchConversation') types.recall(theirWords(part.output))
               if (part.type === 'tool-result' && part.toolName === 'searchKnowledge' && Array.isArray(part.output))
                 for (const { title, kind } of part.output) scope?.onSource?.({ title, kind })
               if (part.type === 'tool-call') activity(toolActivity(part.toolName))
@@ -469,8 +477,8 @@ export function respond(
           }
           if (requestSignal.aborted) status = 'stopped'
         }
-        const summary = status === 'done' ? await pendingSummary : undefined
-        const details = { ...(due && summary && { compaction: { summary, from: due.from } }), ...(steps.length && { steps }), ...(covered && { covered }), ...(personalized && { personalized: true }) }
+        const compaction = status === 'done' ? await pendingSummary : undefined
+        const details = { ...(compaction && { compaction }), ...(steps.length && { steps }), ...(covered && { covered }), ...(personalized && { personalized: true }) }
         const savedTitle = await save({ ...reply, status, visuals, title, recallKeys: recall.used, details })
         if (covered && status === 'done') emit({ covered })
         if (savedTitle) emit({ title: savedTitle })

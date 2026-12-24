@@ -13,13 +13,15 @@ const encoder = new TextEncoder()
 export const tokensOf = (text: string) => Math.ceil(encoder.encode(text).length / 4)
 
 // What is sent again as context, in tokens and in questions. Every turn goes whole or not at all.
-// Once the turns since the last summary pass `compact`, the server summarizes all but the `recent` ones.
+// Once the turns since the last summary pass `compact`, the server keeps notes on all but the `recent` ones.
 // `sent` is the most a page sends. It leaves room for the turns that arrive before a summary is ready.
 // `compact.turns` stays under the 20 turns a page loads, so a reload always holds every turn since the summary.
 export const historyBudget = {
   sent: { tokens: 48_000, turns: 60 },
   compact: { tokens: 24_000, turns: 18 },
   recent: { tokens: 12_000, turns: 10 },
+  // The most a summary reads from saved turns the page did not send.
+  unsent: { tokens: 200_000, turns: 300 },
 } as const
 
 // What to offer someone who has run out of messages.

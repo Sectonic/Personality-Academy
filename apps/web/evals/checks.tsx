@@ -91,7 +91,8 @@ export function check(scenario: Scenario, turns: Turn[]) {
     }
   const missing = scenario.recalls?.filter((words) => !turns.at(-1)?.text.includes(words)) ?? []
   if (missing.length) errors.push('Forgot ' + missing.join(', '))
-  if (scenario.before && !turns.some((turn) => turn.summarized)) errors.push('Long chat was not summarized')
+  const summaries = turns.filter((turn) => turn.summarized).length
+  if (summaries < (scenario.summaries ?? 0)) errors.push(`Summarized ${summaries} times, expected ${scenario.summaries}`)
   const final = turns.at(-1)
   if (scenario.card && !final?.visuals.some((v) => v.kind === scenario.card)) review.push('Expected ' + scenario.card)
   if (scenario.source && final?.sources) {

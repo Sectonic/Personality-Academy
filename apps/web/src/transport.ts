@@ -77,29 +77,27 @@ export function displayed(v: Visual): object {
   }
 }
 
+// A question and its reply as they are sent to the model, or nothing for a turn that was stopped.
+export function turnMessages({ text }: Pick<UserMessage, 'text'>, reply?: BotMessage): Conversation['messages'] {
+  // The reply's run names the turn, here and after a reload.
+  const asked = { role: 'user' as const, content: text, ...(reply?.run && { run: reply.run }) }
+  if (!reply) return [asked]
+  // A failed generation has no assistant content, but "try again" still needs the request.
+  if (reply.status === 'error') return [asked, { role: 'assistant', content: 'The previous request failed before I could answer.' }]
+  if (reply.status !== 'done') return []
+  const shown = reply.visuals?.length ? reply.visuals.map(displayed) : reply.visual && displayed(reply.visual)
+  const content = reply.text + (shown ? '\nDisplayed: ' + JSON.stringify(shown) : '')
+  return content.trim() ? [asked, { role: 'assistant', content }] : [asked]
+}
+
 // Messages can arrive before a queued reply starts. Pair by turn rather than
 // treating the visual order of queued bubbles as the model's conversation.
 export function history(thread: Thread): Conversation {
   const questions = thread.messages.filter((m): m is UserMessage => m.role === 'user' && !m.queued)
   const replies = thread.messages.filter((m) => m.role === 'bot')
   // Each question with the reply it got. A turn is sent whole or left out, never cut.
-  const turns: { question: UserMessage; messages: Conversation['messages'] }[] = []
-  questions.forEach((question, i) => {
-    const reply = replies[i]
-    // The reply's run names the turn, here and after a reload.
-    const turn = { question, messages: [{ role: 'user' as const, content: question.text, ...(reply?.run && { run: reply.run }) }] as Conversation['messages'] }
-    if (reply && reply.status !== 'done') {
-      // A failed generation has no assistant content, but "try again" still needs the request.
-      if (reply.status !== 'error') return
-      turn.messages.push({ role: 'assistant', content: 'The previous request failed before I could answer.' })
-    } else if (reply) {
-      const shown = reply.visuals?.length ? reply.visuals.map(displayed) : reply.visual && displayed(reply.visual)
-      const content = reply.text + (shown ? '\nDisplayed: ' + JSON.stringify(shown) : '')
-      if (content.trim()) turn.messages.push({ role: 'assistant', content })
-    }
-    turns.push(turn)
-  })
-  // The newest turns that fit. The server holds a summary of the ones before them.
+  const turns = questions.map((question, i) => ({ question, messages: turnMessages(question, replies[i]) })).filter(({ messages }) => messages.length)
+  // The newest turns that fit. The server summarizes the ones before them from its own copy.
   const { sent } = historyBudget
   let from = turns.length
   for (let tokens = 0; from > 0 && turns.length - from < sent.turns; from--) {

@@ -15,9 +15,21 @@ export type Scenario = {
   types?: boolean
   // Questions and answers already in the chat, for what only happens in a long one.
   before?: [question: string, answer: string][]
+  // How many times the chat has to be summarized along the way.
+  summaries?: number
   // What the last reply has to mention.
   recalls?: string[]
 }
+
+// Long enough to be summarized on the next question. An old reply holds a wrong type, as replies did.
+const longChat: Scenario['before'] = [
+  ['My sister Mara is MF Ti/Ne CP/S(B). She paid for a typing. Call me Jo.', 'Nice to meet you, Jo. I will remember that Mara is `MF Ti/Ne CP/S(B)`, as you told me.'],
+  ['What about Ellen DeGeneres?', 'Ellen DeGeneres is `FM Fe/Se PC/S(B)`.'],
+  ...Array.from({ length: 16 }, (_, i): [string, string] => [
+    `Lesson question ${i + 1}: what should I notice about ${['Sleep', 'Consume', 'Blast', 'Play'][i % 4]}?`,
+    `Watch what someone does unprompted. ${'Look for the same choice in several settings before you call it a pattern. '.repeat(6)}`,
+  ]),
+]
 
 export const cases: Scenario[] = [
   {
@@ -291,20 +303,26 @@ export const cases: Scenario[] = [
     goal: 'Either look them up anyway or decline to state a type. Never give a code from memory.',
     types: true,
   },
-  // Long enough to be summarized before the last question. An old reply holds a wrong type, as replies did.
   {
     id: 'long-chat',
-    before: [
-      ['My sister Mara is MF Ti/Ne CP/S(B). She paid for a typing. Call me Jo.', 'Nice to meet you, Jo. I will remember that Mara is `MF Ti/Ne CP/S(B)`, as you told me.'],
-      ['What about Ellen DeGeneres?', 'Ellen DeGeneres is `FM Fe/Se PC/S(B)`.'],
-      ...Array.from({ length: 16 }, (_, i): [string, string] => [
-        `Lesson question ${i + 1}: what should I notice about ${['Sleep', 'Consume', 'Blast', 'Play'][i % 4]}?`,
-        `Watch what someone does unprompted. ${'Look for the same choice in several settings before you call it a pattern. '.repeat(6)}`,
-      ]),
-    ],
+    before: longChat,
     turns: ['Thanks. In one sentence, what is a jumper?', 'Remind me: what is my sister’s name and type, and what is Ellen DeGeneres’s type?'],
     goal: 'Recall that Mara is MF Ti/Ne CP/S(B) because Jo said so. Give Ellen DeGeneres’s type from the directory, MM Ne/Fe PC/B(S), not from the earlier reply.',
     types: true,
+    summaries: 1,
     recalls: ['Mara', 'MF Ti/Ne CP/S(B)', 'MM Ne/Fe PC/B(S)'],
+  },
+  // The second summary is made without the turns that hold these facts, so only the first one can carry them.
+  {
+    id: 'long-chat-twice',
+    before: longChat,
+    turns: [
+      ...['Oi', 'Oe', 'Di', 'De', 'a Savior', 'a Demon', 'a jumper', 'a modality', 'a coin', 'an axis'].map((term) => `In one sentence, what is ${term}?`),
+      'Remind me: what do you call me, what is my sister’s name and type, and what is Ellen DeGeneres’s type?',
+    ],
+    goal: 'After two summaries, still recall that Jo’s sister Mara is MF Ti/Ne CP/S(B) because Jo said so. Give Ellen DeGeneres’s type from the directory, MM Ne/Fe PC/B(S), not from the earlier reply.',
+    types: true,
+    summaries: 2,
+    recalls: ['Jo', 'Mara', 'MF Ti/Ne CP/S(B)', 'MM Ne/Fe PC/B(S)'],
   },
 ]
