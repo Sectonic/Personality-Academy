@@ -1,10 +1,12 @@
 import { upgraded } from './people-filter'
 import { isStored, maxSentFiles, missingFiles } from './attachments'
 import type { StoredFile } from './attachments'
-import { historyMax, messageMax } from './limits'
+import { historyBudget, messageMax, tokensOf } from './limits'
 import type { ChatEvent, Conversation } from './server/turn'
-import type { Subject, Usage } from './contracts'
-import { codeOf } from './ops'
+import type { Exercise, Profile, Subject, TraitPole, Usage } from './contracts'
+import { EXAMPLE, PEOPLE, PERSON_IDS, codeOf, orderCode, placeOf } from './ops'
+import type { PersonId, TypeSpec } from './ops'
+import { CASE } from './script'
 import type { Visual } from './script'
 import type { BotMessage, Thread, UserMessage } from './threads'
 
@@ -14,82 +16,112 @@ export async function readUsage(): Promise<Usage> {
   return response.json()
 }
 
+const describePerson = ({ name, code, type }: Pick<Profile, 'name' | 'code' | 'type'>) => ({ name, code, social: type?.social ?? null })
+const describeType = (type: TypeSpec) => ({ code: codeOf(type), social: type.social })
+const describeFeatured = (id: PersonId) => ({ name: PEOPLE[id].name, ...describeType(PEOPLE[id]) })
+
 function describeSubject(s: Subject) {
-  if (s.kind === 'person') return { name: s.person.name, code: s.person.code, social: s.person.type?.social }
-  if (s.kind === 'type') return { code: codeOf(s.type), social: s.type.social }
-  return { order: s.order }
+  if (s.kind === 'person') return describePerson(s.person)
+  if (s.kind === 'type') return describeType(s.type)
+  return { order: orderCode(s.order) }
 }
 
-// Keep enough of the visual for a follow-up like “same people, but on Gathering”.
-function displayed(v?: Visual) {
-  switch (v?.kind) {
+const describePole = ({ low, high, best, worst, total }: TraitPole) => ({ percent: [low, high], rank: [best, worst], of: total })
+const describeExercise = ({ clues, steps, read }: Exercise) => ({
+  steps: steps.map(({ clue, question, options, answer, why }) => ({ observation: clues[clue].text, prompted: clues[clue].prompted, question, options, answer, why })),
+  read,
+})
+
+// Everything a card showed, so a follow-up like “same people, but on Gathering” or “what was the second
+// one’s type?” has it. Every kind of card has to answer here.
+export function displayed(v: Visual): object {
+  switch (v.kind) {
     case 'webSources':
-      return { sources: v.links.map(link => link.title) }
+      return { sources: v.links.map(({ title, url }) => ({ title, url })) }
     case 'analytics':
       return v.chart
     case 'results':
-      return { query: upgraded(v.page.query), total: v.page.total, people: v.page.people.map((p) => p.name) }
+      return { query: upgraded(v.page.query), total: v.page.total, people: v.page.people.map(describePerson) }
     case 'profile':
-      return { person: v.person.name, code: v.person.code }
+      return describePerson(v.person)
     case 'pair':
-      return { people: v.people.map((p) => p.name) }
+      return { people: v.people.map(describePerson) }
     case 'diagram':
-      return { code: codeOf(v.type), social: v.type.social }
+      return describeType(v.type)
     case 'types':
       return v.subjects.map(describeSubject)
     case 'spectra':
-      return v.rows.map(({ left, right, points }) => ({ left, right, points: points.map(({ label, low, high }) => ({ label, low, high })) }))
+      return v.rows.map(({ left, right, points }) => ({
+        left,
+        right,
+        points: points.map(({ label, low, high, leftPole, rightPole }) => ({
+          label, low, high,
+          ...(leftPole && { [left]: describePole(leftPole) }),
+          ...(rightPole && { [right]: describePole(rightPole) }),
+        })),
+      }))
     case 'practice':
-      return v.exercise.steps.map((s) => ({ observation: v.exercise.clues[s.clue].text, question: s.question, answer: s.answer }))
+      return describeExercise(v.exercise)
+    case 'type':
+      return v.of === 'example' ? describeType(EXAMPLE) : describeFeatured(v.of)
+    case 'compare':
+      return [v.a, v.b].map(describeFeatured)
+    case 'people':
+      return { people: PERSON_IDS.map(describeFeatured) }
+    case 'stack':
+      return { order: orderCode(v.order) }
+    case 'spectrum':
+      return { order: orderCode(v.order), energy: placeOf(v.order) }
+    case 'case':
+      return describeExercise(CASE)
   }
 }
-
-// An older message, cut to what is worth paying to send again.
-const CUT = '\n[The rest of this message was cut.]'
-const shorten = (text: string, note: string) => (text.length + note.length > historyMax ? text.slice(0, historyMax - CUT.length - note.length) + CUT : text) + note
 
 // Messages can arrive before a queued reply starts. Pair by turn rather than
 // treating the visual order of queued bubbles as the model's conversation.
 export function history(thread: Thread): Conversation {
   const questions = thread.messages.filter((m): m is UserMessage => m.role === 'user' && !m.queued)
   const replies = thread.messages.filter((m) => m.role === 'bot')
-  const messages: Conversation['messages'] = []
-  const asked = new Map<Conversation['messages'][number], UserMessage>()
-  const ask = (q: UserMessage) => {
-    const message = { role: 'user' as const, content: q.text }
-    asked.set(message, q)
-    messages.push(message)
-  }
-  questions.forEach((q, i) => {
+  // Each question with the reply it got. A turn is sent whole or left out, never cut.
+  const turns: { question: UserMessage; messages: Conversation['messages'] }[] = []
+  questions.forEach((question, i) => {
     const reply = replies[i]
+    // The reply's run names the turn, here and after a reload.
+    const turn = { question, messages: [{ role: 'user' as const, content: question.text, ...(reply?.run && { run: reply.run }) }] as Conversation['messages'] }
     if (reply && reply.status !== 'done') {
       // A failed generation has no assistant content, but "try again" still needs the request.
-      if (reply.status === 'error') {
-        ask(q)
-        messages.push({ role: 'assistant', content: 'The previous request failed before I could answer.' })
-      }
-      return
+      if (reply.status !== 'error') return
+      turn.messages.push({ role: 'assistant', content: 'The previous request failed before I could answer.' })
+    } else if (reply) {
+      const shown = reply.visuals?.length ? reply.visuals.map(displayed) : reply.visual && displayed(reply.visual)
+      const content = reply.text + (shown ? '\nDisplayed: ' + JSON.stringify(shown) : '')
+      if (content.trim()) turn.messages.push({ role: 'assistant', content })
     }
-    ask(q)
-    if (!reply) return
-    const context = reply.visuals?.length ? reply.visuals.map(displayed) : displayed(reply.visual)
-    const content = reply.text.slice(0, 3200) + (context ? '\nDisplayed: ' + JSON.stringify(context) : '')
-    if (content.trim()) messages.push({ role: 'assistant', content: content.slice(0, historyMax) })
+    turns.push(turn)
   })
-  const recent = messages.slice(-15)
+  // The newest turns that fit. The server holds a summary of the ones before them.
+  const { sent } = historyBudget
+  let from = turns.length
+  for (let tokens = 0; from > 0 && turns.length - from < sent.turns; from--) {
+    const { question, messages } = turns[from - 1]
+    // The question being asked has a limit of its own.
+    if (from < turns.length) tokens += messages.reduce((sum, { content }) => sum + tokensOf(content), tokensOf(missingFiles(question.attachments ?? [])))
+    if (tokens > sent.tokens) break
+  }
+  const recent = turns.slice(from)
   // Files stay with the questions they came with, newest first, up to a limit. Past that, and for those
   // sent before files were kept, a message only names them. One asked about twice goes with the newer question.
   const carried = new Set<string>()
   const carry = (files: readonly StoredFile[]) =>
     files.filter(({ path }) => !carried.has(path) && carried.size < maxSentFiles && carried.add(path))
-  for (const message of [...recent].reverse()) {
-    const files = asked.get(message)?.attachments ?? []
-    const sent = carry(files.filter(isStored))
+  for (const turn of [...recent].reverse()) {
+    const [message] = turn.messages
+    const files = turn.question.attachments ?? []
+    const kept = carry(files.filter(isStored))
     const missing = files.filter((file) => !file.path || !carried.has(file.path))
     const note = missing.length ? missingFiles(missing) : ''
-    if (message !== recent.at(-1)) message.content = shorten(message.content, note)
-    else if (message.content.length + note.length <= messageMax) message.content += note
-    if (sent.length) message.attachments = sent.map(({ name, mediaType, size, path }) => ({ name, mediaType, size, path }))
+    if (turn !== recent.at(-1) || message.content.length + note.length <= messageMax) message.content += note
+    if (kept.length) message.attachments = kept.map(({ name, mediaType, size, path }) => ({ name, mediaType, size, path }))
   }
   const entry = thread.entry
   const context = entry?.kind === 'lesson'
@@ -98,7 +130,7 @@ export function history(thread: Thread): Conversation {
   // Retry appends a new turn. A failed welcome still needs the lesson opening.
   const retryOpening = entry?.kind === 'lesson' && !thread.before && questions.length > 1 &&
     questions.every(q => q.text === questions[0].text) && replies.every(r => r.status === 'error' || r.status === 'stopped')
-  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1 || retryOpening, messages: recent }
+  return { ...(context && { entry: context }), threadId: thread.id, firstTurn: thread.messages.length === 1 || retryOpening, messages: recent.flatMap((turn) => turn.messages) }
 }
 
 export async function streamReply(

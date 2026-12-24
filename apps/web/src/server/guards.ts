@@ -110,7 +110,8 @@ export function costMeter(now = Date.now()) {
     decision(inputTokens: number) {
       total += decisionCost(inputTokens)
     },
-    title(usage: Tokens) {
+    // Gemini 3.1 Flash-Lite, for titles and summaries.
+    lite(usage: Tokens) {
       total += Math.ceil((usage.inputTokens ?? 4000) * 0.25 + (usage.outputTokens ?? 100) * 1.5)
     },
     inkling(usage: Tokens) {

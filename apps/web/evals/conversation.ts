@@ -1,9 +1,11 @@
 import '../db/require-local'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { inspect, type Turn } from './checks'
+import { inspect, typeErrors, type Turn } from './checks'
+import { extractCodes } from './schema'
 import { cases, type Scenario } from './cases'
 import { respond, type SourceReference } from '../src/server/agent'
 import { conversation, replyText, replyVisuals, type ChatEvent } from '../src/server/turn'
+import { beginTurn } from '../src/server/chats'
 import { chatMode, flashModel } from '../src/server/provider'
 import { costMeter } from '../src/server/guards'
 import { db } from '../src/server/db'
@@ -29,10 +31,18 @@ await writeFile(
   }),
 )
 
+const listed = await db()<{ name: string; code: string }[]>`select name, type_code as code from person where listed`
+
 async function play(scenario: Scenario) {
   const messages: Message[] = []
   const id = crypto.randomUUID()
   const turns: Turn[] = []
+  // Turns are saved as they are on the site, so a summary reaches the next one. They are removed at the end.
+  for (const [question, answer] of scenario.before ?? []) {
+    const run = crypto.randomUUID()
+    await (await beginTurn(id, id, question, run))({ text: answer, status: 'done' })
+    messages.push({ role: 'user', id: crypto.randomUUID(), text: question, queued: false, seq: messages.length }, { role: 'bot', id: run, run, text: answer, seq: messages.length + 1, status: 'done' })
+  }
   for (const question of scenario.turns) {
     messages.push({ role: 'user', id: crypto.randomUUID(), text: question, queued: false, seq: messages.length })
     const body = conversation.parse(
@@ -41,7 +51,10 @@ async function play(scenario: Scenario) {
     const meter = costMeter()
     const run = crypto.randomUUID()
     const sources: SourceReference[] = []
+    const caught: string[] = []
+    const save = await beginTurn(id, id, question, run, scenario.entry)
     let saved = false
+    let summarized = false
     let recalled = 0
     const stream = respond(
       body,
@@ -49,8 +62,10 @@ async function play(scenario: Scenario) {
       async (reply) => {
         saved = reply.status === 'done'
         recalled = (reply.recallKeys?.length ?? 0) / 2
+        summarized = !!reply.details?.compaction
+        return save(reply)
       },
-      { visitor: id, network: id, run, meter, onSource: (hit) => sources.push(hit) },
+      { visitor: id, network: id, run, meter, onSource: (hit) => sources.push(hit), onWrongType: (line) => caught.push(line) },
     )
     const events: ChatEvent[] = (await new Response(stream).text())
       .trim()
@@ -73,6 +88,9 @@ async function play(scenario: Scenario) {
       visuals,
       steps,
       recalled,
+      typeErrors: typeErrors(text, listed, [...(scenario.before ?? []).map(([question]) => question), ...scenario.turns].flatMap(extractCodes)),
+      caught,
+      summarized,
       ok,
       microUsd: meter.charge(ok),
     })
@@ -80,6 +98,7 @@ async function play(scenario: Scenario) {
     messages.push({
       role: 'bot',
       id: run,
+      run,
       text,
       visuals,
       seq: messages.length,
@@ -90,6 +109,7 @@ async function play(scenario: Scenario) {
         .find((e) => 'covered' in e)?.covered,
     })
   }
+  await db()`delete from chat_thread where visitor=${id}`
   await writeFile(dir + '/' + scenario.id + '.json', JSON.stringify(turns, null, 2))
   const ok = turns.every((t) => t.ok) && turns.length === scenario.turns.length
   console.log(

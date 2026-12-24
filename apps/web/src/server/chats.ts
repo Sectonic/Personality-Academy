@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { TransactionSql } from 'postgres'
 import type { BotMessage, Message, Thread } from '../threads'
 import type { Visual } from '../script'
+import type { Compaction } from './compaction'
 import { restoreSpectrum } from './spectra'
 import { db } from './db'
 import { deleteFiles } from './files'
@@ -146,8 +147,9 @@ export async function chats(visitor: string, recent?: string, selected?: string)
 }
 
 // `personalized` marks a reply written with the user's saved type at hand, so Share can say so.
-// `attachments` belongs to the question. The rest belongs to the reply.
-type TurnDetails = { steps?: string[]; covered?: number[]; personalized?: boolean; attachments?: Attachment[] }
+// `attachments` belongs to the question. The rest belongs to the reply. `compaction` summarizes earlier turns
+// for the next reply and never leaves the server.
+type TurnDetails = { steps?: string[]; covered?: number[]; personalized?: boolean; attachments?: Attachment[]; compaction?: Compaction }
 type Row = { details?: TurnDetails | null; id: string; run: string | null; question: string; answer: string; visual: Visual | Visual[] | null; status: BotMessage['status'] }
 
 export function botRow(row: Row): BotMessage {
@@ -155,7 +157,7 @@ export function botRow(row: Row): BotMessage {
   for (const visual of visuals) {
     if (visual.kind === 'spectra') visual.rows = visual.rows.map(restoreSpectrum)
   }
-  const { attachments: _, ...details } = row.details ?? {}
+  const { attachments: _files, compaction: _summary, ...details } = row.details ?? {}
   return {
     id: 'r' + row.id, seq: 0, role: 'bot', text: row.answer, status: row.status,
     ...details,

@@ -6,6 +6,8 @@ import type { CoinId, Selection } from '../coins'
 import type { Page, Profile, Search } from '../contracts'
 import { meets, termOf } from '../people-filter'
 import { codeOf } from '../ops'
+import { roster } from '../type-claims'
+import type { Listed, Roster } from '../type-claims'
 import { db } from './db'
 
 export const filters = z
@@ -91,6 +93,17 @@ export function conditions(query: Search) {
       ${query.mod ? sql`and t.modality=${query.mod}` : sql``}
       ${query.animals ? sql`and t.animals like ${query.animals + '%'}` : sql``}
       ${query.social ? sql`and p.social=${query.social}` : sql``}`
+}
+
+// Everyone listed, to check the types a reply gives. Read again every few minutes, since an import can change it.
+let everyone: { until: number; people: Promise<Roster> } | undefined
+export function directory(): Promise<Roster> {
+  if (!everyone || everyone.until < Date.now()) {
+    const people = (async () => roster(await db()<Listed[]>`select name, type_code as code, social from person where listed`))()
+    everyone = { until: Date.now() + 5 * 60_000, people }
+    people.catch(() => (everyone = undefined))
+  }
+  return everyone.people
 }
 
 export function previewPeople(query: Search) {
