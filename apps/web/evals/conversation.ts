@@ -38,11 +38,14 @@ async function play(scenario: Scenario) {
   const id = crypto.randomUUID()
   const turns: Turn[] = []
   // Turns are saved as they are on the site, so a summary reaches the next one. They are removed at the end.
-  for (const [question, answer] of scenario.before ?? []) {
-    const run = crypto.randomUUID()
-    await (await beginTurn(id, id, question, run))({ text: answer, status: 'done' })
-    messages.push({ role: 'user', id: crypto.randomUUID(), text: question, queued: false, seq: messages.length }, { role: 'bot', id: run, run, text: answer, seq: messages.length + 1, status: 'done' })
-  }
+  const before = (scenario.before ?? []).map(([question, answer]) => ({ question, answer, run_id: crypto.randomUUID(), visitor: id, thread: id, status: 'done' }))
+  if (before.length)
+    await db().begin(async (tx) => {
+      await tx`insert into chat_thread (visitor, id, title) values (${id}, ${id}, 'Evaluation')`
+      await tx`insert into chat_turn ${tx(before)}`
+    })
+  for (const { question, answer, run_id: run } of before)
+    messages.push({ role: 'user', id: 'q' + run, text: question, queued: false, seq: messages.length }, { role: 'bot', id: run, run, text: answer, seq: messages.length + 1, status: 'done' })
   for (const question of scenario.turns) {
     messages.push({ role: 'user', id: crypto.randomUUID(), text: question, queued: false, seq: messages.length })
     const body = conversation.parse(

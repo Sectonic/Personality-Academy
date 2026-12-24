@@ -77,6 +77,9 @@ const ORDINARY = new Set(
   ].map((word) => word.toLowerCase()),
 )
 
+// A line whose only words before the code say that it is a type.
+const TYPE_LABEL = /^[^\p{L}\p{N}]*(?:[\p{L}'’ ]{0,24}\b(?:type|code)\b[\p{L} ]{0,12})?[^\p{L}\p{N}]*$/iu
+
 export type Roster = { find: (words: readonly Word[], at: number) => { person: Listed; length: number } | undefined }
 const LONGEST = 6
 // Joins two words of one name: a space, a hyphen, or the quotes and brackets around a nickname.
@@ -93,7 +96,7 @@ export function roster(rows: readonly Listed[]): Roster {
     find(words, at) {
       for (let length = Math.min(LONGEST, words.length - at); length > 0; length--) {
         const person = byName.get(words.slice(at, at + length).map((word) => word.key).join(' '))
-        if (person && (capital(words[at]) || person.name.startsWith(words[at].text))) return { person, length }
+        if (person && (length > 1 || capital(words[at]) || person.name.startsWith(words[at].text))) return { person, length }
       }
     },
   }
@@ -109,6 +112,11 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
   const codesOf = (texts: readonly string[]) => new Set(texts.flatMap((text) => text.split('\n').flatMap((line) => claimsIn(line).map((claim) => claim.code))))
   const given = codesOf(theirs)
   const said = codesOf(earlier)
+  const theirWords = new Set(theirs.flatMap(wordsIn).map((word) => word.key))
+  // Whether the person gave this code and named who it is for. A code they gave for themselves is not proof about anyone else.
+  const proposed = (claim: Claim, { people: candidates, name }: Subject) =>
+    given.has(claim.code) &&
+    (candidates.length ? candidates.some((person) => wordsIn(person.name).some(({ key }) => key.length > 2 && theirWords.has(key))) : wordsIn(name).every(({ key }) => theirWords.has(key)))
   const evidence = new Set<string>()
   // Everyone this reply names, and the first and last names of everyone who has come up in the chat.
   const named = new Set<Listed>()
@@ -124,6 +132,8 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
   let about: Listed | undefined
   let columns: (Listed | undefined)[] = []
   let heading: Claim | undefined
+  // Someone the directory lacks, when the lines above are about them.
+  let outsider: string | undefined
   // Whether this list or table is one of people.
   let among = false
 
@@ -176,6 +186,13 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
     }
   }
 
+  // Two to four capitalized words that could be somebody’s full name.
+  function fullName(text: string) {
+    const words = wordsIn(text)
+    return words.length > 1 && words.length < 5 && words.every((word) => capital(word) && !ORDINARY.has(word.key)) ? words.map((word) => word.text).join(' ') : undefined
+  }
+  const stranded = (name: string): Subject => ({ start: 0, end: 0, people: [], name })
+
   const labels = (text: string, subject: Subject) => /^[\s>#|*_`+\-\d.)[\]]*$/.test(text.slice(0, subject.start)) && /^[*_`\])]*\s*(?:\([^)]*\)|,[^:|]{0,60})?[*_`]*\s*[:|–—-]/.test(text.slice(subject.end))
   // The code is said to be this person's, with nothing between them that could mean otherwise.
   const direct = (text: string, subject: Subject, claim: Claim) =>
@@ -212,7 +229,9 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
       if (match) return void (claim.full && stated.add(match))
       // The right code is on the same line or already given, so this one is a contrast.
       if (candidates.some((person) => stated.has(person) && !sure) || candidates.some((person) => claims.some((other) => Object.keys(other.parts).length >= Object.keys(claim.parts).length && agrees(other, person)))) return
-      if (given.has(claim.code)) return void note(claim, 'not what the OPS directory lists')
+      if (proposed(claim, subject)) return void note(claim, 'not what the OPS directory lists')
+      // Their own type beside someone’s name, unless the two are said to match.
+      if (given.has(claim.code) && !sure && !/\b(?:shar|same|twin|match|identical|include)/i.test(text)) return
       for (const person of candidates) wrong.add(person)
       const [person, another] = candidates
       if (another || !sure || said.has(claim.code)) return void note(claim, another ? 'not verified in the OPS directory' : lists(person))
@@ -225,17 +244,20 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
       stated.add(person)
     }
 
+    const reject = (claim: Claim, subject: Subject, explained: boolean) => {
+      if (proposed(claim, subject)) return
+      unlisted.add(subject.name)
+      const [open, close] = [/`*$/.exec(text.slice(0, claim.start))![0].length, /^`*/.exec(text.slice(claim.end))![0].length]
+      edits.push({ start: claim.start - open, end: claim.end + close, text: 'no verified type in the OPS directory' }, ...(explained ? tail(claim) : []))
+    }
+
     claims.forEach((claim, i) => {
       const from = i ? claims[i - 1].end : 0
       const before = subjects.filter((subject) => subject.end <= claim.start && subject.start >= from)
       const nearest = before.at(-1)
       const alone = names && (!nearest || !direct(text, nearest, claim)) ? stranger(text, Math.max(from, nearest?.end ?? 0), claim) : undefined
-      if (alone) {
-        if (given.has(claim.code)) return
-        unlisted.add(alone.name)
-        const [open, close] = [/`*$/.exec(text.slice(0, claim.start))![0].length, /^`*/.exec(text.slice(claim.end))![0].length]
-        edits.push({ start: claim.start - open, end: claim.end + close, text: 'no verified type in the OPS directory' }, ...(labels(text, alone) ? tail(claim) : []))
-      } else if (row && subjects.length === 1) judge(claim, subjects[0], true)
+      if (alone) reject(claim, alone, labels(text, alone))
+      else if (row && subjects.length === 1) judge(claim, subjects[0], true)
       else if (nearest) {
         // “A and B are both …” speaks for each of them.
         const group = [nearest]
@@ -250,12 +272,13 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
         const person = columns[cell(claim.start)]!
         judge(claim, { start: 0, end: 0, people: [person], name: person.name }, true)
       } else if (!claim.pair) {
+        // “Type: …” under somebody’s name.
+        const typed = TYPE_LABEL.test(text.slice(0, claim.start))
         const next = subjects.filter((subject) => subject.start >= claim.end && subject.end <= (claims[i + 1]?.start ?? text.length))
         if (next.length) for (const subject of next) judge(claim, subject, false)
-        else if (about && claim.full && !stated.has(about) && !evidence.has(claim.code) && !given.has(claim.code)) {
-          const lead = text.slice(0, claim.start)
-          judge(claim, { start: 0, end: 0, people: [about], name: about.name }, /^[^\p{L}\p{N}]*(?:[\p{L}'’ ]{0,24}\b(?:type|code)\b[\p{L} ]{0,12})?[^\p{L}\p{N}]*$/iu.test(lead))
-        } else if (about && claim.full && agrees(claim, about)) stated.add(about)
+        else if (outsider && names && typed) reject(claim, stranded(outsider), false)
+        else if (about && claim.full && !stated.has(about) && !evidence.has(claim.code) && !given.has(claim.code)) judge(claim, { start: 0, end: 0, people: [about], name: about.name }, typed)
+        else if (about && claim.full && agrees(claim, about)) stated.add(about)
       }
     })
 
@@ -263,12 +286,23 @@ export function typeGuard(people: Roster, { theirs = [], earlier = [], names = t
     if (heading && !claims.length && (listed || row)) {
       const missed = subjects.filter(({ people: [person, another] }) => !another && !agrees(heading!, person)).map(({ people: [person] }) => person)
       for (const person of missed) wrong.add(person)
+      const notes = missed.map(lists)
+      // An entry that is only a name, or a name in a list of people.
+      const entry = /^\s*(?:[-*+]|\d+[.)]|\|)\s*([^:|–—(]+)(.*)$/u.exec(text)
+      const name = names && !subjects.length && entry && (among || /^\s*(?:\([^)]*\))?[\s|]*$/.test(entry[2])) && !entry[2].startsWith(':') ? fullName(entry[1]) : undefined
+      if (name && !proposed(heading, stranded(name))) {
+        unlisted.add(name)
+        notes.push('not verified in the OPS directory')
+      }
       // Inside the last cell of a table row, or at the end of a line.
       const end = row ? Math.max(text.lastIndexOf('|'), 0) : text.length
-      if (missed.length && !given.has(heading.code)) edits.push({ start: end, end, text: ` (${missed.map(lists).join('; ')})` })
+      if (notes.length) edits.push({ start: end, end, text: ` (${notes.join('; ')})` })
     } else if (text.trim() && !listed && !row) heading = undefined
     if (claims.length === 1 && claims[0].full && !subjects.length && !about && (title || /:[\s*_]*$/.test(text))) heading = claims[0]
 
+    const above = /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|(?=\*\*))\s*([^:|–—(]+)(?:\([^)]*\))?[\s*_:]*$/u.exec(text)
+    if (subjects.length || title) outsider = undefined
+    if (above && !subjects.length && !claims.length) outsider = fullName(above[1])
     if (only) about = only
     else if (subjects.length > 1 || /^\s*#{1,6}\s/.test(text)) about = undefined
 

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { isSummaryMessage } from 'ai'
 import { historyBudget, tokensOf } from '../limits'
+import { botRow } from './chats'
 import { dueForSummary, sinceSummary } from './compaction'
 import { modelMessages, type Conversation } from './turn'
 
@@ -67,4 +68,10 @@ test('the model reads the summary first, marked as no source for a type', () => 
   expect(summary).toMatchObject({ role: 'user', content: expect.stringMatching(/not a source for anyone’s OPS type code[^]*searchPeople[^]*They compared Ellen and Wanda\.$/) })
   expect(question).toEqual({ role: 'user', content: 'The question now' })
   expect(modelMessages(chat(0, 0))).toHaveLength(1)
+})
+
+test('a summary never leaves the server with the reply that made it', () => {
+  const row = { id: '1', run: now, question: 'Hi', answer: 'Hello', visual: null, status: 'done' as const, details: { steps: ['Writing the reply'], compaction: { summary: 'Private', from: now } } }
+  expect(botRow(row)).toMatchObject({ text: 'Hello', steps: ['Writing the reply'] })
+  expect(JSON.stringify(botRow(row))).not.toContain('Private')
 })

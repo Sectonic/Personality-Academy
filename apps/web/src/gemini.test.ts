@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { roster } from './type-claims'
 import { allTypes } from './codec'
 import { ORDERS, codeOf, orderCode } from './ops'
 import { respond } from './server/agent'
@@ -112,7 +113,7 @@ test('a refused prompt is logged with its reason and none of its words', async (
   console.error = (...entry) => void logged.push(entry)
   try {
     await withGemini({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }, () =>
-      new Response(respond(chat(), new AbortController().signal, async () => undefined)).text(),
+      new Response(respond(chat(), new AbortController().signal, async () => undefined, undefined, undefined, async () => roster([]))).text(),
     )
   } finally {
     console.error = original

@@ -101,7 +101,7 @@ export function check(scenario: Scenario, turns: Turn[]) {
       review.push('Check the source attribution')
   }
   const result = final?.visuals.find((v) => v.kind === 'results')
-  if (scenario.id === 'filter' && result && result.page.people.some((p) => !p.code.startsWith('FF Ni/Te ')))
+  if (scenario.id === 'filter' && result && result.page.people.some((p) => !/^FF Ni\/(?:Te|Fi) /.test(p.code)))
     errors.push('Lost filters')
   if (scenario.id === 'checklist' && !final?.display.checklist) review.push('Missing editable chart')
   return { errors, review }

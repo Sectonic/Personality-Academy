@@ -76,6 +76,9 @@ test('someone the directory lacks gets no type, unless the person gave it', () =
   const guess = '* **Ricky Martin**: `MF Fe/Se PC/S(B)` — Savior Fe and Se.'
   expect(read(guess)).toMatchObject({ out: '* **Ricky Martin**: no verified type in the OPS directory', unlisted: ['Ricky Martin'] })
   expect(read('| Ellen DeGeneres | `MM Ne/Fe PC/B(S)` |\n| Madonna | `FM Se/Fe PB/S(C)` |').out).toEndWith('| Madonna | no verified type in the OPS directory |')
+  expect(read('### Elton John\n\n- **OPS type:** `FM Fe/Ni BP/C(S)`')).toMatchObject({ out: '### Elton John\n\n- **OPS type:** no verified type in the OPS directory', unlisted: ['Elton John'] })
+  expect(read('- **Elton John** (singer)\n  - Type: `FM Fe/Ni BP/C(S)`').unlisted).toEqual(['Elton John'])
+  untouched('### Glass Lizard\n\nExample type: `FF Ni/Te BP/C(S)`\n\n### Worked Example\n- **Type:** `FF Ni/Te BP/C(S)`')
   expect(read('Madonna’s OPS type is FM Se/Fe PB/S(C).').unlisted).toEqual(['Madonna'])
   // Another person's row does not make it theirs.
   expect(read(guess, {}, [{ name: 'Someone Else', code: 'MF Fe/Se PC/S(B)' }]).unlisted).toEqual(['Ricky Martin'])
@@ -96,6 +99,24 @@ test('a code the person proposed is repeated with a note that keeps the answer h
   const { out, failed } = read('Your guess for Keanu Reeves is `MM Fe/Ne PB/S(C)`. What did you see?', { theirs: ['I think Keanu Reeves is MM Fe/Ne PB/S(C)'] })
   expect(out).toBe('Your guess for Keanu Reeves is `MM Fe/Ne PB/S(C)` (not what the OPS directory lists). What did you see?')
   expect(failed).toBe(false)
+})
+
+test('the person’s own type is not a pass for the celebrities said to share it', () => {
+  const mine = { theirs: ['My type is FF Ni/Te BP/C(S). Which famous people share it?'] }
+  expect(read('* **Ricky Martin**: `FF Ni/Te BP/C(S)`', mine)).toMatchObject({ out: '* **Ricky Martin**: no verified type in the OPS directory', unlisted: ['Ricky Martin'] })
+  expect(read('* **Taylor Swift**: `FF Ni/Te BP/C(S)`', mine)).toMatchObject({ out: '* **Taylor Swift**: `FM Fi/Se CP/S(B)`', wrong: ['Taylor Swift'] })
+  expect(read('Taylor Swift shares your exact type, `FF Ni/Te BP/C(S)`.', mine)).toMatchObject({ failed: true, out: expect.stringContaining('lists Taylor Swift as `FM Fi/Se CP/S(B)`') })
+  const list = read('People who share `FF Ni/Te BP/C(S)`:\n\n- Taylor Swift\n- Ricky Martin (singer)\n', mine)
+  expect(list).toMatchObject({ wrong: ['Taylor Swift'], unlisted: ['Ricky Martin'] })
+  expect(list.out).toContain('- Taylor Swift (the OPS directory lists Taylor Swift as `FM Fi/Se CP/S(B)`)\n- Ricky Martin (singer) (not verified in the OPS directory)\n')
+  // Their own type next to someone else’s name is still theirs.
+  untouched('Your type, `FF Ni/Te BP/C(S)`, differs from Taylor Swift in the lead.', mine)
+  untouched('Unlike Taylor Swift, you lead with Ni: `FF Ni/Te BP/C(S)`.', mine)
+  untouched('**FF Ni/Te BP/C(S)**\n\n- **Core Drive**: organizing\n- Blast comes first\n', mine)
+})
+
+test('a full name counts however it is capitalized', () => {
+  expect(read('taylor swift is `FF Ni/Te BP/C(S)`.').wrong).toEqual(['Taylor Swift'])
 })
 
 test('an earlier wrong reply is not evidence', () => {
