@@ -215,16 +215,19 @@ const ROW_RANK = ['border-ice/70 bg-linear-to-r from-sky/42 to-sky/18 text-white
 // `animal` the row is a subdued empty slot of the same size. A function that is not known leaves its
 // place empty, and one not known to be a Savior or a Demon is drawn plain, as neither.
 export function AnimalRow({ rank, animal, twice = false, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; twice?: boolean; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; savior?: boolean }[] }; className?: string }) {
+  const mark = animal && twice && <span title="Double activated" className={`shrink-0 text-[13px] font-bold text-sky ${detail ? '' : 'pr-2'}`}>2x</span>
+  // With functions but no modalities, the modality column is free, so the mark stands beside the coins.
+  const spare = !!detail && !detail.mods
   return (
     <li className={`${ROW} ${dense ? 'min-h-[42px] text-[15px]/[1.375]' : 'min-h-[46px] text-base/[1.375]'} ${detail ? 'grid-cols-[26px_minmax(0,1fr)_30px_auto]' : 'grid-cols-[26px_minmax(0,1fr)]'} ${animal ? ROW_RANK[rank] : 'border-transparent bg-sky/5'} ${className}`}>
       <span className={`grid size-[26px] place-items-center rounded-full bg-abyss/50 text-[12.5px]/none font-bold ${!animal ? 'text-haze' : rank === 3 ? 'text-last' : 'text-sky'}`}>{rank + 1}</span>
-      <span className="flex min-w-0 items-center gap-2">
-        {animal && (rank === 3 ? `(${ANIMALS[animal].name})` : ANIMALS[animal].name)}
-        {animal && twice && <span title="Double activated" className="grid size-[22px] shrink-0 place-items-center rounded-full bg-white text-[11px]/none font-extrabold tracking-[-0.04em] text-abyss">2x</span>}
+      <span className="flex min-w-0 items-baseline justify-between gap-2">
+        <span>{animal && (rank === 3 ? `(${ANIMALS[animal].name})` : ANIMALS[animal].name)}</span>
+        {!spare && mark}
       </span>
       {detail && (
         <>
-          <span className="text-center font-mono text-[13px]/5 font-medium text-mist">{detail.mods}</span>
+          {spare ? <span className="grid place-items-center">{mark}</span> : <span className="text-center font-mono text-[13px]/5 font-medium text-mist">{detail.mods}</span>}
           <span className="flex gap-1">
             {detail.fns.map(({ fn, savior }, i) => (
               <span key={fn ?? i} className={`grid size-8 place-items-center rounded-full text-[12.5px]/none font-extrabold ${fn ? `${HUE[letterOf(fn)]} ${savior === undefined ? 'bg-sky/14 text-ice' : savior ? 'fn-coin' : 'fn-coin-dim'}` : ''}`}>
