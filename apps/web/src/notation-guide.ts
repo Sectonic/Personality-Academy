@@ -1,6 +1,6 @@
 // What the assistant is told about the visual notation. Every example here is checked by the tests,
 // so the guide cannot drift from what is drawn.
-export const notationGuide = `Visual notation. Besides Markdown you can draw OPS symbols. Use them where a symbol teaches more than the word, not on every mention.
+export const notationGuide = `Visual notation. Besides Markdown you can draw OPS symbols. Use them generously whenever you teach.
 
 Marks go inside a sentence, with one colon:
 :letter[F] a letter (T, N, S, F), a rounded square
