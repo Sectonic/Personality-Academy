@@ -18,6 +18,26 @@ export function settle(text: string): string {
   return /\*\*\s*$/.test(text) ? text.replace(/\*\*\s*$/, '') : `${text}**`
 }
 
+// The one HTML tag a reply can use. A table cell has no other way to start a new line. Only the bare
+// tag counts: with an attribute, or any other name, it is shown as the text it is. HTML is never
+// drawn, so Markdown's HTML blocks are turned off: a line that starts with <br> would otherwise make
+// plain text of everything down to the next empty line, a table included.
+const BREAK = /^<br\s*\/?>$/i
+type Written = { type: string; value?: string; children?: Written[] }
+function lineBreaks(this: { data(): object }) {
+  const data: { micromarkExtensions?: object[] } = this.data()
+  ;(data.micromarkExtensions ??= []).push({ disable: { null: ['htmlFlow'] } })
+  const walk = (node: Written) => {
+    node.children?.forEach((child, i, all) => {
+      if (child.type === 'html' && BREAK.test(child.value ?? '')) all[i] = { type: 'break' }
+      else walk(child)
+    })
+  }
+  return (tree: unknown) => walk(tree as Written)
+}
+// The first characters of a <br> whose end is not here yet, left out until it is.
+const HALF_BREAK = /<(?:b(?:r\s*\/?)?)?$/i
+
 // A picture in a reply may come from any address that is plain https: a named host, not a bare
 // machine name or a number, with no name or password in it. Anything else is not fetched.
 export function picture(url: string): boolean {
@@ -108,10 +128,11 @@ const HEADING = 'mt-2 font-bold tracking-[-0.02em] text-balance text-ice first:m
 const LIST = 'grid gap-1.5 pl-5 [&_ol]:mt-1.5 [&_ul]:mt-1.5'
 const LINK = 'font-semibold text-sky underline decoration-sky/40 underline-offset-2 transition-colors duration-150 hover:text-ice'
 
-// What each piece of Markdown looks like in a reply. Raw HTML is shown as the text it is. Pictures
-// load from plain https addresses only. Links go to web or mail addresses only. The one frame a reply
-// can produce is a YouTube video from YouTube's no-cookie address. The Academy's own marks and
-// figures (`:function[Ni]`, `::axis[Ni,Se]`) are drawn by `notationComponents`.
+// What each piece of Markdown looks like in a reply. A <br> is a line break, and any other raw HTML is
+// shown as the text it is. Pictures load from plain https addresses only. Links go to web or mail
+// addresses only. The one frame a reply can produce is a YouTube video from YouTube's no-cookie
+// address. The Academy's own marks and figures (`:function[Ni]`, `::axis[Ni,Se]`) are drawn by
+// `notationComponents`.
 const COMPONENTS = {
   ...notationComponents,
   h1: ({ children }) => <h3 className={`${HEADING} text-[1.3125rem]/[1.3]`}>{children}</h3>,
@@ -162,8 +183,9 @@ const COMPONENTS = {
       {children}
     </th>
   ),
+  // Symbols on lines of their own stack closely here, so in a cell with a break each keeps some room.
   td: ({ children, style }) => (
-    <td style={style} className="border-t border-sky/12 px-3.5 py-2 align-top">
+    <td style={style} className="border-t border-sky/12 px-3.5 py-2 align-top has-[br]:[&_[role=img]]:my-[3px]">
       {children}
     </td>
   ),
@@ -176,8 +198,8 @@ const COMPONENTS = {
 export const Markdown = memo(function Markdown({ text, live = false, streaming = false }: { text: string; live?: boolean; streaming?: boolean }) {
   return (
     <div data-live-reply={live || undefined} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 text-[16.5px]/7 [overflow-wrap:anywhere]">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, notation]} rehypePlugins={live ? [rehypeKatex, fadeWords] : [rehypeKatex]} components={COMPONENTS} urlTransform={safe}>
-        {streaming ? settle(hold(text)) : text}
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, lineBreaks, notation]} rehypePlugins={live ? [rehypeKatex, fadeWords] : [rehypeKatex]} components={COMPONENTS} urlTransform={safe}>
+        {streaming ? settle(hold(text.replace(HALF_BREAK, ''))) : text}
       </ReactMarkdown>
     </div>
   )
