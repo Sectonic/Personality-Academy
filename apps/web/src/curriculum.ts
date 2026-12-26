@@ -753,17 +753,17 @@ export const chapters: Chapter[] = [
 ]
 
 const teachingAids: Record<string, string> = {
-  objectivity: 'Use plain prose for self-report and evidence. Offer ::checklist[blank] only for trying a coin.',
-  needs: 'Mark a new need with :need[Oi]. For opposites use ::axis[Di,De], for balance ::axis[Oi,Oe,Di,De].',
-  letters: 'Contrast ::axis[T,F] or connect letters in ::combine[N,F,NF]. Use analytics only for a directory mix.',
-  functions: 'Build one function with ::combine[N,Oi,Ni]. Use showTypes for contrasting stacks.',
-  animals: 'Introduce :animal[Blast] or join its functions in ::combine[Ni,Te,Blast]. For real examples use searchPeople.',
-  energy: 'Use ::spectrum[PBCS] for order, spectrum for a measured trait, analytics for directory frequencies.',
-  modalities: 'Contrast :function[mSe] with :function[fSe]. Invite a modality flip on ::checklist[Ni/Te].',
-  social: 'Mark a known level with :social[3]. Use analytics to compare recorded levels and acknowledge missing data.',
-  reading: 'Let them change one coin in a prefilled ::checklist[FF Ni/Te BP/C(S)]. Use searchPeople for matching profiles.',
-  'typing-self': 'For a tentative choice, seed only known coins as in ::checklist[Oi]. Ask what they observed before adding more.',
-  'typing-others': 'Use searchPeople for recorded examples, showTypes for comparison or a single mark like :function[Ni] for a hypothesis.',
+  objectivity: 'Set self-report beside outside evidence in a table. Show a coin as two poles with ::axis[Oi,Oe], an Observer lead beside a Decider lead with ::diagram[O,D] ::diagram[D,O], and use ::checklist[blank] for trying a choice.',
+  needs: 'Give each need its diamond, such as :need[Oi]. Draw opposites with ::axis[Di,De]. Show who leads with what on type diagrams that hold only needs: ::diagram[Oi,De] ::diagram[Oe,Di] for double deciders and ::diagram[Di,Oe] ::diagram[De,Oi] for double observers. Set two reactions to one scene side by side in a table.',
+  letters: 'Contrast ::axis[S,N] and ::axis[T,F], join letters into a family with ::combine[N,F,NF], and draw families as type diagrams that hold only letters: ::diagram[N,T] ::diagram[S,F]. Use spectrum for trait positions and analytics for the directory mix.',
+  functions: 'Build a function with ::combine[N,Oi,Ni], pair it with ::axis[Ni,Se] and draw the whole stack with ::diagram[Ni,Te]. Set a Standard beside its Jumper with ::diagram[Ni,Te] ::diagram[Ni,Fi]. Use showTypes for complete types.',
+  animals: 'Build an Animal with ::combine[Oi,Di,Sleep]. Draw stacks side by side with ::stack[CPSB] ::stack[CSBP], and a stack beside the diagram it comes from with ::diagram[Oi,De,BPCS] ::stack[BPCS]. Lay the four out in a table. Use searchPeople for real examples.',
+  energy: 'Use ::spectrum[PBCS] for a place on the scale and ::stack[PBCS] ::stack[SCBP] to compare orders. Show what the last Animal leaves out with ::diagram[Oi,De,BPCS]. Use spectrum for a measured trait and analytics for directory frequencies.',
+  modalities: 'Contrast :function[mSe] with :function[fSe], draw how a pair splits with ::axis[mSe,fNi], show modality alone on a diagram with ::diagram[mS,D] ::diagram[fS,D], and on whole types with ::diagram[MF Ti/Ne CP/S(B)] ::diagram[FM Ti/Ne CP/S(B)]. Set the four codes side by side in a table and invite a flip on ::checklist[Ni/Te].',
+  social: 'Draw all four with ::pyramid[1,2,3,4], one with ::pyramid[3], or two that share a coin with ::pyramid[1,3]. Lay the two coins out two by two in a table. Use analytics to compare recorded levels and acknowledge missing data.',
+  reading: 'Show the whole code with showTypes, then build it up in steps: needs ::diagram[Oi,De], functions ::diagram[Ni,Te], and the order ::diagram[Ni,Te,BPCS] ::stack[Ni,Te,BPCS]. Take the code apart in a table, one part to a row. Let them change one coin in ::checklist[FF Ni/Te BP/C(S)].',
+  'typing-self': 'Draw the coin in question with ::axis[Oi,Oe], and what each side would look like as a type with ::diagram[Oi] ::diagram[Oe]. Keep a small table of evidence for and against each. For a tentative choice, seed only known coins as in ::checklist[Oi]. Ask what they observed before adding more.',
+  'typing-others': 'Draw the coin in question with ::axis[Oi,Oe], and set two hypotheses side by side with ::diagram[Oi,De] ::diagram[De,Oi]. Put each observation, what it could mean and what would disprove it in a table. Use searchPeople for recorded examples and showTypes to compare complete types.',
 }
 
 export function lessonPrompt(id: string, covered: number[], opening = true): string {
@@ -785,11 +785,11 @@ export function lessonPrompt(id: string, covered: number[], opening = true): str
     ...(opening ? [
       'Suggested opening move: ' + lesson.cue,
       id === 'claims'
-        ? 'Use plain words for Observer and Decider. The only visual here is the checklist. After that walkthrough, put ::checklist[blank] alone between blank lines. Then invite them to try Observer on the first row and ask what recurring evidence would change their pick. Ask them to tell you what they picked. Never claim to see edits.'
+        ? 'Explain Observer and Decider in everyday words, with :need[O] and :need[D] beside them, and set the two reactions to the missed deadlines side by side in a table. After that walkthrough, put ::checklist[blank] alone between blank lines. Then invite them to try Observer on the first row and ask what recurring evidence would change their pick. Ask them to tell you what they picked. Never claim to see edits.'
         : 'Frame one idea with an everyday example and close with one open question.',
-      'Keep the opening under 150 words. Skip the syllabus.',
+      'Keep the opening under 150 words around the pictures and tables. Skip the syllabus.',
     ] : ['Continue from the latest message, even if no objective has been marked yet. Skip the welcome and opening exercise.']),
-    'When helpful, demonstrate one visual. Name what to notice about the connection. Mark a key term once or connect parts with an axis or combination. Skip repeats and unrelated visuals. ' + teachingAids[chapter.id],
+    'Make this lesson incredibly visual. Put a figure or card near the top of every reply that teaches, and draw each new relationship instead of only describing it. Use several when they show different things. Lay comparisons out in tables, and put symbols in headings, list items, table cells and sentences. Say what to notice in each picture, then invite the learner to press, flip or compare something. ' + teachingAids[chapter.id],
     ...(lesson.sources
       ? ['To check a specific rule, call searchKnowledge with source ebook and a few keywords from: ' + lesson.sources.join('; ') + '. Explain in your own words.']
       : []),
@@ -798,8 +798,8 @@ export function lessonPrompt(id: string, covered: number[], opening = true): str
 - Follow tangents and answer them properly. If a tangent teaches another objective, that counts. Offer the way back afterwards without insisting.
 - Use real tools when they make the idea clearer: showTypes for codes, Animal orders or recorded people, spectrum for trait positions, analytics and searchPeople for the directory, searchKnowledge for exact rules. Never invent a figure or a person’s type.
 - Call practice only when the learner asks for an exercise or accepts your offer. No quiz is required to continue or finish, and a wrong answer is something to explore together.
-- Use concrete observations. Never invent percentages or generalize an example to everyone. Keep follow-ups concise unless asked for depth.
-- Be warm and plain. Say “OPS proposes” for model claims and state clearly when something lacks independent evidence. Never type the learner from partial evidence. Offer coins as guesses they can test, and treat disagreement as useful.
+- Use concrete observations. Never invent percentages or generalize an example to everyone. On follow-ups, let a new picture carry the point and keep the words around it short.
+- Be warm, lively and clear. Say “OPS proposes” for model claims and state clearly when something lacks independent evidence. Never type the learner from partial evidence. Offer coins as guesses they can test, and treat disagreement as useful.
 
 Explain the whole target idea with an example. If it spans several turns, briefly bring the parts together once you have explained them. Never mention internal objective indices or progress tracking to the learner.`,
   ].join('\n')

@@ -68,11 +68,12 @@ test('the prompt numbers objectives from zero, marks taught ones and points at t
   for (const l of lessons) expect(lessonPrompt(l.id, []).length).toBeLessThan(4000)
 })
 
-test('each chapter suggests a visual, and text-only lessons omit drawing instructions', () => {
+test('every lesson is told to draw, with several examples that all render', () => {
   for (const lesson of lessons) {
     const examples = lessonPrompt(lesson.id, []).match(/::?\w+\[[^\]]+\]/g) ?? []
     expect(lint(examples.join('\n\n'))).toEqual([])
-    expect(lessonPrompt(lesson.id, [])).toContain('demonstrate one visual')
+    expect(new Set(examples).size).toBeGreaterThan(2)
+    for (const opening of [true, false]) expect(lessonPrompt(lesson.id, [], opening)).toContain('every reply that teaches')
     expect(lessonPrompt(lesson.id, [])).not.toContain('undefined')
   }
 })
