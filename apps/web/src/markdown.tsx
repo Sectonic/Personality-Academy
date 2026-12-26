@@ -183,8 +183,9 @@ const COMPONENTS = {
       {children}
     </th>
   ),
+  // Symbols on lines of their own stack closely here, so in a cell with a break each keeps some room.
   td: ({ children, style }) => (
-    <td style={style} className="border-t border-sky/12 px-3.5 py-2 align-top">
+    <td style={style} className="border-t border-sky/12 px-3.5 py-2 align-top has-[br]:[&_[role=img]]:my-[3px]">
       {children}
     </td>
   ),
