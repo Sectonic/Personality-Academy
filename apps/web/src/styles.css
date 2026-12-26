@@ -295,40 +295,74 @@
    because browsers without color-mix() paint an inline mix black and Tailwind's fallback drops it to the plain hue.
    Remix them if a function colour, night or abyss changes.
    light 62% with white, shade 70% with abyss, text 70% with white, glow 60% alpha.
+   m and f are the bars and waves of a modality: a deeper and a paler tone of the same colour, and on a Demon the
+   colour itself and its text tone, see-through.
    Demon glass on a diagram is 30% and 12% with night. The small coin is darker, 26% and 10%, and its glow is 38% alpha. */
 @utility fn-hue-t {
   --hue: var(--color-fn-t); --hue-light: #92bcff; --hue-shade: #3663b3; --hue-text: #84b2ff; --hue-glow: #4f8fff99;
   --hue-glass: #1d356a; --hue-glass-deep: #112148;
   --hue-coin: #1a3062; --hue-coin-deep: #101f45; --hue-coin-glow: #4f8fff61;
+  --hue-m: #2a63dc; --hue-f: #b4d2ff; --hue-m-dim: #4f8fff70; --hue-f-dim: #84b2ff94;
 }
 @utility fn-hue-n {
   --hue: var(--color-fn-n); --hue-light: #f7e299; --hue-shade: #a18e46; --hue-text: #f6de8a; --hue-glow: #f2cf4799;
   --hue-glass: #454947; --hue-glass-deep: #20293c;
   --hue-coin: #3d4245; --hue-coin-deep: #1c263b; --hue-coin-glow: #f2cf4761;
+  --hue-m: #d09a14; --hue-f: #fff1b8; --hue-m-dim: #f2cf4766; --hue-f-dim: #f6de8a8a;
 }
 @utility fn-hue-s {
   --hue: var(--color-fn-s); --hue-light: #94dfb6; --hue-shade: #278969; --hue-text: #84daad; --hue-glow: #38c98b99;
   --hue-glass: #15464f; --hue-glass-deep: #0e283e;
   --hue-coin: #143f4b; --hue-coin-deep: #0d243d; --hue-coin-glow: #38c98b61;
+  --hue-m: #159160; --hue-f: #aef3d2; --hue-m-dim: #38c98b70; --hue-f-dim: #84daad94;
 }
 @utility fn-hue-f {
   --hue: var(--color-fn-f); --hue-light: #fb9d9a; --hue-shade: #a0434c; --hue-text: #f9908d; --hue-glow: #ee5a5e99;
   --hue-glass: #492d44; --hue-glass-deep: #241f3a;
   --hue-coin: #412a42; --hue-coin-deep: #201d39; --hue-coin-glow: #ee5a5e61;
+  --hue-m: #c22f3c; --hue-f: #ffc0bb; --hue-m-dim: #ee5a5e70; --hue-f-dim: #f9908d94;
 }
+/* The tones a modality's bars and waves take on a lit coin and on dark glass. `halo` is what the label is set on. */
+@utility mod-lit { --ground-m: var(--hue-m); --ground-f: var(--hue-f); --halo: var(--hue); }
+@utility mod-dim { --ground-m: var(--hue-m-dim); --ground-f: var(--hue-f-dim); --halo: var(--hue-coin-deep); }
+/* The same on a diagram's coin that has no letter yet. */
+@utility mod-lit-sky { --ground-m: #5b9bffcc; --ground-f: #eef5ffcc; --halo: var(--color-sky); }
+@utility mod-dim-sky { --ground-m: #5b9bff80; --ground-f: #cfe3ffa6; --halo: var(--color-navy); }
+/* The bars or waves themselves, filling the coin they are in whatever its shape. The coin is `relative isolate`,
+   and `rim` is the width of a contour drawn inside its edge, which they stay clear of. */
+@utility mod-ground {
+  position: absolute;
+  inset: var(--rim, 0px);
+  z-index: -1;
+  width: calc(100% - 2 * var(--rim, 0px));
+  height: calc(100% - 2 * var(--rim, 0px));
+  overflow: hidden;
+  border-radius: inherit;
+  fill: none;
+  stroke: var(--ground-m);
+  &[data-mod='f'] { stroke: var(--ground-f); }
+}
+/* A diamond is a turned square, but its bars stay upright, so it is cut to shape and not turned. */
+@utility mod-diamond { clip-path: polygon(44% 8%, 56% 8%, 92% 44%, 92% 56%, 56% 92%, 44% 92%, 8% 56%, 8% 44%); }
+/* A label over bars or waves keeps a thin edge of the coin's own colour, so it reads as well as on a plain coin. */
+@utility mod-label { text-shadow: 0 0 1px var(--halo), 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 4px var(--halo); }
+@utility chart-label { paint-order: stroke; stroke: var(--halo); stroke-linejoin: round; }
 /* A function as a coin in its own colour. The part takes an fn-hue-* class.
    A Savior is a lit disc: bright fill, white ring, dark label.
    A Demon is dark glass: near-navy inside, a crisp contour and label in its colour, a faint glow within.
    Filled against outlined tells them apart without relying on the hue. */
 @utility fn-coin {
+  @apply mod-lit;
   background: radial-gradient(circle at 36% 28%, var(--hue-light), var(--hue) 48%, var(--hue-shade));
   color: var(--color-abyss);
   box-shadow: 0 0 0 2px #fff, 0 0 14px -2px var(--hue), inset 0 -3px 6px rgb(5 10 28 / 0.25);
 }
 @utility fn-coin-dim {
+  @apply mod-dim;
+  --rim: 1.5px;
   background: radial-gradient(circle at 36% 26%, var(--hue-coin), var(--hue-coin-deep) 60%, var(--color-abyss));
   color: var(--hue-text);
-  box-shadow: inset 0 0 0 1.5px var(--hue), inset 0 0 9px var(--hue-coin-glow);
+  box-shadow: inset 0 0 0 var(--rim) var(--hue), inset 0 0 9px var(--hue-coin-glow);
 }
 
 /* Keep the response to a switch in sight while scrolling a tall inline checklist.

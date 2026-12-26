@@ -74,7 +74,7 @@ export function shapeOf(matches: readonly ParsedType[]) {
     return {
       animals: [...new Set(matches.map((t) => t.order[rank] as Animal))],
       mods: each((_, c) => side(c).mods),
-      fns: (['observer', 'decider'] as const).map((part) => ({ fn: each((_, c) => side(c)[part]), savior: each((t, c) => t.saviors.includes(side(c)[part])) })),
+      fns: (['observer', 'decider'] as const).map((part) => ({ fn: each((_, c) => side(c)[part]), mod: each((t, c) => modalityOf(side(c)[part], t.mod)), savior: each((t, c) => t.saviors.includes(side(c)[part])) })),
     }
   })
   const [o1, o2, o3, o4] = rows.map((row) => (row.animals.length === 1 ? row.animals[0] : '?'))

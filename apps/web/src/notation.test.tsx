@@ -71,9 +71,22 @@ test('marks are drawn inside a sentence, several to a reply, each with its name 
   expect(out).toMatch(/aria-label="introverted Intuition \(Ni\)" class="[^"]*fn-hue-n fn-coin[^"]*rounded-full/)
   expect(out).toMatch(/aria-label="masculine Feeling" class="[^"]*fn-hue-f fn-coin[^"]*rounded-\[0\.55em\]/)
   expect(out).toMatch(/aria-label="extroverted Decider \(De\)" class="[^"]*before:rotate-45/)
+  // Only the one with a modality has bars or waves behind it.
+  expect(out.match(/data-mod="\w"/g)).toEqual(['data-mod="m"'])
   // Nothing of the syntax is left showing, and the sentence around the marks is untouched.
   expect(words(out)).toBe('Lead with Ni, a mF type with De and O, in Blast then (Play), NF, Social 3.')
   expect(out.match(/<p>/g)).toHaveLength(1)
+})
+
+test('a modality shows behind every kind of mark and at both ends of an axis', () => {
+  const grounds = (text: string) => [...html(text).matchAll(/data-mod="(\w)"/g)].map((m) => m[1])
+  expect(grounds('A :letter[mF] :letter[fF] :function[mSe] :function[fSe] :need[mDe] :need[fDi] :need[fO].')).toEqual(['m', 'f', 'm', 'f', 'm', 'f', 'f'])
+  expect(grounds('| M | F |\n| --- | --- |\n| :function[mSe] | :function[fSe] |')).toEqual(['m', 'f'])
+  expect(grounds('::axis[mSe,fNi]')).toEqual(['m', 'f'])
+  expect(grounds('::combine[fN,Oe,fNe]')).toEqual(['f', 'f'])
+  // One known modality settles the coin across the axis and nothing else.
+  expect(grounds('::diagram[Oi,mF]')).toEqual(['m', 'f'])
+  expect(grounds('::diagram[Oi,F] ::stack[Ni,Te,BPCS]')).toEqual([])
 })
 
 test('figures stand between the words around them: an axis, two axes, a combination and the spectrum', () => {

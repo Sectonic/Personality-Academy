@@ -7,6 +7,7 @@ import { axes, requestedRows } from './traits'
 import type { Coin, Selection, Shape } from './coins'
 import { AnimalRow, AnimalStack, HUE, Spectra } from './diagrams'
 import type { EntryContext } from './entry'
+import { ChartGround, Ground } from './modality'
 import { ANIMALS, twiceOf } from './ops'
 import type { Letter, Order, Rank } from './ops'
 import type { ParsedType } from './contracts'
@@ -111,6 +112,7 @@ function FormingChart({ shape, label, taught }: { shape: Shape; label: string; t
         const [bx, by] = [x + r * 0.68, y - r * 0.76].map((n) => n.toFixed(1))
         const plain = taught && !corner.letter
         const ink = plain ? (savior ? 'var(--color-abyss)' : 'var(--color-ice)') : !corner.letter ? 'var(--color-mist)' : savior ? 'var(--color-abyss)' : 'var(--hue-text)'
+        const tone = corner.letter ? (savior ? 'mod-lit' : 'mod-dim') : savior ? 'mod-lit-sky' : 'mod-dim-sky'
         // A coin says nothing until its letter, or at least whether it observes or decides, is known.
         const known = !corner.label.includes('?')
         return (
@@ -135,7 +137,8 @@ function FormingChart({ shape, label, taught }: { shape: Shape; label: string; t
                 )}
               </g>
             ))}
-            <text key={`${corner.mod}${corner.label}`} x={x} y={y + size * 0.35} textAnchor="middle" style={{ fontSize: size, fill: ink }} className="animate-word font-extrabold">
+            {known && corner.mod && <ChartGround key={`ground${corner.mod}${corner.letter}`} mod={corner.mod} x={x} y={y} r={r} savior={savior} tone={tone} className="animate-word" />}
+            <text key={`${corner.mod}${corner.label}`} x={x} y={y + size * 0.35} textAnchor="middle" strokeWidth={known && corner.mod ? size * 0.14 : 0} style={{ fontSize: size, fill: ink }} className={`animate-word chart-label font-extrabold ${tone}`}>
               {known && corner.mod && (
                 <tspan className="font-bold" style={{ fontSize: Math.max(11, size * 0.6) }}>
                   {corner.mod.toLowerCase()}
@@ -202,6 +205,12 @@ const dot = (letter: Letter) => (
     {letter}
   </i>
 )
+// A modality is the bars or waves it puts behind a coin.
+const ground = (mod: 'M' | 'F') => (
+  <i aria-hidden="true" className="relative isolate block size-4 shrink-0 rounded-full inset-ring-[1.5px] inset-ring-current [--ground-f:currentColor] [--ground-m:currentColor]">
+    <Ground mod={mod} />
+  </i>
+)
 const IN = <path d="M17.5 10h-6M14 7.5L11.5 10l2.5 2.5" />
 const OUT = <path d="M11.5 10h6M15 7.5l2.5 2.5-2.5 2.5" />
 // One picture per choice, keyed by coin and option. A round shape observes, a square one decides,
@@ -223,8 +232,8 @@ const ART: Record<string, ReactNode> = {
   'energy:Play': glyph(<path d="M7 4.8v10.4L15.2 10z" />),
   'dominant:Info': glyph(<><circle cx="10" cy="10" r="7" /><path d="M10 9.5v4M10 6.6v.1" /></>),
   'dominant:Energy': glyph(<path d="M11 2.5L4.5 11.5h5l-.5 6 6.5-9h-5z" />),
-  'sensory:Masculine': glyph(<><circle cx="8" cy="12" r="4.5" /><path d="M11.5 8.5l5-5M12.5 3.5h4v4" /></>),
-  'sensory:Feminine': glyph(<><circle cx="10" cy="7.5" r="4.5" /><path d="M10 12v6M7 15.5h6" /></>),
+  'sensory:Masculine': ground('M'),
+  'sensory:Feminine': ground('F'),
 }
 ART['de:Masculine'] = ART['sensory:Masculine']
 ART['de:Feminine'] = ART['sensory:Feminine']

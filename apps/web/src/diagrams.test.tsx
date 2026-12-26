@@ -3,12 +3,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ChartWorkspace } from './ChartWorkspace'
 import { AnimalStack, SocialMark, Spectra, Spectrum, TypeCard, TypeChart, TypeId, TypingExercise } from './diagrams'
-import { EXAMPLE, PEOPLE } from './ops'
+import { TYPES } from './coins'
+import { EXAMPLE, PEOPLE, chartOf, codeOf, modalityOf, stackOf } from './ops'
+import { Ground } from './modality'
 import { StarterPills } from './starters'
 import { PeopleGallery } from './people'
 import { Types } from './agent'
 import { fromFeatured } from './profile'
 
+// Which modality's bars or waves are drawn, in order.
+const grounds = (html: string) => [...html.matchAll(/data-mod="(\w)"/g)].map((m) => m[1])
 const texts = (html: string) => [...html.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))
 const axes = (html: string) => [...html.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].map((m) => Math.hypot(+m[3] - +m[1], +m[4] - +m[2]))
 const coins = (html: string) => [...html.matchAll(/<g class="fn-hue-([tnsf]) [^"]*"><circle[^>]*r="(\d+)" fill="url\(#[^)]*?(-dim)?\)"[^>]*class="([^"]*)"/g)].map((m) => `${m[1]}${m[2]}${m[3] ? ' dark' : ' lit'}${m[4].includes('stroke-white') ? ', white ring' : m[4].includes('stroke-(--hue)') ? ', own-colour contour' : ''}`)
@@ -32,7 +36,7 @@ test('Saviors are lit discs with a white ring, Demons are dark glass with a cont
 test('the last Animal is always the red dotted arc with its letter in brackets, wherever it sits', () => {
   for (const id of ['ryan-gosling', 'will-smith', 'kristen-stewart', 'keanu-reeves'] as const) {
     const html = renderToStaticMarkup(<TypeChart type={PEOPLE[id]} />)
-    const arcs = [...html.matchAll(/<path [^>]*>/g)].map((m) => `${m[0].includes('stroke-last') ? 'red' : 'light'}${m[0].includes('stroke-dasharray') ? ' dotted' : ''}`)
+    const arcs = [...html.matchAll(/<path d="[^"]* A[^>]*>/g)].map((m) => `${m[0].includes('stroke-last') ? 'red' : 'light'}${m[0].includes('stroke-dasharray') ? ' dotted' : ''}`)
     expect(arcs.sort()).toEqual(['light', 'light', 'light', 'red dotted'])
     const last = PEOPLE[id].order[3]
     expect(html).toMatch(new RegExp(`class="fill-last[^"]*">\\(${last}\\)</text>`))
@@ -79,8 +83,25 @@ test('stacks read top to bottom with full names, the last in brackets and its op
   expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" />))).toEqual(['1 Consume 2x', '2 Play', '3 Sleep', '4 (Blast)'])
   expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />))).toEqual(['1 Consume 2x FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
   // In a row, a Savior is a filled coin and a Demon an outlined one.
-  const kinds = [...renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />).matchAll(/(fn-coin(?:-dim)?)">(\w\w)</g)].map((m) => `${m[2]} ${m[1] === 'fn-coin' ? 'filled' : 'outlined'}`)
+  const kinds = [...renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />).matchAll(/(fn-coin(?:-dim)?)"><svg.*?<\/svg><span[^>]*>(\w\w)</g)].map((m) => `${m[2]} ${m[1] === 'fn-coin' ? 'filled' : 'outlined'}`)
   expect(kinds).toEqual(['Ne filled', 'Ti filled', 'Ne filled', 'Fe outlined', 'Si outlined', 'Ti filled', 'Si outlined', 'Fe outlined'])
+})
+
+test('every coin of every type stands on the ground of its modality, in the diagram and in the stack', () => {
+  for (const type of TYPES) {
+    const mods = (fns: readonly (typeof type.saviors)[number][]) => fns.map((fn) => modalityOf(fn, type.mod).toLowerCase())
+    const code = codeOf(type)
+    expect([code, ...grounds(renderToStaticMarkup(<TypeChart type={type} />))]).toEqual([code, ...mods(chartOf(type).corners)])
+    expect([code, ...grounds(renderToStaticMarkup(<AnimalStack order={type.order} type={type} />))]).toEqual([code, ...mods(stackOf(type).flatMap((row) => [row.observer, row.decider]))])
+  }
+  // An order alone has no functions, so it has nothing to say about modality.
+  expect(grounds(renderToStaticMarkup(<AnimalStack order="CPSB" />))).toEqual([])
+})
+
+test('Masculine is drawn in straight lines only and Feminine in curves', () => {
+  const art = (mod: 'M' | 'F') => /<path d="([^"]*)"/.exec(renderToStaticMarkup(<Ground mod={mod} />))![1]
+  expect(art('M')).toMatch(/^[MV\d\s.-]+$/)
+  expect(art('F')).toMatch(/q.*t/)
 })
 
 test('diagrams and coins use only colours a browser without color-mix() can paint', async () => {
@@ -88,7 +109,7 @@ test('diagrams and coins use only colours a browser without color-mix() can pain
   const utility = (name: string) => css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))![1]
   const chart = renderToStaticMarkup(<TypeChart type={EXAMPLE} />)
   const forming = renderToStaticMarkup(<ChartWorkspace initial={{ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition' }} />)
-  const coin = utility('fn-coin') + utility('fn-coin-dim')
+  const coin = ['fn-coin', 'fn-coin-dim', 'mod-lit', 'mod-dim'].map(utility).join('')
   for (const part of [chart, forming, coin]) expect(part).not.toMatch(/color-mix|\(--hue\)\/\d/)
   // Every tone they read is set for all four functions.
   const tones = new Set((chart + forming + coin).match(/--hue[\w-]*/g))
