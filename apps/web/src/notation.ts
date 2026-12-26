@@ -1,5 +1,6 @@
-import { checklistSeed } from './coins'
+import { checklistSeed, shapeOf, sketchOf } from './coins'
 import type { Selection } from './coins'
+import type { ParsedType } from './contracts'
 import { ANIMALS, LETTERS, ORDERS, demonOf } from './ops'
 import type { Animal, Fn, Letter, SpectrumOrder } from './ops'
 
@@ -23,9 +24,16 @@ export type Figure =
   | { kind: 'combine'; parts: readonly [Token, Token]; result: Token }
   | { kind: 'checklist'; selection: Selection }
   | { kind: 'spectrum'; order: SpectrumOrder }
+  // A type diagram that shows only what is being taught, drawn from every type it stands for.
+  | { kind: 'diagram'; types: readonly ParsedType[] }
+  // An Animal stack, with its functions when the types agree on them.
+  | { kind: 'stack'; order: SpectrumOrder; types?: readonly ParsedType[] }
+  | { kind: 'pyramid'; levels: readonly (1 | 2 | 3 | 4)[] }
 
 export const MARKS = ['letter', 'need', 'function', 'animal', 'social', 'family'] as const
-export const FIGURES = ['axis', 'combine', 'spectrum', 'checklist'] as const
+export const FIGURES = ['axis', 'combine', 'diagram', 'stack', 'pyramid', 'spectrum', 'checklist'] as const
+// The energy scale and the checklist take the whole width. Every other figure can share a line.
+const WIDE: readonly FigureName[] = ['spectrum', 'checklist']
 export type MarkName = (typeof MARKS)[number]
 export type FigureName = (typeof FIGURES)[number]
 export const isMark = (name: string): name is MarkName => (MARKS as readonly string[]).includes(name)
@@ -142,9 +150,23 @@ function figure(name: FigureName, arg: string): Read<Figure> {
     const selection = checklistSeed(arg)
     return selection ? { ok: { kind: 'checklist', selection } } : { error: 'Use a valid type code or compatible coin choices for the checklist.' }
   }
+  if (name === 'pyramid') {
+    const ok = args.length <= 4 && new Set(args).size === args.length && args.every((level) => /^[1-4]$/.test(level))
+    return ok ? { ok: { kind: 'pyramid', levels: args.map(Number) as (1 | 2 | 3 | 4)[] } } : { error: `"${arg}" is not a list of Social Types. Write one to four levels, such as 3 or 1,2,3,4.` }
+  }
+  const order = arg.replace(/[\s/()]/g, '').toUpperCase() as SpectrumOrder
+  if (name === 'stack') {
+    if (ORDERS.includes(order)) return { ok: { kind: 'stack', order } }
+    const types = sketchOf(arg)
+    const settled = types && shapeOf(types).rows.every((row) => row.animals.length === 1)
+    return settled ? { ok: { kind: 'stack', order: types[0].order as SpectrumOrder, types } } : { error: `"${arg}" is not an Animal stack. Write an order such as CPSB, two Saviors with an order that fits them such as Ni,Te,BPCS, or a complete type code.` }
+  }
   if (name === 'spectrum') {
-    const order = arg.replace(/[\s/()]/g, '').toUpperCase() as SpectrumOrder
     return ORDERS.includes(order) ? { ok: { kind: 'spectrum', order } } : { error: `"${arg}" is not an Animal order. Write all four Animals, such as PBCS or PB/C(S).` }
+  }
+  if (name === 'diagram') {
+    const types = sketchOf(arg)
+    return types ? { ok: { kind: 'diagram', types } } : { error: `"${arg}" is not a type diagram. Give the first Savior and the second, one Observer and one Decider, each as a need, letter or function with m or f in front if it is known, such as Oi,De or N,T or Oi,mF, then an Animal order that fits them if you want one.` }
   }
   const tokens = args.map(guess)
   const unknown = args.find((_, i) => !tokens[i])
@@ -184,6 +206,15 @@ export function hold(text: string): string {
   return (m[2] ? names.includes(m[1] as MarkName) : names.some((name) => name.startsWith(m[1]))) ? text.slice(0, m.index) : text
 }
 
+// The small form of a figure too big for a table or a sentence: a stack as its four Animals, and
+// Social Types as their marks. Null when the figure has no such form.
+function small(name: FigureName, arg: string): Token[] | null {
+  const read = name === 'stack' || name === 'pyramid' ? readFigure(name, arg) : null
+  if (read?.kind === 'stack') return [...read.order].map((animal, i) => ({ kind: 'animal', animal: animal as Animal, last: i === 3 }))
+  if (read?.kind === 'pyramid') return read.levels.map((level) => ({ kind: 'social', level }))
+  return null
+}
+
 // What a run of words holds, in order: plain words, marks, and figures. A figure is only a figure
 // alone on its line (`alone`). Anywhere else, and whenever its values do not hold together, it falls
 // back to the marks it names. A mark that names nothing real falls back to its value as plain words.
@@ -193,6 +224,11 @@ export function pieces(text: string, alone = false): Piece[] {
   if (alone) {
     const m = /^::([a-z]+)\[([^\]\n]{0,48})\]$/.exec(text.trim())
     if (m && isFigure(m[1]) && readFigure(m[1], m[2])) return [{ figure: m[1], arg: m[2] }]
+    // Two to four figures on one line stand side by side.
+    const row = [...text.trim().matchAll(/::([a-z]+)\[([^\]\n]{0,48})\]/g)]
+    const only = !text.trim().replace(/::[a-z]+\[[^\]\n]{0,48}\]/g, '').trim()
+    if (only && row.length > 1 && row.length < 5 && row.every(([, name, arg]) => isFigure(name) && !WIDE.includes(name) && readFigure(name, arg)))
+      return row.map(([, name, arg]) => ({ figure: name as FigureName, arg }))
   }
   const out: Piece[] = []
   let at = 0
@@ -202,8 +238,11 @@ export function pieces(text: string, alone = false): Piece[] {
     out.push(text.slice(at, m.index))
     at = m.index + raw.length
     if (isMark(name)) {
-      const token = readToken(name, arg)
-      out.push(token ? { mark: name, arg: say(token), token } : arg)
+      // A real symbol under the wrong name, such as a need called a letter, is drawn as what it is.
+      const token = readToken(name, arg) ?? guess(arg)
+      out.push(token ? { mark: token.kind, arg: say(token), token } : arg)
+    } else if (small(name, arg)) {
+      out.push(...small(name, arg)!.flatMap((token, i): Piece[] => [i ? ' ' : '', { mark: token.kind, arg: say(token), token }]))
     } else if (name === 'spectrum' || name === 'checklist') {
       out.push(arg)
     } else {
@@ -249,7 +288,23 @@ export function lint(text: string): Issue[] {
     const line = clean.slice(start, end < 0 ? undefined : end).replace(/^[\s>]*(?:[-*+]|\d+[.)])?\s*/, '').trim()
     if (colons !== '::') issue(`"${name}" is a figure: write it with two colons, alone on its own line.`)
     else if ('error' in read) issue(read.error)
-    else if (line !== raw) issue(`A figure stands alone on its own line. Move ${raw} out of the sentence.`)
+    else if (line !== raw && !pieces(line, true).every((piece) => typeof piece !== 'string' && 'figure' in piece)) issue(`A figure stands alone on its own line. Move ${raw} out of the sentence.`)
   }
   return issues
+}
+
+// The lines of a reply that hold a figure where it cannot be drawn: any figure in a table, and a big
+// one in a sentence, a heading or with values that do not hold together. While a reply is arriving its
+// last line is judged only once it is a table row, since a row of figures may not be finished.
+const BIG: readonly FigureName[] = ['diagram', 'stack', 'pyramid', 'spectrum', 'checklist']
+export function misplacedFigures(text: string, done: boolean): string[] {
+  const written = text.split('\n')
+  return blank(text).split('\n').flatMap((line, i, lines) => {
+    const names = [...line.matchAll(DIRECTIVE)].flatMap(([, , name]) => (isFigure(name) ? [name] : []))
+    const table = /^\s*\|/.test(line)
+    if (!names.length || (!done && !table && i === lines.length - 1)) return []
+    const alone = line.replace(/^[\s>]*(?:[-*+]|\d+[.)])?\s*/, '')
+    const drawn = pieces(alone, true).every((piece) => typeof piece !== 'string' && 'figure' in piece)
+    return table || (!drawn && names.some((name) => BIG.includes(name))) ? [written[i].trim()] : []
+  })
 }

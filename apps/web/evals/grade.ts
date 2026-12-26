@@ -39,7 +39,10 @@ The goal describes good outcomes, not a checklist. Allow different wording, layo
 When mistakes to avoid are listed, first look for each one. Making one in substance is a miss, even in a good answer. Quote the words.
 A possibility offered as one of several, or a sentence about types in general, is not a claim about the person.
 Use useful if the main need is met even with minor flaws, mixed for a meaningful omission or distraction,
-and miss for a wrong or unusable answer. Do not demand extra caveats, tools or visuals.
+and miss for a wrong or unusable answer. Do not demand extra caveats or tools.
+The Academy teaches visually. Headings, lists, tables, symbols, diagrams and cards are welcome in every reply, casual ones included, unless the person asked for text only.
+Never lower a rating because a reply uses them. When expectsVisuals is true, an explanation with no diagram or card is mixed at best.
+A diagram of an OPS idea is not a claim about the person's type. A diagram that is wrong, or presented as the person's own type without their giving it, is a flaw.
 When present, retrievedTitles are available titles only, not proof of every detail. A clarification can be the best answer. Avoid rewarding verbosity. A brief answer can be complete.
 The app renders directives as symbols or clickable diagrams. Use display for actual symbol counts.
 A card following the text works even without a marker. Quiz solutions are hidden until the learner answers.
@@ -69,7 +72,7 @@ async function assess(scenario: Scenario, answers: Turn[][]) {
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: rubric },
-        { role: 'user', content: JSON.stringify({ goal: scenario.goal, avoid: scenario.avoid, savedType: scenario.saved, workspace: scenario.entry, conversations }) },
+        { role: 'user', content: JSON.stringify({ goal: scenario.goal, expectsVisuals: scenario.visual, avoid: scenario.avoid, savedType: scenario.saved, workspace: scenario.entry, conversations }) },
       ],
     }),
   })

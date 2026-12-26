@@ -5,9 +5,11 @@ import { Button } from '@ui-sdk/react/button'
 import { COINS, matchesOf, settled, shapeOf, summaryOf } from './coins'
 import { axes, requestedRows } from './traits'
 import type { Coin, Selection, Shape } from './coins'
-import { AnimalRow, HUE, Spectra } from './diagrams'
+import { AnimalRow, AnimalStack, HUE, Spectra } from './diagrams'
 import type { EntryContext } from './entry'
-import type { Letter, Rank } from './ops'
+import { ANIMALS, twiceOf } from './ops'
+import type { Letter, Order, Rank } from './ops'
+import type { ParsedType } from './contracts'
 
 const LETTERS = ['T', 'N', 'S', 'F'] as const
 
@@ -44,7 +46,9 @@ const FADE = 'transition-[opacity,stroke,stroke-width] duration-420 ease-strong'
 // The type chart as it forms. What is not known yet is drawn soft and flat, without outlines: the
 // ring, the two axes and four plain discs where the coins will be. As coins are flipped the colours, letters,
 // axes and arcs fade in where they belong, and nothing moves.
-function FormingChart({ shape, label }: { shape: Shape; label: string }) {
+// `taught` is for a diagram in a reply. There a coin known only by its need or letter is finished, so
+// it is drawn as a Savior or a Demon like any other, in sky, which belongs to no function.
+function FormingChart({ shape, label, taught }: { shape: Shape; label: string; taught?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   return (
     <svg viewBox="16 30 394 374" role="img" aria-label={label} className="block h-auto w-full max-w-[400px] overflow-visible font-sans">
@@ -63,6 +67,13 @@ function FormingChart({ shape, label }: { shape: Shape; label: string }) {
             <stop offset="1" style={{ stopColor: 'var(--color-abyss)' }} />
           </radialGradient>
         ))}
+        {taught && (
+          <radialGradient id={`${uid}-need`} cx="36%" cy="28%" r="82%">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="0.48" stopColor="var(--color-sky)" />
+            <stop offset="1" stopColor="var(--color-azure)" />
+          </radialGradient>
+        )}
         <radialGradient id={`${uid}-shade`} cx="40%" cy="32%" r="72%">
           <stop offset="0.62" stopColor="#050a1c" stopOpacity="0" />
           <stop offset="1" stopColor="#050a1c" stopOpacity="0.42" />
@@ -98,13 +109,17 @@ function FormingChart({ shape, label }: { shape: Shape; label: string }) {
         const size = Math.max(15, r * 0.5)
         const badge = Math.max(11, r * 0.2)
         const [bx, by] = [x + r * 0.68, y - r * 0.76].map((n) => n.toFixed(1))
-        const ink = !corner.letter ? 'var(--color-mist)' : savior ? 'var(--color-abyss)' : 'var(--hue-text)'
+        const plain = taught && !corner.letter
+        const ink = plain ? (savior ? 'var(--color-abyss)' : 'var(--color-ice)') : !corner.letter ? 'var(--color-mist)' : savior ? 'var(--color-abyss)' : 'var(--hue-text)'
         // A coin says nothing until its letter, or at least whether it observes or decides, is known.
         const known = !corner.label.includes('?')
         return (
           <g key={i} className={corner.letter && HUE[corner.letter]}>
             {/* Raised with 20% sky, mixed ahead of time like the tones in styles.css. */}
             <circle cx={x} cy={y} r={r} className="fill-[#2b4379]" />
+            {plain && (savior
+              ? <circle cx={x} cy={y} r={r} fill={`url(#${uid}-need)`} strokeWidth={r * 0.065} className="stroke-white" />
+              : <circle cx={x} cy={y} r={r} strokeWidth="2.25" className="fill-navy stroke-sky" />)}
             {/* One layer per function colour, so flipping between two letters is a crossfade. */}
             {LETTERS.map((letter) => (
               <g key={letter} style={{ opacity: corner.letter === letter ? 1 : 0 }} className={`${HUE[letter]} ${FADE} drop-shadow-[0_6px_9px_rgb(2_5_16/0.45)]`}>
@@ -141,17 +156,39 @@ function FormingChart({ shape, label }: { shape: Shape; label: string }) {
   )
 }
 
+// A type diagram in a reply, showing only what every type it stands for agrees on: needs, letters or
+// functions on the coins, and the Animals those settle.
+export function TypeSketch({ types, className = '' }: { types: readonly ParsedType[]; className?: string }) {
+  const shape = shapeOf(types)
+  const [first, second, last, third] = shape.corners.map((corner) => (corner.mod?.toLowerCase() ?? '') + corner.label)
+  const animals = shape.rows.flatMap((row, i) => (row.animals.length === 1 ? [`${['first', 'second', 'third', 'last'][i]} ${ANIMALS[row.animals[0]].name}`] : []))
+  return (
+    <div className={`w-full max-w-[260px] py-1.5 ${className}`}>
+      <FormingChart taught shape={shape} label={`Type diagram: Saviors ${first} and ${second}, Demons ${third} and ${last}${animals.length ? '. Animals: ' + animals.join(', ') : ''}.`} />
+    </div>
+  )
+}
+
 // The Animal stack as it forms, in the shared stack's own rows. A place is drawn as its Animal as
 // soon as every matching type agrees on it, with whichever of its modalities and functions they also
 // agree on. Until then it is an empty slot of the same size, so nothing below ever moves.
 function FormingStack({ shape }: { shape: Shape }) {
+  const last = shape.rows[3].animals
+  const twice = last.length === 1 ? twiceOf(last[0]) : undefined
   return (
     <ol aria-label="Animal stack, first to last" className="grid gap-2">
       {shape.rows.map((row, rank) => (
-        <AnimalRow key={rank} rank={rank as Rank} animal={row.animals.length === 1 ? row.animals[0] : undefined} dense detail={{ mods: row.mods, fns: row.fns }} className="transition-[background-color,border-color,color] duration-240 max-[380px]:gap-1.5 max-[380px]:text-sm/5" />
+        <AnimalRow key={rank} rank={rank as Rank} animal={row.animals.length === 1 ? row.animals[0] : undefined} twice={row.animals.length === 1 && row.animals[0] === twice} dense detail={{ mods: row.mods, fns: row.fns }} className="transition-[background-color,border-color,color] duration-240 max-[380px]:gap-1.5 max-[380px]:text-sm/5" />
       ))}
     </ol>
   )
+}
+
+// An Animal stack in a reply. The functions stand on each row once the types agree on them.
+export function StackSketch({ order, types, className = '' }: { order: Order; types?: readonly ParsedType[]; className?: string }) {
+  const shape = types && shapeOf(types)
+  const detailed = shape?.rows.every((row) => row.fns.every(({ fn }) => fn))
+  return <div className={`w-full py-1.5 ${detailed ? 'max-w-[340px]' : 'max-w-[250px]'} ${className}`}>{shape && detailed ? <FormingStack shape={shape} /> : <AnimalStack order={order} dense />}</div>
 }
 
 const glyph = (children: ReactNode) => (

@@ -1,7 +1,8 @@
-import { ChartWorkspace } from './ChartWorkspace'
+import { ChartWorkspace, StackSketch, TypeSketch } from './ChartWorkspace'
 import { Fragment, memo, useState } from 'react'
+import type { ReactNode } from 'react'
 
-import { HUE, SocialMark, Spectrum } from './diagrams'
+import { HUE, SocialMark, SocialPyramids, Spectrum } from './diagrams'
 import { combine, isFigure, isMark, nameOf, opposite, pieces, readFigure, readToken, say, sideOf } from './notation'
 import type { Figure, Piece, Token } from './notation'
 import type { Letter } from './ops'
@@ -136,6 +137,9 @@ export const notationComponents = {
     const figure = isFigure(kind) ? readFigure(kind, arg) : null
     if (!figure) return <p>{arg}</p>
     if (figure.kind === 'checklist') return <ChartWorkspace key={arg} initial={figure.selection} />
+    if (figure.kind === 'diagram') return <TypeSketch types={figure.types} className={className} />
+    if (figure.kind === 'stack') return <StackSketch order={figure.order} types={figure.types} className={className} />
+    if (figure.kind === 'pyramid') return <SocialPyramids levels={figure.levels} className={className} />
     if (figure.kind === 'axis') return <Axis axes={figure.axes} className={className} />
     if (figure.kind === 'combine') return <Combine parts={figure.parts} className={className} />
     return (
@@ -144,8 +148,18 @@ export const notationComponents = {
       </div>
     )
   }, (a, b) => a.kind === b.kind && a.arg === b.arg && a.className === b.className),
+  // Figures written on one line, side by side. Diagrams, stacks and pyramids scale, so they share equal
+  // columns, two to a row on a phone, unless a stack shows its functions and needs the room. An axis or a combination keeps its size and wraps when it must.
+  'ops-row': ({ kind, children }: Drawn & { children?: ReactNode }) => (
+    <div className={kind === 'keeps' ? 'flex flex-wrap items-center gap-x-10 gap-y-2' : `grid max-w-[720px] items-center gap-x-6 gap-y-3 ${kind === 'roomy' ? 'grid-cols-[repeat(auto-fit,minmax(min(230px,100%),1fr))]' : 'grid-cols-[repeat(auto-fit,minmax(min(140px,100%),1fr))]'}`}>{children}</div>
+  ),
 }
 
+const rowKind = (row: readonly Piece[]) => {
+  const figures = row.flatMap((piece) => (typeof piece !== 'string' && 'figure' in piece ? [readFigure(piece.figure, piece.arg)!] : []))
+  if (!figures.every(({ kind }) => kind === 'diagram' || kind === 'stack' || kind === 'pyramid')) return 'keeps'
+  return figures.some((figure) => figure.kind === 'stack' && figure.types) ? 'roomy' : 'scales'
+}
 type Node = { type: string; value?: string; children?: Node[]; data?: { hName: string; hProperties: { kind: string; arg: string } } }
 // Words inside these are never read for marks: code, raw HTML, and anything that is or names a link.
 const CLOSED = new Set(['code', 'inlineCode', 'html', 'link', 'linkReference', 'definition', 'image', 'imageReference', 'footnoteReference', 'math', 'inlineMath'])
@@ -173,10 +187,11 @@ function cut(paragraph: Node): Node[] {
     const lines = child.value!.split('\n')
     lines.forEach((line, k) => {
       const whole = (k > 0 || opens) && (k < lines.length - 1 || closes)
-      const [piece] = whole ? pieces(line, true) : []
-      if (piece && typeof piece !== 'string' && 'figure' in piece) {
+      const found = whole ? pieces(line, true) : []
+      if (found.length && found.every((piece) => typeof piece !== 'string' && 'figure' in piece)) {
         flush()
-        out.push(drawn(piece))
+        const figures = found.map(drawn)
+        out.push(figures.length > 1 ? { type: 'opsRow', data: { hName: 'ops-row', hProperties: { kind: rowKind(found), arg: '' } }, children: figures } : figures[0])
       } else if (line || k < lines.length - 1) words.push({ type: 'text', value: k < lines.length - 1 ? `${line}\n` : line })
     })
   })
@@ -194,36 +209,19 @@ function read(parent: Node): Node {
   return parent
 }
 
-// Give the diagram priority even when prose comes first. Keep the written
-// words, including emphasis, and never remove controls from a second figure.
-function simplifyMarks(tree: Node) {
-  const seen = new Set<string>()
-  const marks: Node[] = []
-  function collect(node: Node) {
-    if (node.type === 'opsMark') marks.push(node)
-    if (node.type === 'opsFigure') {
-      const { kind, arg } = node.data!.hProperties
-      const figure = isFigure(kind) && readFigure(kind, arg)
-      if (figure && figure.kind === 'combine') {
-        for (const token of [...figure.parts, figure.result]) seen.add(token.kind + ':' + say(token))
-      }
-      if (figure && figure.kind === 'axis') {
-        for (const token of figure.axes.flat()) seen.add(token.kind + ':' + say(token))
-      }
-    }
-    node.children?.forEach(collect)
-  }
-  collect(tree)
-  for (const node of marks) {
+// A symbol is drawn once in each paragraph, heading or table cell, so a sentence stays easy to read
+// while every list item, heading and column keeps its own. A repeat keeps its written words.
+const BLOCKS = new Set(['paragraph', 'heading', 'tableCell'])
+function simplifyMarks(node: Node, seen = new Set<string>()): Node {
+  if (BLOCKS.has(node.type)) seen = new Set()
+  if (node.type === 'opsMark') {
     const { kind, arg } = node.data!.hProperties
     const key = kind + ':' + arg
-    if (seen.has(key)) {
-      node.type = 'text'
-      node.value = arg
-      delete node.data
-    }
+    if (seen.has(key)) return { type: 'text', value: arg }
     seen.add(key)
   }
+  if (node.children) node.children = node.children.map((child) => simplifyMarks(child, seen))
+  return node
 }
 
-export const notation = () => (tree: unknown) => simplifyMarks(read(tree as Node))
+export const notation = () => (tree: unknown) => void simplifyMarks(read(tree as Node))

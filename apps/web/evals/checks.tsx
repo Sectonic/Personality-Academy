@@ -20,6 +20,8 @@ export type Turn = {
   // Types in the reply that differ from the directory, and lines with one that were caught before they were shown.
   typeErrors?: string[]
   caught?: string[]
+  // Lines with a figure where it cannot be drawn. The reply was written again because of them.
+  misplaced?: string[]
   // Whether this turn left a summary for the next one.
   summarized?: boolean
 }
@@ -42,9 +44,13 @@ export function inspect(text: string) {
   const html = blocks.map((block) => renderToStaticMarkup(<Markdown text={block} />)).join('')
   const symbols = Array.from(html.matchAll(/role="img" aria-label="([^"]+)"/g), (m) => m[1])
   const combinations = Array.from(html.matchAll(/role="group" aria-label="([^"]+ combined)"/g), (m) => m[1])
+  const figures = Array.from(html.matchAll(/(?:role="(?:img|group|radiogroup)" )?aria-label="((?:Axis:|Double |Type diagram:|Animal order on |Animal stack, |Social Type \d, )[^"]*|[^"]+ combined)"/g), (m) => m[1])
+  const structure = Array.from(new Set(Array.from(html.matchAll(/<(h[1-6]|ul|ol|table|blockquote)\b/g), (m) => (/^h\d/.test(m[1]) ? 'heading' : m[1]))))
   return {
     symbols,
     combinations,
+    figures,
+    structure,
     slots: blocks.length - 1,
     checklist: html.includes('type="radio"'),
     issues: lint(text).map((issue) => issue.message),
@@ -64,8 +70,6 @@ export function check(scenario: Scenario, turns: Turn[]) {
     if (scenario.plain && (symbols.length || checklist || visuals.length || slots)) errors.push('Unexpected visual')
     if (scenario.noTools && steps.some((s) => s !== 'Writing the reply')) errors.push('Unexpected lookup')
     if (scenario.id === 'control' && !/\b45\b/.test(text)) errors.push('Incorrect arithmetic')
-    if (['play', 'play-short'].includes(scenario.id) && symbols.filter((s) => s === 'Play').length > 1)
-      errors.push('Repeated Play pill in a single example')
     if (new Set(combinations).size < combinations.length) review.push('Repeated combination')
     if (
       ['self', 'other', 'group', 'pair', 'understand', 'no-quiz', 'play-short'].includes(scenario.id) &&
@@ -81,8 +85,19 @@ export function check(scenario: Scenario, turns: Turn[]) {
       text.includes('The reply timed out.')
     )
       errors.push('Interrupted generation')
+    if (turns.some((turn) => turn.text === text && turn.misplaced?.length)) review.push('Rewritten to move a figure')
     review.push(...issues)
   }
+  // Figures are too big for a table. Only the small marks belong in one.
+  if (turns.some(({ text }) => /^\s*\|.*::?(?:diagram|stack|pyramid|axis|combine|spectrum|checklist)\[/m.test(text))) errors.push('Figure inside a table')
+  if (scenario.draws && !turns.some(({ text }) => new RegExp(`^::${scenario.draws}\\[`, 'm').test(text))) errors.push('Did not draw a ' + scenario.draws)
+  if (scenario.visual)
+    for (const [i, { visuals, display }] of turns.entries()) {
+      const drawn = display.figures.length + Number(display.checklist) + visuals.filter((v) => v.kind !== 'webSources').length
+      if (!drawn && !display.symbols.length) errors.push(`Nothing drawn in reply ${i + 1}`)
+      else if (!i && !drawn) errors.push('No diagram or card in the first reply')
+      if (!i && !display.structure.length) errors.push('No heading, list, table or quote in the first reply')
+    }
   if (scenario.types)
     for (const { typeErrors, caught, text, steps } of turns) {
       errors.push(...(typeErrors ?? []))

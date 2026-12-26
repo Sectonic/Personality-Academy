@@ -18,10 +18,31 @@ function turn(text: string): Turn {
 test('review the rendered example, without prescribing wording or punishing a helpful contrast', () => {
   const reply = turn('Try this.\n\n::combine[Se,Te]\n\n:animal[P] in action.')
   expect(check(cases[0], [reply])).toEqual({ errors: [], review: [] })
-  const bad = turn('::combine[Se,Te]\n\n::combine[Se,Te]')
-  expect(check(cases[0], [bad]).errors).toContain('Repeated Play pill in a single example')
+  const twice = turn('::combine[Se,Te]\n\n::combine[Se,Te]')
+  expect(check(cases[0], [twice])).toEqual({ errors: [], review: ['Repeated combination'] })
   const contrast = turn('::combine[Se,Te]\n\n::combine[Ni,Te]')
   expect(check(cases[0], [contrast])).toEqual({ errors: [], review: [] })
+})
+
+test('a visual case fails when the reply is plain, and passes with a figure or a card in structured Markdown', () => {
+  const scenario = cases.find((c) => c.id === 'teach-signs')!
+  const errors = (reply: Turn) => check(scenario, [{ ...reply, question: scenario.turns[0] }]).errors
+  expect(errors(turn('Demon Si puts off the paperwork.'))).toEqual(['Nothing drawn in reply 1', 'No heading, list, table or quote in the first reply'])
+  expect(errors(turn('### At home\n\n:function[Si] is put off.'))).toEqual(['No diagram or card in the first reply'])
+  expect(errors(turn('::axis[Ne,Si]\n\nSi is put off.'))).toEqual(['No heading, list, table or quote in the first reply'])
+  for (const figure of ['::axis[Ni,Se]', '::axis[Oi,Oe,Di,De]', '::combine[Ni,Te,Blast]', '::diagram[Oi,De]', '::stack[CPSB]', '::pyramid[3]', '::spectrum[PBCS]', '::checklist[Oi]'])
+    expect(errors(turn(`### See it\n\n${figure}\n\n- One end is loud.`))).toEqual([])
+  const card: Turn['visuals'] = [{ kind: 'types', subjects: [] }]
+  expect(errors({ ...turn('### See it\n\n<!--visual-->'), visuals: card })).toEqual([])
+})
+
+test('a figure never sits in a table, and a case can ask for the one that suits it', () => {
+  const scenario = cases.find((c) => c.id === 'plain-names')!
+  const errors = (text: string) => check(scenario, [{ ...turn(text), question: scenario.turns[0] }]).errors
+  const table = (cell: string) => `| Lead | Looks like |\n| --- | --- |\n| ${cell} | Plans |`
+  expect(errors('::diagram[Oi,De]\n\n' + table(':need[Oi]'))).toEqual([])
+  for (const cell of [':diagram[Oi,De]', '::stack[CPSB]', ':axis[Oi,Oe]']) expect(errors('::diagram[Oi,De]\n\n' + table(cell))).toEqual(['Figure inside a table'])
+  expect(errors('::axis[Oi,Oe]\n\n' + table(':need[Oi]'))).toEqual(['Did not draw a diagram'])
 })
 
 test('flag invalid notation for review and fail missing output or tools against instructions', () => {

@@ -10,7 +10,7 @@ Help people learn OPS, examine their own patterns and understand others. Start w
 
 Use a directory record for a known type, a retrieved passage for a source claim, and the legal choices in the chart for a partial type. Say when the evidence runs out. Teach a beginner one idea they can try. Give an experienced learner the distinction they asked about.
 
-Choose the smallest interface that makes the answer easier to use. For “How do Se and Te make Play?”, show one interactive combination and a concrete example. Let people change either part. Repeating Play in prose is fine. Drawing extra pills around the same diagram is distracting. Reserve a quiz for someone who wants practice. Honor requests for plain text or no lookup.
+Teach visually. Whenever a reply explains, compares or explores an OPS idea, it draws it with figures, cards, symbols and structured Markdown, in casual chats about habits too. For “How do Se and Te make Play?”, show the interactive combination, let people change either part, and give a concrete example. A picture replaces a paragraph, so a visual reply is not a longer one. It shows the idea and never settles the person's type. Reserve a quiz for someone who wants practice. Honor requests for plain text or no lookup.
 
 ## Where to make changes
 
@@ -44,7 +44,7 @@ bun run eval:grade full --judge
 
 The runner uses the website's history format, server response stream and Markdown renderer. Each case gets a fresh identity. The runner bypasses HTTP admission and the website's daily spend cap. It can use paid services and local tool counters. It saves each turn to the local database so summaries and older-message searches work, then deletes the conversation. Test reloads and actual interactions separately in the browser. Cases marked `types` fail when a named person's type differs from the directory. `saved` gives the person a saved type, as on the site. `avoid` lists mistakes seen in real replies, and the judge marks a conversation that makes one as a miss.
 
-Grading without `--judge` is local. Hard failures include incomplete exchanges, duplicate identical cards, repeated Play pills in the single-example tests, broken placement, and violations of an explicit no-tools or text-only request. A missing expected card, invalid notation or questionable attribution is a review prompt. A clear text explanation can be the right choice.
+Grading without `--judge` is local. Hard failures include incomplete exchanges, duplicate identical cards, broken placement, and violations of an explicit no-tools or text-only request. A missing expected card, invalid notation or questionable attribution is a review prompt. Cases marked `visual` fail when the first reply has no diagram or card, or no heading, list, table or quote, and when any reply has no OPS symbol at all.
 
 The optional Azure judge uses `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY`. It receives synthetic questions, visible answers, display metadata, tool labels, returned card details and retrieved titles. Use synthetic data. It rates each completed conversation **useful**, **mixed** or **miss** and explains why. A two-run comparison hides labels and randomly orders the answers in one request. Grade by usefulness, grounding, uncertainty and interaction quality. No required phrases, prescribed length or universal widget count.
 

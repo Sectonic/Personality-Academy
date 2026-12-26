@@ -183,8 +183,38 @@ test('a second guess is corrected in place, so no guessed type is ever shown or 
   expect(shownBefore(events)).not.toMatch(/FM Fe|MM Ne\/Ti|MF Fe/)
 })
 
+const slipped = 'Two leads.\n\n| Lead | Looks like |\n| --- | --- |\n| :diagram[Oi,De] | Plans |'
+const tidy = '::diagram[Oi,De]\n\n| Lead | Looks like |\n| --- | --- |\n| :need[Oi] | Plans |'
+
+test('a figure in a table is caught before it shows, and the reply is written again', async () => {
+  const { requests, text, events, saved } = await converse('Compare the leads', [slipped, tidy])
+  expect(requests).toHaveLength(2)
+  expect(text).toBe(tidy)
+  expect(saved).toEqual([{ status: 'done', visuals: 0 }])
+  expect(events.some((event) => 'reset' in event)).toBe(true)
+  expect(shownBefore(events)).not.toContain(':diagram[Oi,De] | Plans')
+  const note = requests[1].messages.at(-1)!
+  expect(note.role).toBe('user')
+  expect(note.content).toContain('"| :diagram[Oi,De] | Plans |"')
+  expect(note.content).toContain('above the table')
+})
+
+test('a reply that keeps slipping is rewritten twice, then kept with small marks', async () => {
+  const { requests, text, saved } = await converse('Compare the leads', [slipped, slipped, slipped])
+  expect(requests).toHaveLength(3)
+  expect(text).toBe(slipped)
+  expect(saved).toEqual([{ status: 'done', visuals: 0 }])
+})
+
+test('a wrong type and a misplaced figure in one draft are both named in one rewrite', async () => {
+  const { requests, text } = await converse('Who?', [slipped + '\n\n* **Ellen DeGeneres**: `FM Fe/Se PC/S(B)`', tidy], undefined, listed)
+  expect(requests).toHaveLength(2)
+  expect(text).toBe(tidy)
+  expect(requests[1].messages.at(-1)!.content).toMatch(/Layout check[\s\S]*Directory check|Directory check[\s\S]*Layout check/)
+})
+
 test('right types and lessons cost no second request', async () => {
-  for (const reply of ['Ellen DeGeneres is `MM Ne/Fe PC/B(S)`.', 'For example, `FF Ni/Te BP/C(S)` leads with Ni.\n\n* **Play**: Oe + De']) {
+  for (const reply of ['Ellen DeGeneres is `MM Ne/Fe PC/B(S)`.', 'For example, `FF Ni/Te BP/C(S)` leads with Ni.\n\n* **Play**: Oe + De', tidy, '::diagram[Oi,De] ::diagram[Oe,Di]\n\n- ::combine[Oe,De,Play]\n\nIn code: `:diagram[Oi,De]`.']) {
     const { requests, text } = await converse('Tell me more', [reply], undefined, listed)
     expect(requests).toHaveLength(1)
     expect(text).toBe(reply)

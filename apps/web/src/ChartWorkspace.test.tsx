@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { ChartWorkspace } from './ChartWorkspace'
+import { ChartWorkspace, StackSketch } from './ChartWorkspace'
 import { matchesOf, shapeOf } from './coins'
 import { AnimalRow, AnimalStack } from './diagrams'
 import { EXAMPLE } from './ops'
@@ -32,17 +32,18 @@ const say = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 test('a resolved chart draws the very rows the shared Animal stack draws', () => {
   // MF Ti/Ne CP/S(B), flipped coin by coin.
-  const rows = formed({ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition', energy: 'Play', dominant: 'Energy', sensory: 'Masculine', de: 'Feminine' })
-  expect(rows).toEqual(stackRows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} dense />)))
-  expect(rows.map(say)).toEqual(['1 Consume FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
-  expect(rows[3]).toContain('border-dashed border-sky/30 text-mist')
+  const types = matchesOf({ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition', energy: 'Play', dominant: 'Energy', sensory: 'Masculine', de: 'Feminine' })
+  const rows = stackRows(renderToStaticMarkup(<StackSketch order="CPSB" types={types} />))
+  expect(rows.map(say)).toEqual(stackRows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} dense />)).map(say))
+  expect(rows.map(say)).toEqual(['1 Consume 2x FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
+  expect(rows[3]).toContain('border-dashed border-last/70 bg-last/7 text-last')
 })
 
 test('a place is drawn as soon as its Animal is known, with only what is known about it', () => {
   // Ti and Ne lead, so Consume is first and its two functions are Saviors. No modality is known.
   const [first, second, third, last] = formed({ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition' })
   expect(say(first)).toBe('1 Consume Ne Ti')
-  expect(first).toContain('from-sky/26')
+  expect(first).toContain('from-sky/42')
   expect(first.match(/fn-coin"/g)).toHaveLength(2)
   for (const open of [second, third, last]) {
     expect(open).toContain('bg-sky/5')

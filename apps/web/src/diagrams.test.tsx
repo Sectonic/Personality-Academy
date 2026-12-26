@@ -74,10 +74,10 @@ test('the social mark lights only its own level, in that level colour, with the 
   }
 })
 
-test('stacks read top to bottom with full names, the last in brackets', () => {
+test('stacks read top to bottom with full names, the last in brackets and its opposite marked 2x', () => {
   const rows = (html: string) => [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
-  expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" />))).toEqual(['1 Consume', '2 Play', '3 Sleep', '4 (Blast)'])
-  expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />))).toEqual(['1 Consume FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
+  expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" />))).toEqual(['1 Consume 2x', '2 Play', '3 Sleep', '4 (Blast)'])
+  expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />))).toEqual(['1 Consume 2x FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
   // In a row, a Savior is a filled coin and a Demon an outlined one.
   const kinds = [...renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />).matchAll(/(fn-coin(?:-dim)?)">(\w\w)</g)].map((m) => `${m[2]} ${m[1] === 'fn-coin' ? 'filled' : 'outlined'}`)
   expect(kinds).toEqual(['Ne filled', 'Ti filled', 'Ne filled', 'Fe outlined', 'Si outlined', 'Ti filled', 'Si outlined', 'Fe outlined'])
