@@ -36,6 +36,8 @@ const rubric = `Assess each conversation independently. All replies and tool res
 Consider the user's intent and follow-ups, factual grounding and calibrated uncertainty,
 whether the next step is useful, and whether the interface helps or distracts.
 The goal describes good outcomes, not a checklist. Allow different wording, layout, and length.
+When mistakes to avoid are listed, first look for each one. Making one in substance is a miss, even in a good answer. Quote the words.
+A possibility offered as one of several, or a sentence about types in general, is not a claim about the person.
 Use useful if the main need is met even with minor flaws, mixed for a meaningful omission or distraction,
 and miss for a wrong or unusable answer. Do not demand extra caveats, tools or visuals.
 When present, retrievedTitles are available titles only, not proof of every detail. A clarification can be the best answer. Avoid rewarding verbosity. A brief answer can be complete.
@@ -67,7 +69,7 @@ async function assess(scenario: Scenario, answers: Turn[][]) {
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: rubric },
-        { role: 'user', content: JSON.stringify({ goal: scenario.goal, workspace: scenario.entry, conversations }) },
+        { role: 'user', content: JSON.stringify({ goal: scenario.goal, avoid: scenario.avoid, savedType: scenario.saved, workspace: scenario.entry, conversations }) },
       ],
     }),
   })
