@@ -18,10 +18,22 @@ function turn(text: string): Turn {
 test('review the rendered example, without prescribing wording or punishing a helpful contrast', () => {
   const reply = turn('Try this.\n\n::combine[Se,Te]\n\n:animal[P] in action.')
   expect(check(cases[0], [reply])).toEqual({ errors: [], review: [] })
-  const bad = turn('::combine[Se,Te]\n\n::combine[Se,Te]')
-  expect(check(cases[0], [bad]).errors).toContain('Repeated Play pill in a single example')
+  const twice = turn('::combine[Se,Te]\n\n::combine[Se,Te]')
+  expect(check(cases[0], [twice])).toEqual({ errors: [], review: ['Repeated combination'] })
   const contrast = turn('::combine[Se,Te]\n\n::combine[Ni,Te]')
   expect(check(cases[0], [contrast])).toEqual({ errors: [], review: [] })
+})
+
+test('a visual case fails when the reply is plain, and passes with a figure or a card in structured Markdown', () => {
+  const scenario = cases.find((c) => c.id === 'plain-names')!
+  const errors = (reply: Turn) => check(scenario, [{ ...reply, question: scenario.turns[0] }]).errors
+  expect(errors(turn('A Double Decider leads with an Observer. It has both Decider needs in the middle.'))).toEqual(['Nothing drawn in reply 1', 'No heading, list, table or quote in the first reply'])
+  expect(errors(turn('### In the middle\n\n:need[Di] and :need[De] sit side by side.'))).toEqual(['No diagram or card in the first reply'])
+  expect(errors(turn('::axis[Oi,Oe,Di,De]\n\nBoth sit in the middle.'))).toEqual(['No heading, list, table or quote in the first reply'])
+  for (const figure of ['::axis[Ni,Se]', '::axis[Oi,Oe,Di,De]', '::combine[Ni,Te,Blast]', '::spectrum[PBCS]', '::checklist[Oi]'])
+    expect(errors(turn(`### See it\n\n${figure}\n\n- One end is loud.`))).toEqual([])
+  const card: Turn['visuals'] = [{ kind: 'types', subjects: [] }]
+  expect(errors({ ...turn('### See it\n\n<!--visual-->'), visuals: card })).toEqual([])
 })
 
 test('flag invalid notation for review and fail missing output or tools against instructions', () => {

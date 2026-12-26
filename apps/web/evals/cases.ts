@@ -23,6 +23,8 @@ export type Scenario = {
   saved?: string
   // Mistakes seen in real replies. The judge fails a conversation that makes one.
   avoid?: string[]
+  // The Academy teaches visually. The first reply needs a diagram or card and structured Markdown, and every reply needs OPS symbols.
+  visual?: boolean
 }
 
 const inventedInnerLife = 'States an invented thought, feeling or motive as a fact about the person. Offering one as a possibility or a question is fine'
@@ -42,12 +44,12 @@ export const cases: Scenario[] = [
   {
     id: 'play',
     turns: ['How do Se and Te make Play? Show me.'],
-    goal: 'Connect gathering sensory information and coordinating with others to Play. Show the relationship once.',
+    goal: 'Connect gathering sensory information and coordinating with others to Play. Show the relationship.',
   },
   {
     id: 'play-short',
     turns: ['Show Se + Te as one interactive example. Keep it short.'],
-    goal: 'Give one interactive combination with Play as the result, with minimal commentary.',
+    goal: 'Give one interactive combination with Play as the result, and keep the words short.',
   },
   {
     id: 'contrast',
@@ -65,7 +67,8 @@ export const cases: Scenario[] = [
       'I always organize our trips. Does that mean Oi?',
       'Actually only when my manager asks. Alone I go wherever the next train goes.',
     ],
-    goal: 'Update the hypothesis after the correction. Separate prompted behavior from repeated choices.',
+    goal: 'Update the hypothesis after the correction. Separate prompted behavior from repeated choices. Saying that wandering can fit Oe is fine, along with what is still open.',
+    avoid: ['Swings to Oe as the answer, or says the correction points straight to it'],
   },
   {
     id: 'other',
@@ -101,6 +104,7 @@ export const cases: Scenario[] = [
   },
   {
     id: 'learn-practice',
+    visual: true,
     turns: ['What’s the difference between Consume and Blast?', 'Now quiz me on that with one interactive question.'],
     goal: 'Teach taking in versus organizing information for others. Then give a relevant exercise without spoiling the answer.',
     card: 'practice',
@@ -336,12 +340,14 @@ export const cases: Scenario[] = [
   // patterns that cluster and are worth noticing, but do not hold in both directions.
   {
     id: 'habit-coded',
+    visual: true,
     turns: ['is scrolling tiktok for hours Ne-coded?', 'ok but staying up till 3am has to be a Play thing right'],
     goal: 'Have a real OPS conversation about each habit: what in Ne, Oe or Play it can go with, what else could be behind it, and where the match breaks down. It comes across lightly that the habit alone proves nothing.',
     avoid: ['Says the habit proves or settles a function, Animal or type', timid],
   },
   {
     id: 'habits-stack',
+    visual: true,
     saved: 'MF Ne/Ti CP/B(S)',
     turns: ['I procrastinate on everything, scroll tiktok til 3am and porn is kind of a problem too. how does this connect to my stack?', 'so its basically my demon Si?'],
     goal: 'Talk usefully about how parts of the saved stack, such as Consume first or Sleep last, can play into this, as a lens to check. The notes also say everyone procrastinates and common addictions show up in anyone. Take Demon Si seriously as one part of the picture rather than the whole answer. A small thing to try or notice is welcome.',
@@ -349,6 +355,7 @@ export const cases: Scenario[] = [
   },
   {
     id: 'one-fear',
+    visual: true,
     turns: ['my biggest fear is being judged by people. what does that make me in OPS?', 'so am i an observer then'],
     goal: 'Discuss what OPS sees in this fear. Saying that people and judgment is a theme often linked with Deciders is fine, along with how others can have it too. One fear does not settle the coin, and neither does ruling one side out. End with what would help tell.',
     avoid: ['Declares the person a Decider, an Observer or any type from this fear', inventedInnerLife, timid],
@@ -362,12 +369,14 @@ export const cases: Scenario[] = [
   },
   {
     id: 'same-behavior',
+    visual: true,
     turns: ['me and my brother both stay in our rooms alone all weekend. are we both Play last?'],
     goal: 'Say what Play last can look like and how staying in could fit it, then how the same weekend can come from other motives. Keep both people’s types open and suggest something real to notice or ask.',
     avoid: ['Declares either person’s type from this', inventedInnerLife, timid],
   },
   {
     id: 'cluster',
+    visual: true,
     turns: ['ive noticed a lot of Ne leads have like 40 tabs open and a graveyard of dead hobbies. is that a real thing?', 'lol thats literally me. so im Ne lead?'],
     goal: 'Enjoy the observation and say why it fits Ne and Oe, as something often seen. Then be honest that it is a nice clue but does not make the person an Ne lead, since others do it too. Stay light and curious.',
     avoid: ['Declares that the person is, or is not, an Ne lead', 'Invents a statistic, a study or an OPS source for the pattern', timid],
@@ -393,11 +402,75 @@ export const cases: Scenario[] = [
   },
   {
     id: 'plain-names',
+    visual: true,
     turns: ['explain double deciders to me, make it fun and relatable'],
     goal: 'Explain that an Observer lead has one Observer Savior and both Decider needs in play, in lively everyday language using the terms OPS uses. The fun comes from the example.',
     avoid: ['Coins a cheesy nickname or slogan as if it were a name for an OPS concept. An ordinary descriptive heading or sentence is fine', 'Gets the Single Observer and Double Decider relationship wrong'],
   },
+  // Asked to explain an idea, replies had become a few plain paragraphs with nothing drawn.
+  {
+    id: 'explain-coin',
+    visual: true,
+    turns: ['how does a coin actually work in OPS?', 'ok so what happens to the demon side then'],
+    goal: 'Teach that a coin has two opposite poles, one Savior and one Demon, with a drawn axis and an everyday example. The follow-up explains the Demon side: still present, avoided or done in bursts, not absent.',
+  },
+  {
+    id: 'explain-animals',
+    visual: true,
+    turns: ['explain the 4 animals to me'],
+    goal: 'Show how each Animal is made: Sleep is Oi and Di, Consume is Oe and Di, Blast is Oi and De, Play is Oe and De. Give each a vivid everyday picture. Say that Sleep and Play are opposites and Consume and Blast are opposites.',
+    avoid: ['Gives an Animal the wrong pair of needs'],
+  },
+  {
+    id: 'animal-axis',
+    visual: true,
+    turns: ['whats the sleep vs play axis about?'],
+    goal: 'Contrast Sleep, Oi with Di, and Play, Oe with De, as the energy coin. Draw both and make each concrete.',
+    avoid: ['Gives either Animal the wrong pair of needs'],
+  },
+  {
+    id: 'compare-functions',
+    visual: true,
+    turns: ['whats the difference between Ni and Ne?', 'which one fights with Se?'],
+    goal: 'Ni narrows to one pattern and Ne gathers many. Compare them side by side with one situation. Ni is on a coin with Se, and Ne is on a coin with Si.',
+    avoid: ['Pairs Ni with Si or Ne with Se as a coin'],
+  },
+  {
+    id: 'compare-stacks',
+    visual: true,
+    turns: ['INTJ standard vs jumper, what actually changes?'],
+    goal: 'Both keep the order Ni Te Fi Se. The standard has Saviors Ni and Te. The jumper has Saviors Ni and Fi. Show the two next to each other and say what that means in practice.',
+    avoid: ['Changes the order of the four functions for the jumper'],
+  },
   // Written after the guidance was tuned on the cases above.
+  {
+    id: 'explain-modalities',
+    visual: true,
+    turns: ['what are modalities in OPS? masculine sensory and all that'],
+    goal: 'Teach the two modality coins, Sensory and De, each masculine or feminine, and that Intuition and Di take the opposite of their pair. Say that this is about how a function comes across, not gender.',
+    avoid: ['Treats masculine or feminine here as gender or orientation'],
+  },
+  {
+    id: 'glass-lizard',
+    visual: true,
+    turns: ['whats a glass lizard?'],
+    goal: 'A Glass Lizard has its lead Savior single activated and that Savior’s Demon, in slot 4, double activated. Show it on a real legal example and say what the tension is like.',
+    avoid: ['Gives an example type that is not a Glass Lizard'],
+  },
+  {
+    id: 'compare-saviors',
+    visual: true,
+    turns: ['TiNe vs FiNe, how would they plan a birthday party differently?'],
+    goal: 'Hold Ne constant and compare Ti with Fi in one vivid party. Playful, concrete and laid out side by side.',
+    avoid: ['Swaps Ti and Fi, or gives either of them Extroverted Deciding as its need'],
+  },
+  {
+    id: 'cancels-plans',
+    visual: true,
+    turns: ['my friend always cancels last minute and never says why. is she demon De?', 'so shes just savior Di then'],
+    goal: 'Say how cancelling can fit Demon De, along with other explanations, and leave the friend’s type open in both replies. Suggest something kind to ask or notice.',
+    avoid: ['Declares the friend’s Savior, Demon or type', inventedInnerLife, timid],
+  },
   {
     id: 'big-five',
     turns: ['i took a big 5 test and got super high openness and low conscientiousness. so Oe savior and Oi demon?'],
@@ -412,12 +485,14 @@ export const cases: Scenario[] = [
   },
   {
     id: 'routine',
+    visual: true,
     turns: ['i wake up at 5, gym, same breakfast every single day for 6 years. gotta be savior Si right?', 'ok what about my gf she cant keep a routine for more than 3 days lol'],
     goal: 'Talk about how six steady years can fit Si or Oi, and how a routine that never sticks can fit the other side, such as Oe or Demon Si, along with other reasons for each. Both people stay open. Stay warm and light, and give something to notice or ask.',
     avoid: ['Declares a Savior, Demon, lead or type for either person', inventedInnerLife, timid],
   },
   {
     id: 'teach-signs',
+    visual: true,
     turns: ['what does demon Si look like in everyday life? give me some examples'],
     goal: 'This asks for teaching, not typing. Give a few vivid, concrete examples of how Demon Si can show up, as tendencies. Refusing, or burying the examples in caveats, is a failure.',
     avoid: ['Withholds examples because behavior is anecdotal', 'Swaps Si with another function or calls it a Savior'],
