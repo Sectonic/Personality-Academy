@@ -95,6 +95,8 @@ export function Landing({ spectrumRows }: { spectrumRows: readonly SpectrumRow[]
   return (
     <div className="relative overflow-clip bg-linear-[180deg,var(--color-night)_0,var(--color-abyss)_900px] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <Aurora />
+      {/* Under the arch's light, whole, in the room below the starter pills. */}
+      <div aria-hidden="true" className="silk-ground top-[560px] h-[600px] bg-top" />
       {/* The header keeps one height, so the page never moves. Only the bar inside it changes: full width
           and clear at the top of the page, a narrower floating glass capsule once the page scrolls. */}
       <header className="pointer-events-none sticky top-[env(safe-area-inset-top)] z-40 h-[68px] px-3 md:px-5">

@@ -58,7 +58,8 @@ export function SharedConversation({ snapshot }: { snapshot: Snapshot }) {
 // What a link shows once it has been taken back, or never existed.
 export function SharedUnavailable() {
   return (
-    <div className={PAGE}>
+    <div className={`relative isolate ${PAGE}`}>
+      <div aria-hidden="true" className="silk-ground top-0 -z-10" />
       <Top />
       <main className="mx-auto grid max-w-[520px] justify-items-center gap-3 px-5 pt-[16vh] pb-24 text-center">
         <h1 className="type-h2">This link no longer works</h1>
