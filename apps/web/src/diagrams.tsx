@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Radio, RadioGroup } from '@ui-sdk/react/radio'
 
-import { ANIMALS, ORDERS, PEOPLE, chartOf, codeOf, letterOf, modalityOf, orderCode, placeOf, spectrumAt, stackOf } from './ops'
+import { ANIMALS, ORDERS, PEOPLE, SOCIAL_NEEDS, chartOf, codeOf, letterOf, modalityOf, orderCode, placeOf, spectrumAt, stackOf } from './ops'
 import type { Exercise, SpectrumRow } from './contracts'
 import type { Animal, Fn, Letter, Order, PersonId, Rank, SpectrumOrder, TypeSpec } from './ops'
 import { CASE } from './script'
@@ -145,8 +145,8 @@ const half = (y: number) => ((y - 2) / 96) * 50
 
 // Social Type as Personality Academy draws it: a four-level pyramid, red 1 at the apex to blue 4 at
 // the base. Only the person's own level is lit, in its colour, and the number stands beside it.
-type Size = 'xs' | 'sm' | 'md' | 'lg'
-const TEXT: Record<Size, string> = { xs: 'text-[11px]', sm: 'text-[13px]', md: 'text-[15px]', lg: 'text-[1.1875rem]' }
+type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+const TEXT: Record<Size, string> = { xl: 'text-[4rem]', xs: 'text-[11px]', sm: 'text-[13px]', md: 'text-[15px]', lg: 'text-[1.1875rem]' }
 
 // The pyramid is sized in em and everything sits on the text baseline, so beside a type code its
 // base lines up with the letters and its apex with the tops of the brackets.
@@ -171,6 +171,27 @@ export function SocialMark({ level, size = 'md', className = '' }: { level: 1 | 
   )
 }
 
+// Social Types as a figure: each pyramid large, over its four social needs from first to last, ranked
+// like the rows of an Animal stack. The first is also the largest and the last the smallest.
+export function SocialPyramids({ levels, className = '' }: { levels: readonly (1 | 2 | 3 | 4)[]; className?: string }) {
+  return (
+    <div className={`flex w-full flex-wrap gap-x-6 gap-y-5 py-1.5 ${className}`}>
+      {levels.map((level) => (
+        <figure key={level} className="grid min-w-[130px] max-w-[190px] flex-1 justify-items-center gap-3">
+          <SocialMark level={level} size="xl" />
+          <ol aria-label={`Social Type ${level}, first need to last`} className="grid w-full gap-1.5">
+            {SOCIAL_NEEDS[level].map((need, i) => (
+              <li key={need} className={`w-full justify-self-center rounded-full border-[1.5px] px-3 text-center font-semibold ${ROW_RANK[i]} ${['py-1.5 text-base/6 font-extrabold', 'max-w-[94%] py-1 text-sm/5', 'max-w-[88%] py-1 text-sm/5', 'max-w-[82%] py-0.5 text-[13px]/5'][i]}`}>
+                {need}
+              </li>
+            ))}
+          </ol>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
 // A type's identifier, used wherever a type is named: its code, then its Social Type, as one unit.
 // Many records have no Social Type, and then the code stands alone.
 // `pill` sets it in its own capsule, for when it heads a diagram.
@@ -184,17 +205,19 @@ export function TypeId({ type, size = 'md', pill = false, className = '' }: { ty
 }
 
 const ROW = 'grid w-full items-center gap-2.5 rounded-full border-[1.5px] bg-origin-border bg-no-repeat pr-2 pl-2.5 text-left font-semibold'
-const ROW_RANK = ['border-transparent bg-linear-to-r from-sky/26 to-sky/10', 'border-transparent bg-linear-to-r from-sky/18 to-sky/7', 'border-transparent bg-sky/7', 'border-dashed border-sky/30 text-mist'] as const
+// First to last, for Animals and for social needs. The first stands out in a light outline with a soft
+// glow. The last is red and dashed, like its arc on the type diagram.
+const ROW_RANK = ['border-ice/70 bg-linear-to-r from-sky/42 to-sky/18 text-white shadow-[0_0_18px_rgb(163_206_255/0.22)]', 'border-transparent bg-linear-to-r from-sky/18 to-sky/7', 'border-transparent bg-sky/7 text-mist', 'border-dashed border-last/70 bg-last/7 text-last'] as const
 
 // One row of an Animal stack, the same wherever a stack is drawn: the rank badge, the Animal's name,
 // and with `detail` its modalities and two functions as coins. The row's fill steps down with rank,
-// and the last Animal is dashed, muted and in brackets. Only what is passed is shown. With no
+// and the last Animal is dashed, red and in brackets. Only what is passed is shown. With no
 // `animal` the row is a subdued empty slot of the same size. A function that is not known leaves its
 // place empty, and one not known to be a Savior or a Demon is drawn plain, as neither.
 export function AnimalRow({ rank, animal, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; savior?: boolean }[] }; className?: string }) {
   return (
     <li className={`${ROW} ${dense ? 'min-h-[42px] text-[15px]/[1.375]' : 'min-h-[46px] text-base/[1.375]'} ${detail ? 'grid-cols-[26px_minmax(0,1fr)_30px_auto]' : 'grid-cols-[26px_minmax(0,1fr)]'} ${animal ? ROW_RANK[rank] : 'border-transparent bg-sky/5'} ${className}`}>
-      <span className={`grid size-[26px] place-items-center rounded-full bg-abyss/50 text-[12.5px]/none font-bold ${animal ? 'text-sky' : 'text-haze'}`}>{rank + 1}</span>
+      <span className={`grid size-[26px] place-items-center rounded-full bg-abyss/50 text-[12.5px]/none font-bold ${!animal ? 'text-haze' : rank === 3 ? 'text-last' : 'text-sky'}`}>{rank + 1}</span>
       <span>{animal && (rank === 3 ? `(${ANIMALS[animal].name})` : ANIMALS[animal].name)}</span>
       {detail && (
         <>

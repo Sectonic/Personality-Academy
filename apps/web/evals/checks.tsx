@@ -42,7 +42,7 @@ export function inspect(text: string) {
   const html = blocks.map((block) => renderToStaticMarkup(<Markdown text={block} />)).join('')
   const symbols = Array.from(html.matchAll(/role="img" aria-label="([^"]+)"/g), (m) => m[1])
   const combinations = Array.from(html.matchAll(/role="group" aria-label="([^"]+ combined)"/g), (m) => m[1])
-  const figures = Array.from(html.matchAll(/role="(?:img|group)" aria-label="((?:Axis:|Double |Animal order on )[^"]*|[^"]+ combined)"/g), (m) => m[1])
+  const figures = Array.from(html.matchAll(/(?:role="(?:img|group|radiogroup)" )?aria-label="((?:Axis:|Double |Type diagram:|Animal order on |Animal stack, |Social Type \d, )[^"]*|[^"]+ combined)"/g), (m) => m[1])
   const structure = Array.from(new Set(Array.from(html.matchAll(/<(h[1-6]|ul|ol|table|blockquote)\b/g), (m) => (/^h\d/.test(m[1]) ? 'heading' : m[1]))))
   return {
     symbols,

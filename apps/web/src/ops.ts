@@ -97,6 +97,15 @@ export const energyOf = (o: SpectrumOrder) => {
 // Where an order is drawn along the bar, 0 to 100.
 export const spectrumAt = (o: SpectrumOrder) => 50 + energyOf(o) / 2
 
+// The four social needs of each Social Type, first to last. The first two are its Saviors.
+export type SocialNeed = 'Flex' | 'Friends' | 'Responsibility' | 'Specialize'
+export const SOCIAL_NEEDS: Record<1 | 2 | 3 | 4, readonly [SocialNeed, SocialNeed, SocialNeed, SocialNeed]> = {
+  1: ['Flex', 'Responsibility', 'Specialize', 'Friends'],
+  2: ['Responsibility', 'Friends', 'Flex', 'Specialize'],
+  3: ['Specialize', 'Flex', 'Friends', 'Responsibility'],
+  4: ['Friends', 'Specialize', 'Responsibility', 'Flex'],
+}
+
 export const placeOf = (o: SpectrumOrder) => `Position ${energyRank(o)} of ${ORDERS.length}`
 
 // A generic worked example for teaching the notation. It is not anyone's typing.

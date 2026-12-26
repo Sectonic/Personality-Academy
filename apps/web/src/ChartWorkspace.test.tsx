@@ -35,14 +35,14 @@ test('a resolved chart draws the very rows the shared Animal stack draws', () =>
   const rows = formed({ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition', energy: 'Play', dominant: 'Energy', sensory: 'Masculine', de: 'Feminine' })
   expect(rows).toEqual(stackRows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} dense />)))
   expect(rows.map(say)).toEqual(['1 Consume FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
-  expect(rows[3]).toContain('border-dashed border-sky/30 text-mist')
+  expect(rows[3]).toContain('border-dashed border-last/70 bg-last/7 text-last')
 })
 
 test('a place is drawn as soon as its Animal is known, with only what is known about it', () => {
   // Ti and Ne lead, so Consume is first and its two functions are Saviors. No modality is known.
   const [first, second, third, last] = formed({ lead: 'Decider', deciding: 'Di', observing: 'Oe', judgment: 'Thinking', perception: 'Intuition' })
   expect(say(first)).toBe('1 Consume Ne Ti')
-  expect(first).toContain('from-sky/26')
+  expect(first).toContain('from-sky/42')
   expect(first.match(/fn-coin"/g)).toHaveLength(2)
   for (const open of [second, third, last]) {
     expect(open).toContain('bg-sky/5')

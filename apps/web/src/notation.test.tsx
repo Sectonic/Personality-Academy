@@ -5,7 +5,7 @@ import { Markdown } from './markdown'
 import { combine, hold, lint, opposite, pieces, readFigure, readToken, say } from './notation'
 import type { MarkName, Token } from './notation'
 import { notationGuide } from './notation-guide'
-import { ANIMALS, chartOf } from './ops'
+import { ANIMALS, chartOf, codeOf } from './ops'
 import { TYPES } from './coins'
 
 const html = (text: string, props: { live?: boolean; streaming?: boolean } = {}) => renderToStaticMarkup(<Markdown text={text} {...props} />)
@@ -155,6 +155,49 @@ test('pieces reads a run of words into words, marks and figures', () => {
   expect(pieces('plain words')).toEqual(['plain words'])
 })
 
+test('a type diagram shows only the level it is given, for every way of saying each of the 512 types', () => {
+  const label = (arg: string) => labels(html(`::diagram[${arg}]`)).find((l) => l.startsWith('Type diagram'))
+  expect(label('Oi,De')).toBe('Type diagram: Saviors Oi and De, Demons Di and Oe. Animals: first Blast.')
+  expect(label('N,T')).toBe('Type diagram: Saviors N and T, Demons F and S.')
+  expect(label('O,D')).toBe('Type diagram: Saviors O and D, Demons D and O.')
+  expect(label('Oi')).toBe('Type diagram: Saviors Oi and D, Demons D and Oe.')
+  expect(label('Ni,Te')).toBe('Type diagram: Saviors Ni and Te, Demons Fi and Se. Animals: first Blast.')
+  expect(label('Oi,De,BP/C(S)')).toContain('Animals: first Blast, second Play, third Consume, last Sleep')
+  // Nothing about a function shows when only needs are taught.
+  expect(words(html('::diagram[Oi,De]'))).not.toMatch(/[NSTF][ie]/)
+  for (const type of TYPES) {
+    const [a, b] = type.saviors
+    const need = (fn: string) => (/[NS]/.test(fn[0]) ? 'O' : 'D') + fn[1]
+    for (const arg of [`${a},${b},${type.order}`, `${need(a)},${need(b)},${type.order}`, `${a[0]},${b[0]}`, codeOf(type)]) expect(readFigure('diagram', arg)).not.toBeNull()
+  }
+    // Each Savior keeps its own level, and a modality gives its opposite the other one.
+  expect(label('Oi,F')).toBe('Type diagram: Saviors Oi and F, Demons T and Oe.')
+  expect(label('Oi,mF')).toBe('Type diagram: Saviors Oi and mF, Demons fT and Oe.')
+  expect(label('fSe,D')).toBe('Type diagram: Saviors fSe and D, Demons D and mNi.')
+  for (const bad of ['Oi,Oe', 'Ni,Oe', 'N,S', 'xF,O', 'Oi,De,SCBP', 'Ni,Te,PPCS', 'Oi,De,Di', 'X', '']) expect(readFigure('diagram', bad)).toBeNull()
+})
+
+test('Animal stacks and Social Types draw in full, and figures on one line stand side by side', () => {
+  expect(words(html('::stack[CPSB]'))).toBe('1Consume2Play3Sleep4(Blast)')
+  expect(words(html('::stack[Ni,Te,BPCS]'))).toContain('NiTe')
+  for (const bad of ['PPCS', 'Ni,Te', 'Oi,De,SCBP']) expect(readFigure('stack', bad)).toBeNull()
+  expect(words(html('::pyramid[3]'))).toBe('3SpecializeFlexFriendsResponsibility')
+  expect(labels(html('::pyramid[1,2,3,4]')).filter((l) => l.endsWith('of 4'))).toHaveLength(4)
+  for (const bad of ['5', '1,1', '1,2,3,4,1', '']) expect(readFigure('pyramid', bad)).toBeNull()
+  const row = '::diagram[Oi,De] ::diagram[Oe,Di]'
+  expect(html(row)).toContain('repeat(auto-fit,')
+  expect(labels(html(row)).filter((l) => l.startsWith('Type diagram'))).toHaveLength(2)
+  expect(lint(row)).toEqual([])
+  for (const both of ['::combine[Oe,Di,Consume] ::combine[Oi,De,Blast]', '::axis[Fi,Te] ::axis[Ti,Fe]', '::diagram[Oi,De] ::axis[Oi,Oe]']) {
+    expect(lint(both)).toEqual([])
+    expect(html(both)).toContain('flex flex-wrap items-center gap-x-10')
+    expect(html(both.split(' ::')[0])).not.toContain('gap-x-10')
+  }
+  // Wide figures and words keep their own line.
+  expect(lint('::diagram[Oi,De] beside ::diagram[Oe,Di]')).toHaveLength(2)
+  expect(lint('::spectrum[PBCS] ::spectrum[SCBP]')).toHaveLength(2)
+})
+
 test('the linter says what would not draw as written, and why', () => {
   expect(lint('Lead :function[Ni] and :letter[mF].\n\n::axis[Ni,Se]\n\n- ::combine[N,Oe,Ne]\n\n> ::spectrum[PB/C(S)]\n\n`:function[Xx]` [:letter[Q]](https://a.test/:need[Zz])\n\n```\n::axis[Ni,Te]\n```\n\nAt 10:30, :emoji[x].')).toEqual([])
   const found = (text: string) => lint(text).map((issue) => issue.message)
@@ -179,8 +222,8 @@ test('every example in the guide draws as written, and the guide stays brief', (
   const examples = [...notationGuide.matchAll(/(?<![\w:])::?[a-z]+\[[^\]]*\]/g)].map((m) => m[0])
   expect(examples.length).toBeGreaterThan(20)
   for (const example of examples) expect(words(html(example))).not.toMatch(/:|\[/)
-  for (const name of ['letter', 'need', 'function', 'animal', 'social', 'family', 'axis', 'combine', 'spectrum']) expect(notationGuide).toContain(`${name}[`)
-  expect(notationGuide.length).toBeLessThan(2400)
+  for (const name of ['letter', 'need', 'function', 'animal', 'social', 'family', 'axis', 'combine', 'diagram', 'stack', 'pyramid', 'spectrum', 'checklist']) expect(notationGuide).toContain(`${name}[`)
+  expect(notationGuide.length).toBeLessThan(5000)
 })
 
 test('editable checklists accept partial evidence, refuse contradictions, and survive Markdown streaming', () => {

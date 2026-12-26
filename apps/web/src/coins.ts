@@ -1,4 +1,4 @@
-import { allTypes, normalizeCode } from './codec'
+import { allTypes, normalizeCode, parseType } from './codec'
 import { ANIMALS, LETTERS, chartOf, codeOf, modalityOf, possibleOrders } from './ops'
 import type { Animal, Letter } from './ops'
 import type { ParsedType } from './contracts'
@@ -82,6 +82,28 @@ export function shapeOf(matches: readonly ParsedType[]) {
   return { corners, sides, rows, code }
 }
 export type Shape = ReturnType<typeof shapeOf>
+
+// The types a teaching diagram stands for: the first Savior, the second when it is given, and the
+// Animal order when it is given. Each Savior is said at its own level, as a function (Ni), a need
+// (Oi), a letter (N) or only O or D, with `m` or `f` in front when its modality is known. So Oi,mF is
+// an Oi lead whose second Savior is a masculine Feeling. A complete type code stands for itself.
+const SAVIOR = /^([mf])?([NSTFOD][ie]?)$/
+export function sketchOf(raw: string): readonly ParsedType[] | null {
+  const whole = parseType(raw)
+  if (whole) return TYPES.filter((t) => codeOf(t) === codeOf(whole))
+  const parts = raw.split(',').map((part) => part.trim())
+  const order = /^[BCPS/()]{4,}$/.test(parts.at(-1)!) ? parts.pop()!.replace(/[/()]/g, '') : undefined
+  const saviors = parts.map((part) => SAVIOR.exec(part))
+  if (!parts.length || parts.length > 2 || saviors.includes(null)) return null
+  const fits = (t: ParsedType, i: number) => {
+    const fn = t.saviors[i]
+    const [, mod, name] = saviors[i]!
+    const side = observes(fn) ? 'O' : 'D'
+    return [fn, side + fn[1], fn[0], side].includes(name) && (!mod || modalityOf(fn, t.mod).toLowerCase() === mod)
+  }
+  const types = TYPES.filter((t) => saviors.every((_, i) => fits(t, i)) && (!order || t.order === order))
+  return types.length ? types : null
+}
 
 const LISTED = 8
 
