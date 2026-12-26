@@ -34,6 +34,6 @@ Limits:
 - Names and values are case sensitive and come only from the lists above. Anything else is shown as plain words.
 - A figure whose values disagree is not drawn: ::axis needs true opposites, and ::combine needs parts that really make its result.
 - In a figure write Animals by name. S alone means Sensory.
-- A figure in a sentence, a table or a heading is shown as plain marks. Marks work in all three.
+- Figures are big. Never write one, with one colon or two, in a table, a sentence, a heading or a list item. Put it on its own line above the table. Table cells and sentences take only the small marks: write :need[Oi] lead or IxxJ there, not a diagram, and an axis as :function[Fi] / :function[Te]. Write an Animal order there as inline code, CP/S(B), and Sleep last as :animal[(Sleep)], not a stack.
 - Nothing is drawn inside code, links or addresses.
 - There is no mark for a whole type, a Savior or a Demon. Use ::diagram, ::stack or the type tools for those.`

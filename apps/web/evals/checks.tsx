@@ -85,6 +85,9 @@ export function check(scenario: Scenario, turns: Turn[]) {
       errors.push('Interrupted generation')
     review.push(...issues)
   }
+  // Figures are too big for a table. Only the small marks belong in one.
+  if (turns.some(({ text }) => /^\s*\|.*::?(?:diagram|stack|pyramid|axis|combine|spectrum|checklist)\[/m.test(text))) errors.push('Figure inside a table')
+  if (scenario.draws && !turns.some(({ text }) => new RegExp(`^::${scenario.draws}\\[`, 'm').test(text))) errors.push('Did not draw a ' + scenario.draws)
   if (scenario.visual)
     for (const [i, { visuals, display }] of turns.entries()) {
       const drawn = display.figures.length + Number(display.checklist) + visuals.filter((v) => v.kind !== 'webSources').length

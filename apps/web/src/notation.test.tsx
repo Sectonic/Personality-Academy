@@ -178,6 +178,19 @@ test('a type diagram shows only the level it is given, for every way of saying e
   for (const bad of ['Oi,Oe', 'Ni,Oe', 'N,S', 'xF,O', 'Oi,De,SCBP', 'Ni,Te,PPCS', 'Oi,De,Di', 'X', '']) expect(readFigure('diagram', bad)).toBeNull()
 })
 
+test('a real symbol under the wrong name is drawn as what it is', () => {
+  expect(labels(html('Masculine :letter[mDe], :need[Fi] and :letter[Zz].'))).toEqual(['masculine extroverted Decider (De)', 'introverted Feeling (Fi)'])
+})
+
+test('a stack or pyramid that lands in a table or a sentence is shown small', () => {
+  for (const colons of [':', '::']) {
+    const cell = html(`| Order |\n| --- |\n| ${colons}stack[CPSB] |`)
+    expect(labels(cell)).toEqual(['Consume', 'Play', 'Sleep', 'Blast, the last Animal'])
+    expect(cell).not.toContain('<ol')
+  }
+  expect(labels(html('Think of ::pyramid[1,3] here.'))).toEqual(['Social Type 1 of 4', 'Social Type 3 of 4'])
+})
+
 test('every stack marks 2x on the Animal whose two functions are both double activated', () => {
   for (const type of TYPES) {
     const { sides } = chartOf(type)

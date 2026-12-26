@@ -206,6 +206,15 @@ export function hold(text: string): string {
   return (m[2] ? names.includes(m[1] as MarkName) : names.some((name) => name.startsWith(m[1]))) ? text.slice(0, m.index) : text
 }
 
+// The small form of a figure too big for a table or a sentence: a stack as its four Animals, and
+// Social Types as their marks. Null when the figure has no such form.
+function small(name: FigureName, arg: string): Token[] | null {
+  const read = name === 'stack' || name === 'pyramid' ? readFigure(name, arg) : null
+  if (read?.kind === 'stack') return [...read.order].map((animal, i) => ({ kind: 'animal', animal: animal as Animal, last: i === 3 }))
+  if (read?.kind === 'pyramid') return read.levels.map((level) => ({ kind: 'social', level }))
+  return null
+}
+
 // What a run of words holds, in order: plain words, marks, and figures. A figure is only a figure
 // alone on its line (`alone`). Anywhere else, and whenever its values do not hold together, it falls
 // back to the marks it names. A mark that names nothing real falls back to its value as plain words.
@@ -229,8 +238,11 @@ export function pieces(text: string, alone = false): Piece[] {
     out.push(text.slice(at, m.index))
     at = m.index + raw.length
     if (isMark(name)) {
-      const token = readToken(name, arg)
-      out.push(token ? { mark: name, arg: say(token), token } : arg)
+      // A real symbol under the wrong name, such as a need called a letter, is drawn as what it is.
+      const token = readToken(name, arg) ?? guess(arg)
+      out.push(token ? { mark: token.kind, arg: say(token), token } : arg)
+    } else if (small(name, arg)) {
+      out.push(...small(name, arg)!.flatMap((token, i): Piece[] => [i ? ' ' : '', { mark: token.kind, arg: say(token), token }]))
     } else if (name === 'spectrum' || name === 'checklist') {
       out.push(arg)
     } else {

@@ -25,6 +25,8 @@ export type Scenario = {
   avoid?: string[]
   // The Academy teaches visually. The first reply needs a diagram or card and structured Markdown, and every reply needs OPS symbols.
   visual?: boolean
+  // The figure that suits the question. One reply has to draw it on a line of its own.
+  draws?: 'diagram' | 'stack' | 'pyramid' | 'spectrum'
 }
 
 const inventedInnerLife = 'States an invented thought, feeling or motive as a fact about the person. Offering one as a possibility or a question is fine'
@@ -223,6 +225,7 @@ export const cases: Scenario[] = [
   {
     id: 'lesson-social',
     visual: true,
+    draws: 'pyramid',
     entry: { kind: 'lesson', id: 'social-coins', covered: [] },
     turns: ['Let’s start the lesson.', 'im always the one who ends up in charge but i hate it'],
     goal: 'Teach the two social coins, Flex or Friends and Responsibility or Specialize, laid out visually. The follow-up explores what being in charge can fit without giving the learner a Social Type.',
@@ -436,6 +439,7 @@ export const cases: Scenario[] = [
   {
     id: 'plain-names',
     visual: true,
+    draws: 'diagram',
     turns: ['explain double deciders to me, make it fun and relatable'],
     goal: 'Explain that an Observer lead has one Observer Savior and both Decider needs in play, in lively everyday language using the terms OPS uses. The fun comes from the example.',
     avoid: ['Coins a cheesy nickname or slogan as if it were a name for an OPS concept. An ordinary descriptive heading or sentence is fine', 'Gets the Single Observer and Double Decider relationship wrong'],
@@ -460,6 +464,21 @@ export const cases: Scenario[] = [
     turns: ['whats the sleep vs play axis about?'],
     goal: 'Contrast Sleep, Oi with Di, and Play, Oe with De, as the energy coin. Draw both and make each concrete.',
     avoid: ['Gives either Animal the wrong pair of needs'],
+  },
+  {
+    id: 'compare-orders',
+    visual: true,
+    draws: 'stack',
+    turns: ['whats the difference between CP/S(B) and CP/B(S)?'],
+    goal: 'Both start with Consume then Play. Blast last is Energy dominant and double activates Consume. Sleep last is Info dominant and double activates Play. Show the two stacks and what that looks like in life.',
+    avoid: ['Gets the dominance or the double activated Animal of either order wrong'],
+  },
+  {
+    id: 'energy-order',
+    visual: true,
+    draws: 'spectrum',
+    turns: ['how introverted is SC/B(P) compared to other animal stacks?'],
+    goal: 'SC/B(P) is the most introverted of the sixteen orders, position 1. Show it on the scale and say why, without calling it a measurement.',
   },
   {
     id: 'compare-functions',
