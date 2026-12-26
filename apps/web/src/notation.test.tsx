@@ -197,13 +197,13 @@ test('editable checklists accept partial evidence, refuse contradictions, and su
   expect(html('~~~\n::checklist[blank]\n~~~')).not.toContain('fieldset')
 })
 
-test('one interactive combination owns its symbols in nearby prose, even for saved replies', () => {
+test('a symbol is drawn once in a sentence, and again in each heading, list item and table cell', () => {
   for (const props of [{}, { streaming: true, live: true }]) {
-    const out = html('**:animal[P]** uses :function[Se] and :function[Te].\n\n::combine[Se,Te]\n\nThis is :animal[Play], not :animal[(Play)].', props)
-    expect(labels(out).filter(label => label === 'Play')).toHaveLength(1)
-    expect(labels(out).filter(label => label === 'extroverted Sensory (Se)')).toHaveLength(1)
+    const out = html('### :animal[Play]\n\n**:animal[P]** uses :function[Se], and :animal[Play] is loud.\n\n::combine[Se,Te]\n\n- :animal[Play] at work\n- :animal[Play] at home, not :animal[(Play)]\n\n| :animal[Play] | :animal[Sleep] |\n| - | - |\n| :function[Se] | :function[Si] |', props)
+    // The heading, the sentence, the figure's result, two list items and one column.
+    expect(labels(out).filter((label) => label === 'Play')).toHaveLength(6)
     expect(labels(out)).toContain('Play, the last Animal')
-    expect(words(out)).toContain('Play uses Se and Te.')
+    expect(words(out)).toContain('Play uses Se, and Play is loud.')
     expect(out.match(/Show the opposite/g)).toHaveLength(2)
   }
 })

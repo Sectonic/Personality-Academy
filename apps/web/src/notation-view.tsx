@@ -194,36 +194,19 @@ function read(parent: Node): Node {
   return parent
 }
 
-// Give the diagram priority even when prose comes first. Keep the written
-// words, including emphasis, and never remove controls from a second figure.
-function simplifyMarks(tree: Node) {
-  const seen = new Set<string>()
-  const marks: Node[] = []
-  function collect(node: Node) {
-    if (node.type === 'opsMark') marks.push(node)
-    if (node.type === 'opsFigure') {
-      const { kind, arg } = node.data!.hProperties
-      const figure = isFigure(kind) && readFigure(kind, arg)
-      if (figure && figure.kind === 'combine') {
-        for (const token of [...figure.parts, figure.result]) seen.add(token.kind + ':' + say(token))
-      }
-      if (figure && figure.kind === 'axis') {
-        for (const token of figure.axes.flat()) seen.add(token.kind + ':' + say(token))
-      }
-    }
-    node.children?.forEach(collect)
-  }
-  collect(tree)
-  for (const node of marks) {
+// A symbol is drawn once in each paragraph, heading or table cell, so a sentence stays easy to read
+// while every list item, heading and column keeps its own. A repeat keeps its written words.
+const BLOCKS = new Set(['paragraph', 'heading', 'tableCell'])
+function simplifyMarks(node: Node, seen = new Set<string>()): Node {
+  if (BLOCKS.has(node.type)) seen = new Set()
+  if (node.type === 'opsMark') {
     const { kind, arg } = node.data!.hProperties
     const key = kind + ':' + arg
-    if (seen.has(key)) {
-      node.type = 'text'
-      node.value = arg
-      delete node.data
-    }
+    if (seen.has(key)) return { type: 'text', value: arg }
     seen.add(key)
   }
+  if (node.children) node.children = node.children.map((child) => simplifyMarks(child, seen))
+  return node
 }
 
-export const notation = () => (tree: unknown) => simplifyMarks(read(tree as Node))
+export const notation = () => (tree: unknown) => void simplifyMarks(read(tree as Node))
