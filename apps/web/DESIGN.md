@@ -232,7 +232,7 @@ Keep this exact. It follows Personality Academy's own diagram.
 | Last Animal | Always a red dotted arc (`last`), wherever it falls on the ring, with its letter red and in brackets. |
 | Animal letters | `C`, `P`, `B` or `S` outside the ring beside its arc, sized by rank. |
 | Identifier | `TypeId`: the type code, then the Social Type mark, as one unit. Use it wherever a type is named. With `pill` it sits in its own capsule, which is how it heads a diagram: above the chart on a type card, top left of the type panel in a profile. The code, the pyramid's base and the number share one baseline, and the pyramid is sized in em so it scales with the text. |
-| Stack | Vertical, first on top, full Animal names. The first row has a light outline and a soft glow. The last is dashed, bracketed and red (`last`), like its arc on the diagram. |
+| Stack | Vertical, first on top, full Animal names. The opposite of the last Animal is double activated and carries the diagram's `2x` mark after its name. The first row has a light outline and a soft glow. The last is dashed, bracketed and red (`last`), like its arc on the diagram. |
 | Stack detail | To the right of each row: modalities, then the two functions as small coins, a filled Savior or an outlined Demon exactly as in the diagram. |
 | Social Type | A four-band pyramid with only the person's level lit in its colour, and the number beside it in the same colour. Red 1 at the apex to blue 4 at the base. |
 | Accessible name | Every chart names its functions, its Animals in order, and the double-activated pair. |

@@ -5,7 +5,8 @@ import { Markdown } from './markdown'
 import { combine, hold, lint, opposite, pieces, readFigure, readToken, say } from './notation'
 import type { MarkName, Token } from './notation'
 import { notationGuide } from './notation-guide'
-import { ANIMALS, chartOf, codeOf } from './ops'
+import { ANIMALS, chartOf, codeOf, twiceOf } from './ops'
+import type { Animal } from './ops'
 import { TYPES } from './coins'
 
 const html = (text: string, props: { live?: boolean; streaming?: boolean } = {}) => renderToStaticMarkup(<Markdown text={text} {...props} />)
@@ -177,8 +178,20 @@ test('a type diagram shows only the level it is given, for every way of saying e
   for (const bad of ['Oi,Oe', 'Ni,Oe', 'N,S', 'xF,O', 'Oi,De,SCBP', 'Ni,Te,PPCS', 'Oi,De,Di', 'X', '']) expect(readFigure('diagram', bad)).toBeNull()
 })
 
+test('every stack marks 2x on the Animal whose two functions are both double activated', () => {
+  for (const type of TYPES) {
+    const { sides } = chartOf(type)
+    const top = sides.filter((side) => side.rank < 3)
+    const count = (fn: string) => top.filter((side) => side.observer === fn || side.decider === fn).length
+    const [both] = sides.filter((side) => count(side.observer) === 2 && count(side.decider) === 2)
+    expect(both.animal).toBe(twiceOf(type.order[3] as Animal))
+  }
+  expect(words(html('::stack[BPCS]'))).toBe('1Blast2Play2x3Consume4(Sleep)')
+  expect(words(html('::stack[Ni,Te,BPCS]'))).toMatch(/2Play2x.*3Consume/)
+})
+
 test('Animal stacks and Social Types draw in full, and figures on one line stand side by side', () => {
-  expect(words(html('::stack[CPSB]'))).toBe('1Consume2Play3Sleep4(Blast)')
+  expect(words(html('::stack[CPSB]'))).toBe('1Consume2x2Play3Sleep4(Blast)')
   expect(words(html('::stack[Ni,Te,BPCS]'))).toContain('NiTe')
   for (const bad of ['PPCS', 'Ni,Te', 'Oi,De,SCBP']) expect(readFigure('stack', bad)).toBeNull()
   expect(words(html('::pyramid[3]'))).toBe('3SpecializeFlexFriendsResponsibility')

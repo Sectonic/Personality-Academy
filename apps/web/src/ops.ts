@@ -97,6 +97,10 @@ export const energyOf = (o: SpectrumOrder) => {
 // Where an order is drawn along the bar, 0 to 100.
 export const spectrumAt = (o: SpectrumOrder) => 50 + energyOf(o) / 2
 
+// The Animal double activated by a stack: the opposite of the last one. Both of its functions work twice
+// in the first three.
+export const twiceOf = (last: Animal) => (Object.keys(ANIMALS) as Animal[]).find((a) => a !== last && ANIMALS[a].kind === ANIMALS[last].kind)!
+
 // The four social needs of each Social Type, first to last. The first two are its Saviors.
 export type SocialNeed = 'Flex' | 'Friends' | 'Responsibility' | 'Specialize'
 export const SOCIAL_NEEDS: Record<1 | 2 | 3 | 4, readonly [SocialNeed, SocialNeed, SocialNeed, SocialNeed]> = {

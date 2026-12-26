@@ -7,7 +7,7 @@ import { axes, requestedRows } from './traits'
 import type { Coin, Selection, Shape } from './coins'
 import { AnimalRow, AnimalStack, HUE, Spectra } from './diagrams'
 import type { EntryContext } from './entry'
-import { ANIMALS } from './ops'
+import { ANIMALS, twiceOf } from './ops'
 import type { Letter, Order, Rank } from './ops'
 import type { ParsedType } from './contracts'
 
@@ -173,10 +173,12 @@ export function TypeSketch({ types, className = '' }: { types: readonly ParsedTy
 // soon as every matching type agrees on it, with whichever of its modalities and functions they also
 // agree on. Until then it is an empty slot of the same size, so nothing below ever moves.
 function FormingStack({ shape }: { shape: Shape }) {
+  const last = shape.rows[3].animals
+  const twice = last.length === 1 ? twiceOf(last[0]) : undefined
   return (
     <ol aria-label="Animal stack, first to last" className="grid gap-2">
       {shape.rows.map((row, rank) => (
-        <AnimalRow key={rank} rank={rank as Rank} animal={row.animals.length === 1 ? row.animals[0] : undefined} dense detail={{ mods: row.mods, fns: row.fns }} className="transition-[background-color,border-color,color] duration-240 max-[380px]:gap-1.5 max-[380px]:text-sm/5" />
+        <AnimalRow key={rank} rank={rank as Rank} animal={row.animals.length === 1 ? row.animals[0] : undefined} twice={row.animals.length === 1 && row.animals[0] === twice} dense detail={{ mods: row.mods, fns: row.fns }} className="transition-[background-color,border-color,color] duration-240 max-[380px]:gap-1.5 max-[380px]:text-sm/5" />
       ))}
     </ol>
   )

@@ -25,7 +25,7 @@ Two to four figures on one line stand side by side: ::diagram[Oi,De] ::diagram[O
 What the reader sees, so you can point at it:
 - Colors: N yellow, S green, T blue, F red. A need alone is pale blue. Bright with a white ring is a Savior, dark with a thin outline is a Demon. In a diamond, dark blue is introverted and near white is extroverted.
 - ::diagram: four coins on a ring, each smaller than the last. Biggest, top left: first Savior. Top right: second Savior. Bottom left: third, across from the second. Smallest, bottom right: last, across from the first. Lines join opposites. Each Animal letter sits on the ring between the two coins that make it. The last Animal is a red dotted arc with a red letter in brackets. 2x marks a double activated coin.
-- ::stack: four numbered bars, top to bottom. The first glows. The last is red, dashed and in brackets.
+- ::stack: four numbered bars, top to bottom. The first glows. The last is red, dashed and in brackets. Its opposite has a 2x badge, since both of its functions are double activated.
 - ::pyramid: a four-level pyramid with one level lit, 1 red at the tip, 2 orange, 3 green, 4 blue at the base. Under it are its four needs. The top one is largest and glows, the bottom one is small, red and dashed.
 - ::axis: two coins joined by a line. With four parts, a long line above a short one. ::combine: part + part = result.
 - ::spectrum: a blue bar from introverted on the left to extroverted on the right, the order marked on it and its stack below. ::checklist: ten switches beside a diagram that fills in.

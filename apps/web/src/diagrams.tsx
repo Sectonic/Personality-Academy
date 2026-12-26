@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Radio, RadioGroup } from '@ui-sdk/react/radio'
 
-import { ANIMALS, ORDERS, PEOPLE, SOCIAL_NEEDS, chartOf, codeOf, letterOf, modalityOf, orderCode, placeOf, spectrumAt, stackOf } from './ops'
+import { ANIMALS, ORDERS, PEOPLE, SOCIAL_NEEDS, chartOf, codeOf, letterOf, modalityOf, orderCode, placeOf, spectrumAt, stackOf, twiceOf } from './ops'
 import type { Exercise, SpectrumRow } from './contracts'
 import type { Animal, Fn, Letter, Order, PersonId, Rank, SpectrumOrder, TypeSpec } from './ops'
 import { CASE } from './script'
@@ -211,14 +211,17 @@ const ROW_RANK = ['border-ice/70 bg-linear-to-r from-sky/42 to-sky/18 text-white
 
 // One row of an Animal stack, the same wherever a stack is drawn: the rank badge, the Animal's name,
 // and with `detail` its modalities and two functions as coins. The row's fill steps down with rank,
-// and the last Animal is dashed, red and in brackets. Only what is passed is shown. With no
+// and the last Animal is dashed, red and in brackets. `twice` marks the double activated one 2x. Only what is passed is shown. With no
 // `animal` the row is a subdued empty slot of the same size. A function that is not known leaves its
 // place empty, and one not known to be a Savior or a Demon is drawn plain, as neither.
-export function AnimalRow({ rank, animal, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; savior?: boolean }[] }; className?: string }) {
+export function AnimalRow({ rank, animal, twice = false, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; twice?: boolean; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; savior?: boolean }[] }; className?: string }) {
   return (
     <li className={`${ROW} ${dense ? 'min-h-[42px] text-[15px]/[1.375]' : 'min-h-[46px] text-base/[1.375]'} ${detail ? 'grid-cols-[26px_minmax(0,1fr)_30px_auto]' : 'grid-cols-[26px_minmax(0,1fr)]'} ${animal ? ROW_RANK[rank] : 'border-transparent bg-sky/5'} ${className}`}>
       <span className={`grid size-[26px] place-items-center rounded-full bg-abyss/50 text-[12.5px]/none font-bold ${!animal ? 'text-haze' : rank === 3 ? 'text-last' : 'text-sky'}`}>{rank + 1}</span>
-      <span>{animal && (rank === 3 ? `(${ANIMALS[animal].name})` : ANIMALS[animal].name)}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        {animal && (rank === 3 ? `(${ANIMALS[animal].name})` : ANIMALS[animal].name)}
+        {animal && twice && <span title="Double activated" className="grid size-[22px] shrink-0 place-items-center rounded-full bg-white text-[11px]/none font-extrabold tracking-[-0.04em] text-abyss">2x</span>}
+      </span>
       {detail && (
         <>
           <span className="text-center font-mono text-[13px]/5 font-medium text-mist">{detail.mods}</span>
@@ -241,8 +244,8 @@ export function AnimalStack({ order, type, dense = false, className = '' }: { or
   return (
     <ol aria-label="Animal stack, first to last" className={`grid gap-2 ${className}`}>
       {type
-        ? stackOf(type).map((row) => <AnimalRow key={row.animal} rank={row.rank} animal={row.animal} dense={dense} detail={{ mods: row.mods, fns: [row.observer, row.decider].map((fn) => ({ fn, savior: type.saviors.includes(fn) })) }} />)
-        : ([...order] as Animal[]).map((animal, rank) => <AnimalRow key={animal} rank={rank as Rank} animal={animal} dense={dense} />)}
+        ? stackOf(type).map((row) => <AnimalRow key={row.animal} rank={row.rank} animal={row.animal} twice={row.animal === twiceOf(order[3] as Animal)} dense={dense} detail={{ mods: row.mods, fns: [row.observer, row.decider].map((fn) => ({ fn, savior: type.saviors.includes(fn) })) }} />)
+        : ([...order] as Animal[]).map((animal, rank) => <AnimalRow key={animal} rank={rank as Rank} animal={animal} twice={animal === twiceOf(order[3] as Animal)} dense={dense} />)}
     </ol>
   )
 }
