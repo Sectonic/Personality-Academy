@@ -196,6 +196,8 @@ function cut(paragraph: Node): Node[] {
   }
   const children = paragraph.children!
   children.forEach((child, i) => {
+    // A figure already ends its own line, so a break right after one would leave an empty line.
+    if (child.type === 'break' && !words.length && out.length) return
     if (child.type !== 'text') return void words.push(child)
     const opens = i === 0 || children[i - 1].type === 'break'
     const closes = i === children.length - 1 || children[i + 1].type === 'break'
