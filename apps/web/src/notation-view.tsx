@@ -24,30 +24,27 @@ const NEED = {
   '': 'text-sky before:bg-sky/8 before:inset-ring-[1.5px] before:inset-ring-sky/45',
 } as const
 
-// The tones of a need's bars or waves. No need has a function colour, so they are blues.
+// The tones of a need's lines. No need has a function colour, so they are blues.
 const NEED_GROUND = {
-  i: '[--ground-m:#5b9bff80] [--ground-f:#cfe3ffa6] [--halo:var(--color-navy)]',
-  e: '[--ground-m:#4a8bf5] [--ground-f:#7db4ff] [--halo:var(--color-white)]',
-  '': '[--ground-m:#5b9bff80] [--ground-f:#cfe3ff8c] [--halo:var(--color-night)]',
+  i: '[--ground-m:#5b9bff80] [--ground-f:#cfe3ffa6]',
+  e: '[--ground-m:#4a8bf5] [--ground-f:#7db4ff]',
+  '': '[--ground-m:#5b9bff80] [--ground-f:#cfe3ff8c]',
 } as const
 
-// A mark's words, and behind them the bars or waves of its modality.
-const label = (text: string, mod?: Mod, ground = '') =>
-  mod ? (
-    <>
-      <Ground mod={mod} className={ground} />
-      <span className="mod-label tracking-[-0.05em]">
-        <span className="text-[0.68em]">{mod}</span>
-        {text}
-      </span>
-    </>
-  ) : (
-    <span>{text}</span>
-  )
+// A mark's words, and behind them the lines of its modality.
+const label = (text: string, mod?: Mod, diamond = false) => (
+  <>
+    {mod && <Ground mod={mod} className={diamond ? 'mod-diamond' : ''} />}
+    <span className={mod ? 'tracking-[-0.05em]' : ''}>
+      {mod && <span className="text-[0.62em] font-bold">{mod}</span>}
+      {text}
+    </span>
+  </>
+)
 
 // One mark: a letter is a rounded square, a need is a diamond, a function is a ball, an Animal is a
 // pill, a family is its two letters overlapped, and a Social Type is its pyramid. Letters and
-// functions wear their function colour. One with a modality stands on its bars or waves. A mark is a
+// functions wear their function colour. One with a modality has its lines. A mark is a
 // picture with its name in full.
 export function Mark({ token, size = 'inline', className = '' }: { token: Token; size?: Size; className?: string }) {
   if (token.kind === 'social') return <SocialMark level={token.level} className={`mx-[0.1em] ${className}`} />
@@ -58,7 +55,7 @@ export function Mark({ token, size = 'inline', className = '' }: { token: Token;
     const direction = (token.need[1] ?? '') as keyof typeof NEED
     return (
       <span {...frame} className={`${BASE} ${DIAMOND[size]} ${NEED[direction]} ${NEED_GROUND[direction]} relative isolate size-[2.2em] before:absolute before:inset-[0.3em] before:-z-10 before:rotate-45 before:rounded-[0.36em] ${className}`}>
-        {label(token.need, token.mod, 'mod-diamond')}
+        {label(token.need, token.mod, true)}
       </span>
     )
   }

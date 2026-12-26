@@ -11,7 +11,7 @@ import { PeopleGallery } from './people'
 import { Types } from './agent'
 import { fromFeatured } from './profile'
 
-// Which modality's bars or waves are drawn, in order.
+// Which modality's lines are drawn, in order.
 const grounds = (html: string) => [...html.matchAll(/data-mod="(\w)"/g)].map((m) => m[1])
 const texts = (html: string) => [...html.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))
 const axes = (html: string) => [...html.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].map((m) => Math.hypot(+m[3] - +m[1], +m[4] - +m[2]))
@@ -83,7 +83,7 @@ test('stacks read top to bottom with full names, the last in brackets and its op
   expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" />))).toEqual(['1 Consume 2x', '2 Play', '3 Sleep', '4 (Blast)'])
   expect(rows(renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />))).toEqual(['1 Consume 2x FM Ne Ti', '2 Play FF Ne Fe', '3 Sleep MM Si Ti', '4 (Blast) MF Si Fe'])
   // In a row, a Savior is a filled coin and a Demon an outlined one.
-  const kinds = [...renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />).matchAll(/(fn-coin(?:-dim)?)"><svg.*?<\/svg><span[^>]*>(\w\w)</g)].map((m) => `${m[2]} ${m[1] === 'fn-coin' ? 'filled' : 'outlined'}`)
+  const kinds = [...renderToStaticMarkup(<AnimalStack order="CPSB" type={EXAMPLE} />).matchAll(/(fn-coin(?:-dim)?)"><svg.*?<\/svg>(\w\w)</g)].map((m) => `${m[2]} ${m[1] === 'fn-coin' ? 'filled' : 'outlined'}`)
   expect(kinds).toEqual(['Ne filled', 'Ti filled', 'Ne filled', 'Fe outlined', 'Si outlined', 'Ti filled', 'Si outlined', 'Fe outlined'])
 })
 
@@ -96,6 +96,14 @@ test('every coin of every type stands on the ground of its modality, in the diag
   }
   // An order alone has no functions, so it has nothing to say about modality.
   expect(grounds(renderToStaticMarkup(<AnimalStack order="CPSB" />))).toEqual([])
+})
+
+test('the lines ease off behind the label, which has no glow or outline of its own', () => {
+  for (const mod of ['M', 'F'] as const) {
+    const [middle, edge] = [...renderToStaticMarkup(<Ground mod={mod} />).matchAll(/<stop [^>]*>/g)].map((m) => Number(/stop-opacity="([^"]*)"/.exec(m[0])?.[1] ?? 1))
+    expect(middle).toBeLessThan(edge / 2)
+  }
+  expect(renderToStaticMarkup(<TypeCard type={EXAMPLE} />)).not.toMatch(/text-shadow|paint-order|mod-label|chart-label/)
 })
 
 test('Masculine is drawn in straight lines only and Feminine in curves', () => {

@@ -71,7 +71,7 @@ test('marks are drawn inside a sentence, several to a reply, each with its name 
   expect(out).toMatch(/aria-label="introverted Intuition \(Ni\)" class="[^"]*fn-hue-n fn-coin[^"]*rounded-full/)
   expect(out).toMatch(/aria-label="masculine Feeling" class="[^"]*fn-hue-f fn-coin[^"]*rounded-\[0\.55em\]/)
   expect(out).toMatch(/aria-label="extroverted Decider \(De\)" class="[^"]*before:rotate-45/)
-  // Only the one with a modality has bars or waves behind it.
+  // Only the one with a modality has lines behind it.
   expect(out.match(/data-mod="\w"/g)).toEqual(['data-mod="m"'])
   // Nothing of the syntax is left showing, and the sentence around the marks is untouched.
   expect(words(out)).toBe('Lead with Ni, a mF type with De and O, in Blast then (Play), NF, Social 3.')

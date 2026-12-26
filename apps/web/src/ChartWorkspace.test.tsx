@@ -56,14 +56,14 @@ test('a place is drawn as soon as its Animal is known, with only what is known a
   expect(formed({}).join('')).not.toContain('?')
 })
 
-test('bars and waves appear on the chart and its stack only once a modality is known', () => {
+test('modality lines appear on the chart and its stack only once a modality is known', () => {
   const grounds = (html: string) => [...html.matchAll(/data-mod="(\w)"/g)].map((m) => m[1])
   const drawn = (selection: Parameters<typeof matchesOf>[0]) => grounds(renderToStaticMarkup(<ChartWorkspace initial={selection} />).replace(/<fieldset.*?<\/fieldset>/gs, ''))
   expect(drawn({ lead: 'Observer', perception: 'Sensory' })).toEqual([])
   expect(drawn({ lead: 'Observer', perception: 'Sensory', sensory: 'Masculine' })).toEqual(['m', 'f'])
-  // The two modality switches show the same two pictures, Masculine first.
-  const switches = renderToStaticMarkup(<ChartWorkspace initial={{}} />).match(/<fieldset.*?<\/fieldset>/gs)!
-  expect(switches.map(grounds).filter((mods) => mods.length)).toEqual([['m', 'f'], ['m', 'f']])
+  // On both modality switches Masculine is straight lines and Feminine wavy ones.
+  const switches = renderToStaticMarkup(<ChartWorkspace initial={{}} />).match(/<fieldset.*?<\/fieldset>/gs)!.filter((html) => html.includes('modality'))
+  expect(switches.map((html) => [...html.matchAll(/<path d="([^"]*)"/g)].map((m) => m[1].includes('q')))).toEqual([[false, true], [false, true]])
 })
 
 test('every unanswered switch shows a small knob resting in its middle', () => {

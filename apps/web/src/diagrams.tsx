@@ -121,7 +121,7 @@ export function TypeChart({ type, className = '' }: { type: TypeSpec; className?
             )}
             {savior && <circle cx={x} cy={y} r={r * 0.96} fill={`url(#${uid}-shade)`} className="opacity-55" />}
             <ChartGround mod={modalityOf(fn, type.mod)} x={x} y={y} r={r} savior={savior} tone={savior ? 'mod-lit' : 'mod-dim'} />
-            <text x={x} y={y + size * 0.35} textAnchor="middle" strokeWidth={size * 0.14} style={{ fontSize: size }} className={`chart-label font-extrabold ${savior ? 'mod-lit fill-abyss' : 'mod-dim fill-(--hue-text)'}`}>
+            <text x={x} y={y + size * 0.35} textAnchor="middle" style={{ fontSize: size }} className={`font-extrabold ${savior ? 'fill-abyss' : 'fill-(--hue-text)'}`}>
               <tspan className="font-bold" style={{ fontSize: Math.max(11, size * 0.6) }}>
                 {modalityOf(fn, type.mod).toLowerCase()}
               </tspan>
@@ -216,8 +216,8 @@ const ROW_RANK = ['border-ice/70 bg-linear-to-r from-sky/42 to-sky/18 text-white
 // and with `detail` its modalities and two functions as coins. The row's fill steps down with rank,
 // and the last Animal is dashed, red and in brackets. `twice` marks the double activated one 2x. Only what is passed is shown. With no
 // `animal` the row is a subdued empty slot of the same size. A function that is not known leaves its
-// place empty, and one not known to be a Savior or a Demon is drawn plain, as neither. Each coin stands on
-// the bars or waves of its modality once that is known.
+// place empty, and one not known to be a Savior or a Demon is drawn plain, as neither. Each coin has
+// the lines of its modality once that is known.
 export function AnimalRow({ rank, animal, twice = false, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; twice?: boolean; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; mod?: AnyMod; savior?: boolean }[] }; className?: string }) {
   const mark = animal && twice && <span title="Double activated" className={`shrink-0 text-[13px] font-bold text-sky ${detail ? '' : 'pr-2'}`}>2x</span>
   // With functions but no modalities, the modality column is free, so the mark stands beside the coins.
@@ -235,14 +235,8 @@ export function AnimalRow({ rank, animal, twice = false, dense = false, detail, 
           <span className="flex gap-1">
             {detail.fns.map(({ fn, mod, savior }, i) => (
               <span key={fn ?? i} className={`relative isolate grid size-8 place-items-center rounded-full text-[12.5px]/none font-extrabold ${fn ? `${HUE[letterOf(fn)]} ${savior === undefined ? 'mod-dim bg-sky/14 text-ice' : savior ? 'fn-coin' : 'fn-coin-dim'}` : ''}`}>
-                {fn && mod ? (
-                  <>
-                    <Ground mod={mod} />
-                    <span className="mod-label">{fn}</span>
-                  </>
-                ) : (
-                  fn
-                )}
+                {fn && mod && <Ground mod={mod} />}
+                {fn}
               </span>
             ))}
           </span>
