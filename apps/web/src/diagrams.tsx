@@ -6,6 +6,8 @@ import { Radio, RadioGroup } from '@ui-sdk/react/radio'
 import { ANIMALS, ORDERS, PEOPLE, SOCIAL_NEEDS, chartOf, codeOf, letterOf, modalityOf, orderCode, placeOf, spectrumAt, stackOf, twiceOf } from './ops'
 import type { Exercise, SpectrumRow } from './contracts'
 import type { Animal, Fn, Letter, Order, PersonId, Rank, SpectrumOrder, TypeSpec } from './ops'
+import { ChartGround, Ground } from './modality'
+import type { AnyMod } from './modality'
 import { CASE } from './script'
 import { traitHeights } from './trait-heights'
 import { Icon, button, round } from './ui'
@@ -118,6 +120,7 @@ export function TypeChart({ type, className = '' }: { type: TypeSpec; className?
               </>
             )}
             {savior && <circle cx={x} cy={y} r={r * 0.96} fill={`url(#${uid}-shade)`} className="opacity-55" />}
+            <ChartGround mod={modalityOf(fn, type.mod)} x={x} y={y} r={r} savior={savior} tone={savior ? 'mod-lit' : 'mod-dim'} />
             <text x={x} y={y + size * 0.35} textAnchor="middle" style={{ fontSize: size }} className={`font-extrabold ${savior ? 'fill-abyss' : 'fill-(--hue-text)'}`}>
               <tspan className="font-bold" style={{ fontSize: Math.max(11, size * 0.6) }}>
                 {modalityOf(fn, type.mod).toLowerCase()}
@@ -213,8 +216,9 @@ const ROW_RANK = ['border-ice/70 bg-linear-to-r from-sky/42 to-sky/18 text-white
 // and with `detail` its modalities and two functions as coins. The row's fill steps down with rank,
 // and the last Animal is dashed, red and in brackets. `twice` marks the double activated one 2x. Only what is passed is shown. With no
 // `animal` the row is a subdued empty slot of the same size. A function that is not known leaves its
-// place empty, and one not known to be a Savior or a Demon is drawn plain, as neither.
-export function AnimalRow({ rank, animal, twice = false, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; twice?: boolean; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; savior?: boolean }[] }; className?: string }) {
+// place empty, and one not known to be a Savior or a Demon is drawn plain, as neither. Each coin has
+// the lines of its modality once that is known.
+export function AnimalRow({ rank, animal, twice = false, dense = false, detail, className = '' }: { rank: Rank; animal?: Animal; twice?: boolean; dense?: boolean; detail?: { mods?: string; fns: readonly { fn?: Fn; mod?: AnyMod; savior?: boolean }[] }; className?: string }) {
   const mark = animal && twice && <span title="Double activated" className={`shrink-0 text-[13px] font-bold text-sky ${detail ? '' : 'pr-2'}`}>2x</span>
   // With functions but no modalities, the modality column is free, so the mark stands beside the coins.
   const spare = !!detail && !detail.mods
@@ -229,8 +233,9 @@ export function AnimalRow({ rank, animal, twice = false, dense = false, detail, 
         <>
           {spare ? <span className="grid place-items-center">{mark}</span> : <span className="text-center font-mono text-[13px]/5 font-medium text-mist">{detail.mods}</span>}
           <span className="flex gap-1">
-            {detail.fns.map(({ fn, savior }, i) => (
-              <span key={fn ?? i} className={`grid size-8 place-items-center rounded-full text-[12.5px]/none font-extrabold ${fn ? `${HUE[letterOf(fn)]} ${savior === undefined ? 'bg-sky/14 text-ice' : savior ? 'fn-coin' : 'fn-coin-dim'}` : ''}`}>
+            {detail.fns.map(({ fn, mod, savior }, i) => (
+              <span key={fn ?? i} className={`relative isolate grid size-8 place-items-center rounded-full text-[12.5px]/none font-extrabold ${fn ? `${HUE[letterOf(fn)]} ${savior === undefined ? 'mod-dim bg-sky/14 text-ice' : savior ? 'fn-coin' : 'fn-coin-dim'}` : ''}`}>
+                {fn && mod && <Ground mod={mod} />}
                 {fn}
               </span>
             ))}
@@ -247,7 +252,7 @@ export function AnimalStack({ order, type, dense = false, className = '' }: { or
   return (
     <ol aria-label="Animal stack, first to last" className={`grid gap-2 ${className}`}>
       {type
-        ? stackOf(type).map((row) => <AnimalRow key={row.animal} rank={row.rank} animal={row.animal} twice={row.animal === twiceOf(order[3] as Animal)} dense={dense} detail={{ mods: row.mods, fns: [row.observer, row.decider].map((fn) => ({ fn, savior: type.saviors.includes(fn) })) }} />)
+        ? stackOf(type).map((row) => <AnimalRow key={row.animal} rank={row.rank} animal={row.animal} twice={row.animal === twiceOf(order[3] as Animal)} dense={dense} detail={{ mods: row.mods, fns: [row.observer, row.decider].map((fn) => ({ fn, mod: modalityOf(fn, type.mod), savior: type.saviors.includes(fn) })) }} />)
         : ([...order] as Animal[]).map((animal, rank) => <AnimalRow key={animal} rank={rank as Rank} animal={animal} twice={animal === twiceOf(order[3] as Animal)} dense={dense} />)}
     </ol>
   )

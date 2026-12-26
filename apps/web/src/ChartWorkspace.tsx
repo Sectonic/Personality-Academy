@@ -7,6 +7,7 @@ import { axes, requestedRows } from './traits'
 import type { Coin, Selection, Shape } from './coins'
 import { AnimalRow, AnimalStack, HUE, Spectra } from './diagrams'
 import type { EntryContext } from './entry'
+import { ChartGround } from './modality'
 import { ANIMALS, twiceOf } from './ops'
 import type { Letter, Order, Rank } from './ops'
 import type { ParsedType } from './contracts'
@@ -111,6 +112,7 @@ function FormingChart({ shape, label, taught }: { shape: Shape; label: string; t
         const [bx, by] = [x + r * 0.68, y - r * 0.76].map((n) => n.toFixed(1))
         const plain = taught && !corner.letter
         const ink = plain ? (savior ? 'var(--color-abyss)' : 'var(--color-ice)') : !corner.letter ? 'var(--color-mist)' : savior ? 'var(--color-abyss)' : 'var(--hue-text)'
+        const tone = corner.letter ? (savior ? 'mod-lit' : 'mod-dim') : savior ? 'mod-lit-sky' : 'mod-dim-sky'
         // A coin says nothing until its letter, or at least whether it observes or decides, is known.
         const known = !corner.label.includes('?')
         return (
@@ -135,6 +137,7 @@ function FormingChart({ shape, label, taught }: { shape: Shape; label: string; t
                 )}
               </g>
             ))}
+            {known && corner.mod && <ChartGround key={`ground${corner.mod}${corner.letter}`} mod={corner.mod} x={x} y={y} r={r} savior={savior} tone={tone} className="animate-word" />}
             <text key={`${corner.mod}${corner.label}`} x={x} y={y + size * 0.35} textAnchor="middle" style={{ fontSize: size, fill: ink }} className="animate-word font-extrabold">
               {known && corner.mod && (
                 <tspan className="font-bold" style={{ fontSize: Math.max(11, size * 0.6) }}>
@@ -223,8 +226,9 @@ const ART: Record<string, ReactNode> = {
   'energy:Play': glyph(<path d="M7 4.8v10.4L15.2 10z" />),
   'dominant:Info': glyph(<><circle cx="10" cy="10" r="7" /><path d="M10 9.5v4M10 6.6v.1" /></>),
   'dominant:Energy': glyph(<path d="M11 2.5L4.5 11.5h5l-.5 6 6.5-9h-5z" />),
-  'sensory:Masculine': glyph(<><circle cx="8" cy="12" r="4.5" /><path d="M11.5 8.5l5-5M12.5 3.5h4v4" /></>),
-  'sensory:Feminine': glyph(<><circle cx="10" cy="7.5" r="4.5" /><path d="M10 12v6M7 15.5h6" /></>),
+  // The straight and the wavy lines each one puts behind a coin.
+  'sensory:Masculine': glyph(<path d="M4.5 3.5v13M10 3.5v13M15.5 3.5v13" />),
+  'sensory:Feminine': glyph(<path d="M3 7.5q1.75-4 3.5 0t3.5 0 3.5 0 3.5 0M3 12.5q1.75-4 3.5 0t3.5 0 3.5 0 3.5 0" />),
 }
 ART['de:Masculine'] = ART['sensory:Masculine']
 ART['de:Feminine'] = ART['sensory:Feminine']

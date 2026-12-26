@@ -3,8 +3,9 @@ import { Fragment, memo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { HUE, SocialMark, SocialPyramids, Spectrum } from './diagrams'
+import { Ground } from './modality'
 import { combine, isFigure, isMark, nameOf, opposite, pieces, readFigure, readToken, say, sideOf } from './notation'
-import type { Figure, Piece, Token } from './notation'
+import type { Figure, Mod, Piece, Token } from './notation'
 import type { Letter } from './ops'
 
 // Marks are sized in em. In a sentence they follow its type, share its baseline and sit inside its
@@ -23,27 +24,41 @@ const NEED = {
   '': 'text-sky before:bg-sky/8 before:inset-ring-[1.5px] before:inset-ring-sky/45',
 } as const
 
-const label = (text: string, mod?: string) => (
-  <span className={mod ? 'tracking-[-0.05em]' : ''}>
-    {mod && <span className="text-[0.62em] font-bold">{mod}</span>}
-    {text}
-  </span>
+// The tones of a need's lines. No need has a function colour, so they are blues.
+const NEED_GROUND = {
+  i: '[--ground-m:#5b9bff80] [--ground-f:#cfe3ffa6]',
+  e: '[--ground-m:#4a8bf5] [--ground-f:#7db4ff]',
+  '': '[--ground-m:#5b9bff80] [--ground-f:#cfe3ff8c]',
+} as const
+
+// A mark's words, and behind them the lines of its modality.
+const label = (text: string, mod?: Mod, diamond = false) => (
+  <>
+    {mod && <Ground mod={mod} className={diamond ? 'mod-diamond' : ''} />}
+    <span className={mod ? 'tracking-[-0.05em]' : ''}>
+      {mod && <span className="text-[0.62em] font-bold">{mod}</span>}
+      {text}
+    </span>
+  </>
 )
 
 // One mark: a letter is a rounded square, a need is a diamond, a function is a ball, an Animal is a
 // pill, a family is its two letters overlapped, and a Social Type is its pyramid. Letters and
-// functions wear their function colour. A mark is a picture with its name in full.
+// functions wear their function colour. One with a modality has its lines. A mark is a
+// picture with its name in full.
 export function Mark({ token, size = 'inline', className = '' }: { token: Token; size?: Size; className?: string }) {
   if (token.kind === 'social') return <SocialMark level={token.level} className={`mx-[0.1em] ${className}`} />
   const frame = { role: 'img', 'aria-label': nameOf(token) } as const
-  if (token.kind === 'letter') return <span {...frame} className={`${BASE} ${COIN[size]} ${HUE[token.letter]} fn-coin size-[2em] rounded-[0.55em] ${className}`}>{label(token.letter, token.mod)}</span>
-  if (token.kind === 'function') return <span {...frame} className={`${BASE} ${COIN[size]} ${HUE[token.fn[0] as Letter]} fn-coin size-[2em] rounded-full ${className}`}>{label(token.fn, token.mod)}</span>
-  if (token.kind === 'need')
+  if (token.kind === 'letter') return <span {...frame} className={`${BASE} ${COIN[size]} ${HUE[token.letter]} fn-coin relative isolate size-[2em] rounded-[0.55em] ${className}`}>{label(token.letter, token.mod)}</span>
+  if (token.kind === 'function') return <span {...frame} className={`${BASE} ${COIN[size]} ${HUE[token.fn[0] as Letter]} fn-coin relative isolate size-[2em] rounded-full ${className}`}>{label(token.fn, token.mod)}</span>
+  if (token.kind === 'need') {
+    const direction = (token.need[1] ?? '') as keyof typeof NEED
     return (
-      <span {...frame} className={`${BASE} ${DIAMOND[size]} ${NEED[(token.need[1] ?? '') as keyof typeof NEED]} relative isolate size-[2.2em] before:absolute before:inset-[0.3em] before:-z-10 before:rotate-45 before:rounded-[0.36em] ${className}`}>
-        {label(token.need, token.mod)}
+      <span {...frame} className={`${BASE} ${DIAMOND[size]} ${NEED[direction]} ${NEED_GROUND[direction]} relative isolate size-[2.2em] before:absolute before:inset-[0.3em] before:-z-10 before:rotate-45 before:rounded-[0.36em] ${className}`}>
+        {label(token.need, token.mod, true)}
       </span>
     )
+  }
   if (token.kind === 'animal')
     return (
       <span {...frame} className={`${BASE} ${PILL[size]} rounded-full font-bold ${token.last ? 'border-[1.5px] border-dashed border-last/70 text-last' : 'bg-sky/14 text-ice inset-ring inset-ring-sky/25'} ${className}`}>
