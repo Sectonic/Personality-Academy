@@ -54,6 +54,80 @@ test('raw HTML in a reply is shown as the text it is: no tag of the model\'s bec
   expect(out).toContain('&lt;b&gt;not html&lt;/b&gt;')
 })
 
+const shown = (out: string) => out.replace(/<[^>]*>/g, '')
+const cells = (out: string) => [...out.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1])
+
+test('<br> in a table cell is a line break, however it is written and whatever is next to it', () => {
+  const row = (cell: string) => `| Type | What it means |\n| :-- | :-- |\n| ${cell} | next |`
+  for (const br of ['<br>', '<br/>', '<br />', '<BR>', '<Br />']) {
+    for (const live of [false, true]) {
+      const out = html(row(`Double Decider (Di + De in the middle) ${br}Balanced on people`), { live })
+      const [cell] = cells(out)
+      expect(cell.match(/<br\/>/g)).toHaveLength(1)
+      expect(shown(cell.split('<br/>')[0]).trim()).toBe('Double Decider (Di + De in the middle)')
+      expect(shown(cell.split('<br/>')[1]).trim()).toBe('Balanced on people')
+      expect(shown(out)).not.toMatch(/&lt;|&gt;/)
+
+      // Between marks, bold and italic words, which are all still drawn as themselves.
+      const [rich] = cells(html(row(`**Double Decider**${br}:need[Di]${br}:need[De] and :function[fSe]${br}*steady*${br}**one${br}two**`), { live }))
+      const lines = rich.split('<br/>')
+      expect(lines).toHaveLength(6)
+      expect(lines[0]).toMatch(/<strong[^>]*>.*Double.*Decider.*<\/strong>/)
+      expect(lines[1]).toContain('aria-label="introverted Decider (Di)"')
+      expect(lines[2]).toContain('aria-label="extroverted Decider (De)"')
+      expect(lines[2]).toContain('aria-label="feminine extroverted Sensory (Se)"')
+      expect(lines[3]).toMatch(/<em[^>]*>.*steady.*<\/em>/)
+      expect(rich).toMatch(/<strong[^>]*>(?:(?!<\/strong>).)*one(?:(?!<\/strong>).)*<br\/>\s*(?:(?!<\/strong>).)*two/)
+      expect(shown(rich)).not.toMatch(/&lt;|&gt;/)
+    }
+  }
+})
+
+test('<br> is a line break in every other block, and never swallows the Markdown after it', () => {
+  for (const text of ['One<br>two', '- One<br/>two', '> One<br />two', '## One<BR>two', '[One<br>two](https://example.test)']) {
+    const out = html(text)
+    expect(out).toMatch(/One<br\/>\s*two/)
+    expect(out).not.toContain('&lt;')
+  }
+  // At the start of a line, where Markdown would read the rest of the paragraph as raw HTML.
+  const out = html('<br>\n**Bold** words\n\n<br />\n| A |\n| - |\n| x<br>y |')
+  expect(out).toMatch(/<strong[^>]*>Bold<\/strong>/)
+  expect(cells(out)[0]).toMatch(/^x<br\/>\s*y$/)
+  expect(out).not.toContain('&lt;')
+  // A figure between breaks stands on its own line, with no empty line left after it.
+  const figure = html('Before<br>::axis[Ni,Se]<br>After')
+  expect(figure).not.toContain('::axis')
+  expect(figure).toMatch(/<p>\s*After<\/p>/)
+  // Inside code it is what was written.
+  expect(html('Write `<br>` here.\n\n```html\na<br>b\n```').match(/&lt;br&gt;/g)).toHaveLength(2)
+})
+
+test('only a bare <br> is a break: any other HTML stays the text it is, in a table or out of one', () => {
+  const attacks = ['<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '<div>box</div>', '<br onclick="alert(1)">', '<br/onmouseover=alert(1)>', '<svg onload=alert(1)>', '<iframe src="https://evil.test"></iframe>', '<a href="javascript:alert(1)">x</a>', '<style>*{display:none}</style>', '<break>']
+  for (const attack of attacks) {
+    for (const text of [`| A |\n| - |\n| one<br>${attack}<br>two |`, `one<br>${attack}`, attack, `<br>\n${attack}`, `<div>\n${attack}\n</div>`]) {
+      for (const live of [false, true]) {
+        const out = html(text, { live })
+        const tags = [...out.matchAll(/<([a-z][\w-]*)([^>]*)>/gi)]
+        for (const [, tag, rest] of tags) {
+          expect(['div', 'p', 'span', 'br', 'table', 'thead', 'tbody', 'tr', 'th', 'td']).toContain(tag)
+          expect(rest).not.toMatch(/\son\w+=|javascript:/i)
+          if (tag === 'br') expect(rest).toBe('/')
+        }
+        // What was written is all still there to read.
+        expect(shown(out).replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')).toContain(attack)
+      }
+    }
+  }
+})
+
+test('a <br> still arriving never shows its first characters', () => {
+  const whole = '| A |\n| - |\n| **one** <br />two'
+  for (let end = whole.indexOf('<'); end <= whole.length; end++) expect(shown(html(whole.slice(0, end), { streaming: true, live: true }))).not.toMatch(/&lt;|&gt;/)
+  // Once it has all arrived the text is taken as written.
+  expect(shown(html('5 <'))).toBe('5 &lt;')
+})
+
 test('code keeps its spacing and scrolls inside its own box, and tables scroll inside theirs', () => {
   const out = html('Use `codeOf(type)` here.\n\n```ts\nconst a = "<b>" // a very long line\n```\n\n| Type | Count |\n| :-- | --: |\n| FF Ti/Se | 21 |')
   expect(out).toMatch(/<code[^>]*>codeOf\(type\)<\/code>/)
