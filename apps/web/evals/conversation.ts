@@ -58,6 +58,7 @@ async function play(scenario: Scenario) {
     const run = crypto.randomUUID()
     const sources: SourceReference[] = []
     const caught: string[] = []
+    const misplaced: string[] = []
     const save = await beginTurn(id, id, question, run, scenario.entry)
     let saved = false
     let summarized = false
@@ -71,7 +72,7 @@ async function play(scenario: Scenario) {
         summarized = !!reply.details?.compaction
         return save(reply)
       },
-      { visitor: id, network: id, run, meter, onSource: (hit) => sources.push(hit), onWrongType: (line) => caught.push(line) },
+      { visitor: id, network: id, run, meter, onSource: (hit) => sources.push(hit), onWrongType: (line) => caught.push(line), onMisplaced: (line) => misplaced.push(line) },
       type ? { saved: { status: 'on', type } } : undefined,
     )
     const events: ChatEvent[] = (await new Response(stream).text())
@@ -97,6 +98,7 @@ async function play(scenario: Scenario) {
       recalled,
       typeErrors: typeErrors(text, listed, [...(scenario.before ?? []).map(([question]) => question), ...scenario.turns].flatMap(extractCodes)),
       caught,
+      misplaced,
       summarized,
       ok,
       microUsd: meter.charge(ok),

@@ -292,3 +292,19 @@ export function lint(text: string): Issue[] {
   }
   return issues
 }
+
+// The lines of a reply that hold a figure where it cannot be drawn: any figure in a table, and a big
+// one in a sentence, a heading or with values that do not hold together. While a reply is arriving its
+// last line is judged only once it is a table row, since a row of figures may not be finished.
+const BIG: readonly FigureName[] = ['diagram', 'stack', 'pyramid', 'spectrum', 'checklist']
+export function misplacedFigures(text: string, done: boolean): string[] {
+  const written = text.split('\n')
+  return blank(text).split('\n').flatMap((line, i, lines) => {
+    const names = [...line.matchAll(DIRECTIVE)].flatMap(([, , name]) => (isFigure(name) ? [name] : []))
+    const table = /^\s*\|/.test(line)
+    if (!names.length || (!done && !table && i === lines.length - 1)) return []
+    const alone = line.replace(/^[\s>]*(?:[-*+]|\d+[.)])?\s*/, '')
+    const drawn = pieces(alone, true).every((piece) => typeof piece !== 'string' && 'figure' in piece)
+    return table || (!drawn && names.some((name) => BIG.includes(name))) ? [written[i].trim()] : []
+  })
+}

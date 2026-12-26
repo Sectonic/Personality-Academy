@@ -20,6 +20,8 @@ export type Turn = {
   // Types in the reply that differ from the directory, and lines with one that were caught before they were shown.
   typeErrors?: string[]
   caught?: string[]
+  // Lines with a figure where it cannot be drawn. The reply was written again because of them.
+  misplaced?: string[]
   // Whether this turn left a summary for the next one.
   summarized?: boolean
 }
@@ -83,6 +85,7 @@ export function check(scenario: Scenario, turns: Turn[]) {
       text.includes('The reply timed out.')
     )
       errors.push('Interrupted generation')
+    if (turns.some((turn) => turn.text === text && turn.misplaced?.length)) review.push('Rewritten to move a figure')
     review.push(...issues)
   }
   // Figures are too big for a table. Only the small marks belong in one.

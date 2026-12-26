@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { Markdown } from './markdown'
-import { combine, hold, lint, opposite, pieces, readFigure, readToken, say } from './notation'
+import { combine, hold, lint, misplacedFigures, opposite, pieces, readFigure, readToken, say } from './notation'
 import type { MarkName, Token } from './notation'
 import { notationGuide } from './notation-guide'
 import { ANIMALS, chartOf, codeOf, twiceOf } from './ops'
@@ -290,4 +290,12 @@ test('turning one of two matching modalities temporarily leaves no valid functio
   expect(say(combine(letter, need)!)).toBe('mNi')
   expect(combine(opposite(letter)!, need)).toBeNull()
   expect(say(combine(opposite(letter)!, opposite(need)!)!)).toBe('fSe')
+})
+
+test('misplaced figures are found in tables and sentences, and a line still arriving is not judged early', () => {
+  const found = (text: string, done = true) => misplacedFigures(text, done)
+  for (const bad of ['| ::stack[CPSB] |', '| :axis[Ni,Se] | a |', 'She is :diagram[Di,Oe] here.', '### ::pyramid[3]?', '::diagram[Oi,Oe]', ':diagram[Oi,De]']) expect(found(bad)).toEqual([bad])
+  for (const good of ['::diagram[Oi,De]', '- ::stack[CPSB]', '::diagram[Oi,De] ::stack[BPCS]', '| :need[Oi] | `CP/S(B)` |', 'Like `::stack[CPSB]`.', '```\n| ::stack[CPSB] |\n```', '::checklist[blank]']) expect(found(good)).toEqual([])
+  expect(found('::diagram[Oi,De] ::dia', false)).toEqual([])
+  expect(found('| ::stack[CPSB]', false)).toEqual(['| ::stack[CPSB]'])
 })

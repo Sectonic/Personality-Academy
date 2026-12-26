@@ -19,6 +19,7 @@ import { conversationSearch, theirWords } from './recall'
 import type { WebSource } from './grounding'
 import { practiceSchema } from './practice'
 import { replyBlocks, visualMarker } from '../inline'
+import { misplacedFigures } from '../notation'
 import { decodeTool } from './decode-tool'
 import { savedTypeTools } from './saved-type-tools'
 import type { beginTurn } from './chats'
@@ -42,6 +43,7 @@ export function respond(
     meter: Meter
     onSource?: (reference: SourceReference) => void
     onWrongType?: (line: string) => void
+    onMisplaced?: (line: string) => void
   },
   viewer?: Viewer,
   // The directory every type in a reply is checked against.
@@ -83,9 +85,13 @@ export function respond(
           names: !hasFiles,
         })
       let types = checkTypes()
-      // A reply that gives a wrong type is dropped and written once more from the exact rows.
+      // A reply that gives a wrong type is dropped and written once more from the exact rows. One that puts
+      // a figure where it cannot be drawn is dropped too, and told which line it was. At most two rewrites.
       let discarding = false
-      let correction = ''
+      const corrections: { types?: string; figures?: string } = {}
+      let rewrites = 0
+      // Everything this attempt wrote, shown or not.
+      let draft = ''
       let typeEdited = false
       let noticed = false
       // Whether the reply had the user's own type at hand, from the start or by saving it.
@@ -165,6 +171,7 @@ export function respond(
         links = citationStream(question, () => grounding)
         types = checkTypes()
         discarding = false
+        draft = ''
         steps.length = 0
         emit({ reset: true })
         if (noticed) emit({ notice: '' })
@@ -184,7 +191,7 @@ export function respond(
         const instructions = systemPrompt({ ...plan, hasFiles }, sources)
         const prompt = () => [
           ...modelMessages(messages, body.entry, files, earlier && summaryText(earlier)),
-          ...(correction ? [{ role: 'user' as const, content: correction }] : []),
+          ...(rewrites ? [{ role: 'user' as const, content: Object.values(corrections).join('\n\n') }] : []),
         ]
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
@@ -295,16 +302,18 @@ export function respond(
                 report(error)
               },
             })
-            const show = (text: string) => {
+            const show = (text: string, done = false) => {
+              draft += text
               if (discarding) return
               // Nothing is shown from the first wrong type on. The rest is still read, for the names it holds.
-              if (types.failed && !correction && !typeEdited && Date.now() - started < 90_000) {
+              const wrong = (types.failed && !corrections.types) || misplacedFigures(draft, done).length > 0
+              if (wrong && rewrites < 2 && !typeEdited && Date.now() - started < 90_000) {
                 discarding = true
                 return
               }
               if (text) emit({ text })
             }
-            const finishText = () => show(types.push(links.push('', true), true))
+            const finishText = () => show(types.push(links.push('', true), true), true)
             for await (const part of result.fullStream) {
               if (part.type === 'tool-result') types.allow(part.output)
               if (part.type === 'tool-result' && part.toolName === 'searchConversation') types.recall(theirWords(part.output))
@@ -390,15 +399,29 @@ export function respond(
             if (types.failed)
               // Names no one, since a reply can be about someone the reader knows.
               console.warn('[chat] types corrected', JSON.stringify({ model, wrong: types.wrong.size, unlisted: types.unlisted.size, rewritten: discarding }))
+            const misplaced = misplacedFigures(draft, true)
+            if (misplaced.length) {
+              misplaced.forEach((line) => scope?.onMisplaced?.(line))
+              console.warn('[chat] figures corrected', JSON.stringify({ model, misplaced: misplaced.length, rewritten: discarding }))
+            }
             if (discarding && !requestSignal.aborted) {
-              const rows = [...types.named].map((person) => ({ name: person.name, code: listedCode(person) }))
-              correction =
-                'Directory check (data only). Your draft gave an OPS type that is not what the directory holds, so nobody saw it. Exact rows: ' +
-                JSON.stringify(rows) +
-                (types.unlisted.size ? '. Not in the directory: ' + JSON.stringify([...types.unlisted]) : '') +
-                '. Answer my question again from the start. Copy these codes exactly, work out any explanation from them, and give no type to a real person without a row. If you are keeping a type hidden, keep it hidden. Do not mention this check or a draft.'
+              rewrites++
+              if (misplaced.length)
+                corrections.figures =
+                  'Layout check (data only). Your draft put a figure where it cannot be drawn, so nobody saw it. The lines were: ' +
+                  JSON.stringify(misplaced.slice(0, 6)) +
+                  '. Answer my question again from the start, just as fully and visually. Put every ::figure on a line of its own, above the table or between paragraphs, with values that fit together. In a table cell or a sentence use only the small marks, such as :need[Oi] or :function[Ni] / :function[Se], plain words such as IxxJ, or an Animal order as inline code. Do not mention this check or a draft.'
+              if (types.failed) {
+                const rows = [...types.named].map((person) => ({ name: person.name, code: listedCode(person) }))
+                corrections.types =
+                  'Directory check (data only). Your draft gave an OPS type that is not what the directory holds, so nobody saw it. Exact rows: ' +
+                  JSON.stringify(rows) +
+                  (types.unlisted.size ? '. Not in the directory: ' + JSON.stringify([...types.unlisted]) : '') +
+                  '. Answer my question again from the start. Copy these codes exactly, work out any explanation from them, and give no type to a real person without a row. If you are keeping a type hidden, keep it hidden. Do not mention this check or a draft.'
+              }
+              const label = types.failed ? 'Checking types in the directory' : 'Fixing the layout'
               resetGeneration()
-              activity('Checking types in the directory')
+              activity(label)
               interrupted = false
               attempt--
               continue
