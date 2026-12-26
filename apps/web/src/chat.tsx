@@ -931,8 +931,9 @@ export function Chat() {
       </Dialog>
 
       <main className={`${stage === 'search' ? '@container/page' : ''} relative isolate grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-night bg-[radial-gradient(120%_60%_at_50%_0,rgb(43_85_200/0.28),transparent_70%)] md:my-2 md:mr-2 md:rounded-[22px]`}>
-        {/* A conversation is read on a flat ground. Every other place has the waves behind it. */}
-        <div aria-hidden="true" className={`wave-ground top-0 -z-10 transition-opacity duration-300 ${stage === 'thread' ? 'opacity-0' : ''}`} />
+        {/* A conversation is read on a flat ground. Every other place has the silk behind it,
+            quieter on Learn, which has a sky of its own. */}
+        <div aria-hidden="true" className={`silk-ground top-0 -z-10 transition-opacity duration-300 ${stage === 'thread' ? 'opacity-0' : stage === 'learn' ? 'opacity-60' : ''}`} />
         {/* Learn has its own chapter navigation. Only the mobile menu needs a hit area above the path. In Type
             Search the cards pass under this row, on the ground its bar brings along, so what scrolls there
             starts at the panel's top and leaves this row its room. */}

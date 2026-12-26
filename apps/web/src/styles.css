@@ -91,7 +91,7 @@
 @keyframes shine { to { --shine: 360deg; } }
 
 @layer base {
-  :root { --waves: url('./waves.svg?inline') 50% 0 / max(100%, 960px) 720px no-repeat; }
+  :root { --silk: url('./silk.svg') 50% -190px / max(100%, 1200px) 600px no-repeat; }
   /* The gutter stays reserved, so opening a dialog and locking scroll cannot move the page sideways. */
   html { background: var(--color-abyss); color-scheme: dark; scrollbar-color: rgb(163 206 255 / 0.25) transparent; scrollbar-gutter: stable; }
   body { font: 400 1rem/1.625 var(--font-sans); color: var(--color-ice); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -273,20 +273,21 @@
 @utility glow-pool {
   background: radial-gradient(closest-side, rgb(43 85 200 / 0.42), rgb(43 85 200 / 0.14) 60%, transparent);
 }
-/* Faint swells behind every page that is not a conversation. The drawing fades out by its own foot. It widens
-   with the page but is never under 960, so a phone sees part of one slow wave and not a row of ripples. */
-@utility wave-ground {
+/* A ribbon of fine threads behind the pages that are not a conversation, drawn by scripts/silk.ts. It widens with
+   the page but is never under 1200, so a phone sees part of one long fold, and it is always 600 tall, so its
+   bright folds stay where they are clear of the words. The first 190 is the crest, above the top of the page. */
+@utility silk-ground {
   position: absolute;
   inset-inline: 0;
-  height: 720px;
-  background: var(--waves);
+  height: 410px;
+  background: var(--silk);
   pointer-events: none;
 }
 /* The ground of the main panel, once more, for what has to cover something that scrolls under it. Laid with its
-   top on the panel's top and as wide as the panel, it cannot be told from the panel itself, waves and all. */
+   top on the panel's top and as wide as the panel, it cannot be told from the panel itself, silk and all. */
 @utility page-ground {
   --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top));
-  background: var(--waves), radial-gradient(120cqw calc(var(--panel) * 0.6) at 50% 0, rgb(43 85 200 / 0.28), transparent 70%) var(--color-night);
+  background: var(--silk), radial-gradient(120cqw calc(var(--panel) * 0.6) at 50% 0, rgb(43 85 200 / 0.28), transparent 70%) var(--color-night);
   mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
   @variant md { --panel: calc(var(--seen, 100dvh) - env(safe-area-inset-top) - 16px); }
 }
