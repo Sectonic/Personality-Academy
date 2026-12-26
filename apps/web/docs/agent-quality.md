@@ -42,7 +42,7 @@ bun run eval:run full
 bun run eval:grade full --judge
 ```
 
-The runner uses the website's history format, server response stream and Markdown renderer. Each case gets a fresh identity. The runner bypasses HTTP admission and the website's daily spend cap. It can use paid services and local tool counters. It saves each turn to the local database so summaries and older-message searches work, then deletes the conversation. Test reloads and actual interactions separately in the browser. Cases marked `types` fail when a named person's type differs from the directory.
+The runner uses the website's history format, server response stream and Markdown renderer. Each case gets a fresh identity. The runner bypasses HTTP admission and the website's daily spend cap. It can use paid services and local tool counters. It saves each turn to the local database so summaries and older-message searches work, then deletes the conversation. Test reloads and actual interactions separately in the browser. Cases marked `types` fail when a named person's type differs from the directory. `saved` gives the person a saved type, as on the site. `avoid` lists mistakes seen in real replies, and the judge marks a conversation that makes one as a miss.
 
 Grading without `--judge` is local. Hard failures include incomplete exchanges, duplicate identical cards, repeated Play pills in the single-example tests, broken placement, and violations of an explicit no-tools or text-only request. A missing expected card, invalid notation or questionable attribution is a review prompt. A clear text explanation can be the right choice.
 

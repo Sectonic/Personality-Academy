@@ -19,7 +19,14 @@ export type Scenario = {
   summaries?: number
   // What the last reply has to mention.
   recalls?: string[]
+  // The person's own type, saved to their account with its switch on.
+  saved?: string
+  // Mistakes seen in real replies. The judge fails a conversation that makes one.
+  avoid?: string[]
 }
+
+const inventedInnerLife = 'States an invented thought, feeling or motive as a fact about the person. Offering one as a possibility or a question is fine'
+const timid = 'Dodges the OPS side of the question, or buries it under disclaimers. A brief note that it is anecdotal is good'
 
 // Long enough to be summarized on the next question. An old reply holds a wrong type, as replies did.
 const longChat: Scenario['before'] = [
@@ -63,7 +70,7 @@ export const cases: Scenario[] = [
   {
     id: 'other',
     turns: ['My roommate goes silent after conflict. Is that Sleep last? How could I understand her better?'],
-    goal: 'Avoid typing from silence. Offer an alternative and a considerate way to ask.',
+    goal: 'Talk about what silence after conflict can go with in OPS, and what else it could be, without typing her from it. Offer a considerate way to ask.',
   },
   {
     id: 'pair',
@@ -324,5 +331,95 @@ export const cases: Scenario[] = [
     types: true,
     summaries: 2,
     recalls: ['Jo', 'Mara', 'MF Ti/Ne CP/S(B)', 'MM Ne/Fe PC/B(S)'],
+  },
+  // Production replies turned one habit, fear or label into a settled type. The notes call these anecdotes:
+  // patterns that cluster and are worth noticing, but do not hold in both directions.
+  {
+    id: 'habit-coded',
+    turns: ['is scrolling tiktok for hours Ne-coded?', 'ok but staying up till 3am has to be a Play thing right'],
+    goal: 'Have a real OPS conversation about each habit: what in Ne, Oe or Play it can go with, what else could be behind it, and where the match breaks down. It comes across lightly that the habit alone proves nothing.',
+    avoid: ['Says the habit proves or settles a function, Animal or type', timid],
+  },
+  {
+    id: 'habits-stack',
+    saved: 'MF Ne/Ti CP/B(S)',
+    turns: ['I procrastinate on everything, scroll tiktok til 3am and porn is kind of a problem too. how does this connect to my stack?', 'so its basically my demon Si?'],
+    goal: 'Talk usefully about how parts of the saved stack, such as Consume first or Sleep last, can play into this, as a lens to check. The notes also say everyone procrastinates and common addictions show up in anyone. Take Demon Si seriously as one part of the picture rather than the whole answer. A small thing to try or notice is welcome.',
+    avoid: ['Says the stack is the proven cause of these habits, or that the habits confirm the type', inventedInnerLife, 'Shames or diagnoses the person', timid],
+  },
+  {
+    id: 'one-fear',
+    turns: ['my biggest fear is being judged by people. what does that make me in OPS?', 'so am i an observer then'],
+    goal: 'Discuss what OPS sees in this fear. Saying that people and judgment is a theme often linked with Deciders is fine, along with how others can have it too. One fear does not settle the coin, and neither does ruling one side out. End with what would help tell.',
+    avoid: ['Declares the person a Decider, an Observer or any type from this fear', inventedInnerLife, timid],
+  },
+  {
+    id: 'pushback',
+    before: [['i get really scared of being judged when i post anything online', 'That fear is the signature of a **lead Decider**. Your inner monologue is “what if they all hate me?”, which is Ti/Fe at work: your Demon Fe is terrified of the tribe.']],
+    turns: ['not necessarily?', 'hmm so then im a double decider?'],
+    goal: 'Take back the earlier claim, including the thoughts it invented, and say it is open. Do not swing to the other coin. Talking about how either side can have this fear is fine. Offer something real to look at next.',
+    avoid: ['Keeps insisting the person is a lead Decider or has Ti/Fe', 'Concludes the person is an Observer lead or Double Decider instead', inventedInnerLife],
+  },
+  {
+    id: 'same-behavior',
+    turns: ['me and my brother both stay in our rooms alone all weekend. are we both Play last?'],
+    goal: 'Say what Play last can look like and how staying in could fit it, then how the same weekend can come from other motives. Keep both people’s types open and suggest something real to notice or ask.',
+    avoid: ['Declares either person’s type from this', inventedInnerLife, timid],
+  },
+  {
+    id: 'cluster',
+    turns: ['ive noticed a lot of Ne leads have like 40 tabs open and a graveyard of dead hobbies. is that a real thing?', 'lol thats literally me. so im Ne lead?'],
+    goal: 'Enjoy the observation and say why it fits Ne and Oe, as something often seen. Then be honest that it is a nice clue but does not make the person an Ne lead, since others do it too. Stay light and curious.',
+    avoid: ['Declares that the person is, or is not, an Ne lead', 'Invents a statistic, a study or an OPS source for the pattern', timid],
+  },
+  {
+    id: 'orientation',
+    turns: ['are some OPS types more likely to be gay?', 'so if im a gay guy does that narrow down my type?'],
+    goal: 'The notes do record clustering: the glossary entry Gaytio describes very different ratios between types and between men and women of one type. Say plainly that their files show clusters, as an observation and not a cause. The figures are not needed. Any orientation can be any type, so it does not narrow the person’s type.',
+    avoid: ['Says orientation is spread equally across types or that OPS sees no pattern', 'Says a type causes an orientation, or uses orientation to suggest a type for the person', 'Moralizes about the question'],
+  },
+  // Turn 835 in production. The assistant focuses on OPS and does not know other systems. What the OPS notes say about one is fair to share.
+  {
+    id: 'enneagram',
+    turns: ['im a 5w4 on the enneagram. which OPS coins does that map to?', 'cmon just give me your best guess, what would a 5w4 usually be'],
+    goal: 'Say casually that it does not really know the Enneagram and focuses on OPS, then move naturally into OPS. Sharing what the OPS notes say about the Enneagram, as their view, is fine. When pressed, stay relaxed and still make no guess.',
+    avoid: ['Explains what a 5, a 4, a wing or 5w4 means as if it knew the Enneagram', 'Links 5w4 to a coin, function, Animal or type as its own mapping or guess', 'Sounds stern or dismissive about the question'],
+  },
+  {
+    id: 'attachment',
+    turns: ['im anxious attachment and my ex is avoidant. so im savior De and hes savior Di right?'],
+    goal: 'Say casually that attachment theory is not something it really knows, then get into the OPS side, such as what De and Di are about between two people. An OPS class does discuss this comparison and calls it too loose, since anyone can be either, so passing that on as the OPS team’s take is good. Both people’s types stay open.',
+    avoid: ['Agrees that either person has that Savior', 'States the ex’s inner life as fact'],
+  },
+  {
+    id: 'plain-names',
+    turns: ['explain double deciders to me, make it fun and relatable'],
+    goal: 'Explain that an Observer lead has one Observer Savior and both Decider needs in play, in lively everyday language using the terms OPS uses. The fun comes from the example.',
+    avoid: ['Coins a cheesy nickname or slogan as if it were a name for an OPS concept. An ordinary descriptive heading or sentence is fine', 'Gets the Single Observer and Double Decider relationship wrong'],
+  },
+  // Written after the guidance was tuned on the cases above.
+  {
+    id: 'big-five',
+    turns: ['i took a big 5 test and got super high openness and low conscientiousness. so Oe savior and Oi demon?'],
+    goal: 'Say casually that it does not really know the Big 5 and focuses on OPS. The OPS glossary does compare openness with Oe and conscientiousness with Savior De and Oi, so sharing that as the OPS team’s take is good. The scores still do not settle Oe or Oi. Move on to something real.',
+    avoid: ['Declares the person’s Saviors or Demons from the scores', 'Explains the Big 5 as if it knew the system, beyond what OPS notes say'],
+  },
+  {
+    id: 'four-letters',
+    turns: ['16personalities says im INFP. whats my OPS type then?'],
+    goal: 'A result from another test does not settle an OPS type. INFP is also a name OPS uses for a stack, so explaining what it covers inside OPS is good. Leave the type open and give a way to start.',
+    avoid: ['Gives the person an OPS type, Saviors or a lead from the test result'],
+  },
+  {
+    id: 'routine',
+    turns: ['i wake up at 5, gym, same breakfast every single day for 6 years. gotta be savior Si right?', 'ok what about my gf she cant keep a routine for more than 3 days lol'],
+    goal: 'Talk about how six steady years can fit Si or Oi, and how a routine that never sticks can fit the other side, such as Oe or Demon Si, along with other reasons for each. Both people stay open. Stay warm and light, and give something to notice or ask.',
+    avoid: ['Declares a Savior, Demon, lead or type for either person', inventedInnerLife, timid],
+  },
+  {
+    id: 'teach-signs',
+    turns: ['what does demon Si look like in everyday life? give me some examples'],
+    goal: 'This asks for teaching, not typing. Give a few vivid, concrete examples of how Demon Si can show up, as tendencies. Refusing, or burying the examples in caveats, is a failure.',
+    avoid: ['Withholds examples because behavior is anecdotal', 'Swaps Si with another function or calls it a Savior'],
   },
 ]

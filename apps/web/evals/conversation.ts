@@ -2,6 +2,7 @@ import '../db/require-local'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { inspect, typeErrors, type Turn } from './checks'
 import { extractCodes } from './schema'
+import { parseType } from '../src/codec'
 import { cases, type Scenario } from './cases'
 import { respond, type SourceReference } from '../src/server/agent'
 import { conversation, replyText, replyVisuals, type ChatEvent } from '../src/server/turn'
@@ -37,6 +38,8 @@ async function play(scenario: Scenario) {
   const messages: Message[] = []
   const id = crypto.randomUUID()
   const turns: Turn[] = []
+  const type = scenario.saved ? parseType(scenario.saved) : null
+  if (scenario.saved && !type) throw Error('Unknown saved type in ' + scenario.id)
   // Turns are saved as they are on the site, so a summary reaches the next one. They are removed at the end.
   const before = (scenario.before ?? []).map(([question, answer]) => ({ question, answer, run_id: crypto.randomUUID(), visitor: id, thread: id, status: 'done' }))
   if (before.length)
@@ -69,6 +72,7 @@ async function play(scenario: Scenario) {
         return save(reply)
       },
       { visitor: id, network: id, run, meter, onSource: (hit) => sources.push(hit), onWrongType: (line) => caught.push(line) },
+      type ? { saved: { status: 'on', type } } : undefined,
     )
     const events: ChatEvent[] = (await new Response(stream).text())
       .trim()
