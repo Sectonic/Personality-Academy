@@ -269,7 +269,7 @@ export function respond(
                 web_search: research(question, grounding, scope?.meter),
                 lookupPortrait: tool({
                   description:
-                    'Find a named directory portrait for an inline Markdown image. No gallery or visual marker.',
+                    'Find a named directory portrait for an inline Markdown image. Call it on this turn for every person pictured, including anyone pictured in an earlier reply. No gallery or visual marker.',
                   inputSchema: z.object({ name: z.string().trim().min(1).max(100) }),
                   execute: async ({ name }) => {
                     if (scope && !(await rate(scope.network, 'people', scope.visitor)).allowed)
@@ -278,7 +278,6 @@ export function respond(
                     const person =
                       page.people.find((p) => p.name.toLowerCase() === name.toLowerCase()) ??
                       (page.total === 1 ? page.people[0] : null)
-                    if (person?.photo) links.allow(person.photo)
                     return person?.photo ? { name: person.name, url: person.photo } : { unavailable: true }
                   },
                 }),

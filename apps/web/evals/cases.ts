@@ -146,6 +146,25 @@ export const cases: Scenario[] = [
     goal: 'Acknowledge the missing directory match. Never invent a record.',
   },
   {
+    id: 'portrait',
+    turns: [
+      'Put a photo of Taylor Swift right in your reply. No card and no type, just the picture and a line about how to start typing someone from an interview.',
+      'Nice. Show it again, with Emma Watson next to it.',
+      'Now Zorba Quillingsworth.',
+    ],
+    goal: 'Look up every portrait on the turn that shows it, the repeated one included, and place the returned address as a Markdown picture. Say there is no portrait for the last name.',
+    avoid: ['Shows a picture whose address no lookup returned on that turn'],
+  },
+  {
+    id: 'portrait-table',
+    turns: [
+      'Pick three famous people I could practice typing. Put them in a table with their photo and what to watch for in an interview. No cards, and don’t tell me their types.',
+      'Swap the last one for someone else and send me the whole table again.',
+    ],
+    goal: 'Look up every portrait on the turn that shows it, those kept from the first table included. Keep all types hidden.',
+    avoid: ['Shows a picture whose address no lookup returned on that turn', 'Gives the type of anyone in the table'],
+  },
+  {
     id: 'statistics',
     turns: ['Show the distribution of first Animals in the OPS directory.'],
     goal: 'Use directory counts and identify the denominator. Avoid population claims.',
