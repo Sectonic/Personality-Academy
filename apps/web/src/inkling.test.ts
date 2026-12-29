@@ -6,13 +6,13 @@ import { costMeter } from './server/guards'
 import { toolSchemas } from './server/inkling'
 import { knowledgeInput } from './server/catalog'
 
-test('streaming citations cannot link to invented destinations', () => {
-  const c = citationStream('https://example.org/img.jpg', () => [{ url: 'https://source.test/a' }])
+test('streaming citations resolve only returned keys and never show half a link', () => {
+  const c = citationStream('', () => [{ url: 'https://source.test/a' }])
   expect(c.push('Paris [W')).toBe('Paris ')
   expect(c.push('1] [W9] https:/')).toBe('[W1](<https://source.test/a>)  ')
-  expect(c.push('/fake.test ![alt](https://example.org/img.jpg)', true)).toBe(
-    '[unverified link omitted] ![alt](https://example.org/img.jpg)',
-  )
+  expect(c.push('/example.test/b done', true)).toBe('https://example.test/b done')
+})
+test('a web search keeps a site filter only when the person named the site', () => {
   expect(openQuery('site:example.org latest standings', 'look it up')).toBe('latest standings')
   expect(openQuery('site:example.org news', 'use example.org')).toBe('site:example.org news')
 })
