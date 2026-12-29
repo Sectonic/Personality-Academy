@@ -278,7 +278,6 @@ export function respond(
                     const person =
                       page.people.find((p) => p.name.toLowerCase() === name.toLowerCase()) ??
                       (page.total === 1 ? page.people[0] : null)
-                    if (person?.photo) links.allow(person.photo)
                     return person?.photo ? { name: person.name, url: person.photo } : { unavailable: true }
                   },
                 }),
